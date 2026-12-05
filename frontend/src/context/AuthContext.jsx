@@ -17,11 +17,19 @@ export const AuthProvider = ({ children }) => {
     const { backendUrl } = useContext(AppContext);
 
     useEffect(() => {
-        const userInfo = JSON.parse(localStorage.getItem('userInfo'));
-        if (userInfo) {
-            setUser(userInfo);
+        try {
+            const storedUserInfo = localStorage.getItem('userInfo');
+            const userInfo = storedUserInfo ? JSON.parse(storedUserInfo) : null;
+            if (userInfo) {
+                setUser(userInfo);
+            }
+        } catch (error) {
+            console.error('Invalid saved user session:', error);
+            localStorage.removeItem('userInfo');
+            setUser(null);
+        } finally {
+            setLoading(false);
         }
-        setLoading(false);
     }, []);
 
     const login = async (email, password) => {

@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
 import LoadingOverlay from '../components/loadingOverlay';
 import useHospitalSettings from '../hooks/useHospitalSettings';
+import { useLanguage } from '../context/LanguageContext';
+import LanguageToggle from '../components/LanguageToggle';
 
 const Login = () => {
     const [email, setEmail] = useState('');
@@ -13,6 +15,7 @@ const Login = () => {
     const navigate = useNavigate();
     const [loading, setLoading] = useState(false);
     const { settings } = useHospitalSettings();
+    const { language, setLanguage, t } = useLanguage();
 
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -48,7 +51,7 @@ const Login = () => {
                         </h2>
                         <div className="w-16 h-1 bg-green-300 rounded mb-6"></div>
                         <p className="text-lg text-green-100 font-medium leading-relaxed italic">
-                            “Connecting Every Point of Patient Care.”
+                            “{t('Connecting Every Point of Patient Care.')}”
                         </p>
                     </div>
 
@@ -62,13 +65,16 @@ const Login = () => {
 
                     <div className="relative z-10 mt-auto">
                         <p className="text-sm text-green-200 opacity-80">
-                            Empowering healthcare professionals with an intuitive, seamless, and secure digital experience.
+                            {t('Empowering healthcare professionals with an intuitive, seamless, and secure digital experience.')}
                         </p>
                     </div>
                 </div>
 
                 {/* Right Side: Login Form */}
                 <div className="w-full md:w-1/2 p-8 sm:p-12 flex flex-col justify-center bg-white relative">
+                    <div className="absolute right-5 top-5 z-20">
+                        <LanguageToggle />
+                    </div>
                     {/* Decorative top border */}
                     <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-green-600 via-emerald-500 to-teal-600"></div>
 
@@ -88,9 +94,9 @@ const Login = () => {
                             </div>
                         )}
                         <h1 className="text-3xl font-bold text-gray-800 tracking-tight">
-                            {settings.reportHeader || 'Welcome Back'}
+                            {settings.reportHeader || t('Welcome Back')}
                         </h1>
-                        <p className="text-sm text-gray-500 mt-2">Please sign in to your account</p>
+                        <p className="text-sm text-gray-500 mt-2">{t('Please sign in to your account')}</p>
                     </div>
 
                     {error && (
@@ -101,19 +107,19 @@ const Login = () => {
 
                     <form onSubmit={handleSubmit} className="space-y-6">
                         <div>
-                            <label className="block text-sm font-semibold text-gray-700 mb-2">Email Address</label>
+                            <label className="block text-sm font-semibold text-gray-700 mb-2">{t('Email Address')}</label>
                             <input
                                 type="email"
                                 value={email}
                                 onChange={(e) => setEmail(e.target.value)}
                                 className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-green-500 transition-all duration-300 shadow-sm hover:shadow-md"
-                                placeholder="Enter your email"
+                                placeholder={t('Enter your email')}
                                 required
                             />
                         </div>
                         <div>
                             <div className="flex items-center justify-between mb-2">
-                                <label className="block text-sm font-semibold text-gray-700">Password</label>
+                                <label className="block text-sm font-semibold text-gray-700">{t('Password')}</label>
                             </div>
                             <div className="relative">
                                 <input
@@ -121,7 +127,7 @@ const Login = () => {
                                     value={password}
                                     onChange={(e) => setPassword(e.target.value)}
                                     className="w-full px-4 py-3 pr-12 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-green-500 transition-all duration-300 shadow-sm hover:shadow-md"
-                                    placeholder="Enter your password"
+                                    placeholder={t('Enter your password')}
                                     required
                                 />
                                 <button
@@ -129,7 +135,7 @@ const Login = () => {
                                     onClick={() => setShowPassword(prev => !prev)}
                                     className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-green-600 transition-colors duration-200"
                                     tabIndex={-1}
-                                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                                    aria-label={t(showPassword ? 'Hide password' : 'Show password')}
                                 >
                                     {showPassword ? (
                                         <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -158,7 +164,7 @@ const Login = () => {
                                     <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                                 </svg>
                             ) : (
-                                "Sign In"
+                                t('Sign In')
                             )}
                         </button>
                     </form>

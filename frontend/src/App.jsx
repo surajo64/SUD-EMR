@@ -53,11 +53,13 @@ import HMOManagement from './pages/HMOManagement';
 import ClaimsManagement from './pages/ClaimsManagement';
 import BankManagement from './pages/BankManagement';
 import FamilyFileManagement from './pages/FamilyFileManagement';
+import { LanguageProvider } from './context/LanguageContext';
 
 function App() {
   return (
-    <AuthProvider>
-      <Router>
+    <LanguageProvider>
+      <AuthProvider>
+        <Router>
         <Routes>
           <Route path="/login" element={<Login />} />
 
@@ -121,8 +123,9 @@ function App() {
           {/* Fallback for unknown routes */}
           <Route path="*" element={<Navigate to="/dashboard" />} />
         </Routes>
-      </Router>
-    </AuthProvider>
+        </Router>
+      </AuthProvider>
+    </LanguageProvider>
   );
 }
 
