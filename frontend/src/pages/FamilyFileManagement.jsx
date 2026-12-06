@@ -8,8 +8,10 @@ import EntityIDCard from '../components/EntityIDCard';
 import useHospitalSettings from '../hooks/useHospitalSettings';
 import { toast } from 'react-toastify';
 import LoadingOverlay from '../components/loadingOverlay';
+import { useLanguage } from '../context/LanguageContext';
 
 const FamilyFileManagement = () => {
+    const { language, t } = useLanguage();
     const [loading, setLoading] = useState(false);
     const [familyFiles, setFamilyFiles] = useState([]);
     const [filteredFiles, setFilteredFiles] = useState([]);
@@ -34,6 +36,12 @@ const FamilyFileManagement = () => {
     const { settings: hospitalSettings } = useHospitalSettings();
     const { user } = useContext(AuthContext);
     const { backendUrl } = useContext(AppContext);
+
+    const formatFamilyType = (type) => {
+        if (type === 'Family of 5') return t('Family of 5');
+        if (type === 'Family Above 5') return t('Family Above 5');
+        return type;
+    };
 
     useEffect(() => {
         if (user && (user.role === 'admin' || user.role === 'super_admin' || user.role === 'receptionist' || user.role === 'readonly_admin')) {
@@ -71,7 +79,7 @@ const FamilyFileManagement = () => {
         printWindow.document.write(`
             <html>
                 <head>
-                    <title>Family File Card - ${cardEntity.familyName}</title>
+                    <title>${language === 'fr' ? `Carte de dossier familial - ${cardEntity.familyName}` : `Family File Card - ${cardEntity.familyName}`}</title>
                     <link rel="preconnect" href="https://fonts.googleapis.com">
                     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
                     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
@@ -127,7 +135,7 @@ const FamilyFileManagement = () => {
             setFamilyCharges(filtered);
         } catch (error) {
             console.error(error);
-            toast.error('Error fetching family charges');
+            toast.error(t('Error fetching family charges'));
         }
     };
 
@@ -140,7 +148,7 @@ const FamilyFileManagement = () => {
             setFilteredFiles(data);
         } catch (error) {
             console.error(error);
-            toast.error('Error fetching family files');
+            toast.error(t('Error fetching family files'));
         } finally {
             setLoading(false);
         }
@@ -148,7 +156,7 @@ const FamilyFileManagement = () => {
 
     const handleOpenViewModal = async (file) => {
         if (!file || !file._id) {
-            toast.error('Invalid family file selected');
+            toast.error(t('Invalid family file selected'));
             return;
         }
         setCurrentFile(file);
@@ -162,7 +170,7 @@ const FamilyFileManagement = () => {
             setViewFamilyPatients(data);
         } catch (error) {
             console.error('Error fetching family patients:', error);
-            toast.error('Error fetching family patients');
+            toast.error(t('Error fetching family patients'));
         } finally {
             setLoading(false);
         }
@@ -211,7 +219,7 @@ const FamilyFileManagement = () => {
     const handleSubmit = async (e) => {
         e.preventDefault();
         if (!currentFile.familyCharge) {
-            toast.error('Please select a registration charge');
+            toast.error(t('Please select a registration charge'));
             return;
         }
         try {
@@ -227,34 +235,34 @@ const FamilyFileManagement = () => {
 
             if (editMode) {
                 await axios.put(`${backendUrl}/api/family-files/${currentFile._id}`, payload, config);
-                toast.success('Family File updated successfully');
+                toast.success(t('Family File updated successfully'));
             } else {
                 await axios.post(`${backendUrl}/api/family-files`, payload, config);
-                toast.success('Family File created successfully');
+                toast.success(t('Family File created successfully'));
             }
 
             handleCloseModal();
             fetchFamilyFiles();
         } catch (error) {
             console.error(error);
-            toast.error(error.response?.data?.message || 'Error saving family file');
+            toast.error(error.response?.data?.message || t('Error saving family file'));
         } finally {
             setLoading(false);
         }
     };
 
     const handleDelete = async (id) => {
-        if (!window.confirm('Are you sure you want to delete this Family File?')) return;
+        if (!window.confirm(t('Are you sure you want to delete this Family File?'))) return;
 
         try {
             setLoading(true);
             const config = { headers: { Authorization: `Bearer ${user.token}` } };
             await axios.delete(`${backendUrl}/api/family-files/${id}`, config);
-            toast.success('Family File deleted successfully');
+            toast.success(t('Family File deleted successfully'));
             fetchFamilyFiles();
         } catch (error) {
             console.error(error);
-            toast.error(error.response?.data?.message || 'Error deleting family file');
+            toast.error(error.response?.data?.message || t('Error deleting family file'));
         } finally {
             setLoading(false);
         }
@@ -264,8 +272,8 @@ const FamilyFileManagement = () => {
         return (
             <Layout>
                 <div className="bg-red-50 border border-red-200 p-6 rounded">
-                    <h2 className="text-xl font-bold text-red-800">Access Denied</h2>
-                    <p className="text-red-600">You do not have permission to access Family File management.</p>
+                    <h2 className="text-xl font-bold text-red-800">{t('Access Denied')}</h2>
+                    <p className="text-red-600">{t('You do not have permission to access Family File management.')}</p>
                 </div>
             </Layout>
         );
@@ -278,9 +286,9 @@ const FamilyFileManagement = () => {
                 {/* Header */}
                 <div className="bg-gradient-to-r from-green-600 to-teal-600 text-white p-6 rounded-lg shadow-lg">
                     <h1 className="text-3xl font-bold mb-2 flex items-center gap-3">
-                        <FaUserFriends /> Family File Management
+                        <FaUserFriends /> {t('Family File Management')}
                     </h1>
-                    <p className="text-green-100">Create and manage family files for patient registration</p>
+                    <p className="text-green-100">{t('Create and manage family files for patient registration')}</p>
                 </div>
 
                 {/* Actions Bar */}
@@ -291,7 +299,7 @@ const FamilyFileManagement = () => {
                                 <FaSearch className="absolute left-3 top-3 text-gray-400" />
                                 <input
                                     type="text"
-                                    placeholder="Search by Family Name or File Number..."
+                                    placeholder={t('Search by Family Name or File Number...')}
                                     className="w-full pl-10 pr-4 py-2 border rounded-lg"
                                     value={searchTerm}
                                     onChange={(e) => setSearchTerm(e.target.value)}
@@ -304,7 +312,7 @@ const FamilyFileManagement = () => {
                                 onClick={() => handleOpenModal()}
                                 className="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700 flex items-center gap-2"
                             >
-                                <FaPlus /> Create Family File
+                                <FaPlus /> {t('Create Family File')}
                             </button>
                         )}
                     </div>
@@ -316,19 +324,19 @@ const FamilyFileManagement = () => {
                         <table className="min-w-full divide-y divide-gray-200">
                             <thead className="bg-gray-50">
                                 <tr>
-                                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Family Name</th>
-                                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">File Number</th>
-                                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Type</th>
-                                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Members</th>
-                                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Reg. Charge</th>
-                                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Payment</th>
-                                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('Family Name')}</th>
+                                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('File Number')}</th>
+                                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('Type')}</th>
+                                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('Members')}</th>
+                                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('Reg. Charge')}</th>
+                                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('Payment')}</th>
+                                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('Actions')}</th>
                                 </tr>
                             </thead>
                             <tbody className="bg-white divide-y divide-gray-200">
                                 {filteredFiles.length === 0 ? (
                                     <tr>
-                                        <td colSpan="6" className="px-6 py-4 text-center text-gray-500">No family files found</td>
+                                        <td colSpan="6" className="px-6 py-4 text-center text-gray-500">{t('No family files found')}</td>
                                     </tr>
                                 ) : (
                                     filteredFiles.map((file) => (
@@ -339,7 +347,7 @@ const FamilyFileManagement = () => {
                                             <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{file.fileNumber}</td>
                                             <td className="px-6 py-4 whitespace-nowrap">
                                                 <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${file.type === 'Family of 5' ? 'bg-blue-100 text-blue-800' : 'bg-purple-100 text-purple-800'}`}>
-                                                    {file.type}
+                                                    {formatFamilyType(file.type)}
                                                 </span>
                                             </td>
                                             <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
@@ -351,7 +359,7 @@ const FamilyFileManagement = () => {
                                             </td>
                                             <td className="px-6 py-4 whitespace-nowrap">
                                                 <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${file.paymentStatus === 'paid' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
-                                                    {file.paymentStatus === 'paid' ? 'Paid' : 'Pending'}
+                                                    {file.paymentStatus === 'paid' ? t('Paid') : t('Pending')}
                                                 </span>
                                             </td>
                                             <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
@@ -359,7 +367,7 @@ const FamilyFileManagement = () => {
                                                     <button
                                                         onClick={() => handleOpenViewModal(file)}
                                                         className="text-indigo-600 hover:text-indigo-900 border border-indigo-200 p-1.5 rounded bg-indigo-50"
-                                                        title="View Details"
+                                                        title={t('View Details')}
                                                     >
                                                         <FaEye />
                                                     </button>
@@ -369,7 +377,7 @@ const FamilyFileManagement = () => {
                                                             setShowCardModal(true);
                                                         }}
                                                         className="text-orange-600 hover:text-orange-900 border border-orange-200 p-1.5 rounded bg-orange-50"
-                                                        title="Print Card"
+                                                        title={t('Print Card')}
                                                     >
                                                         <FaIdCard />
                                                     </button>
@@ -378,14 +386,14 @@ const FamilyFileManagement = () => {
                                                             <button
                                                                 onClick={() => handleOpenModal(file)}
                                                                 className="text-blue-600 hover:text-blue-900 border border-blue-200 p-1.5 rounded bg-blue-50"
-                                                                title="Edit"
+                                                                title={t('Edit')}
                                                             >
                                                                 <FaEdit />
                                                             </button>
                                                             <button
                                                                 onClick={() => handleDelete(file._id)}
                                                                 className="text-red-600 hover:text-red-900 border border-red-200 p-1.5 rounded bg-red-50"
-                                                                title="Delete"
+                                                                title={t('Delete')}
                                                             >
                                                                 <FaTrash />
                                                             </button>
@@ -407,12 +415,12 @@ const FamilyFileManagement = () => {
                 <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
                     <div className="bg-white rounded-lg shadow-xl max-w-md w-full">
                         <div className="bg-green-600 text-white p-4 rounded-t-lg flex justify-between items-center">
-                            <h3 className="text-xl font-bold">{editMode ? 'Edit Family File' : 'New Family File'}</h3>
+                            <h3 className="text-xl font-bold">{editMode ? t('Edit Family File') : t('New Family File')}</h3>
                             <button onClick={handleCloseModal} className="text-white text-2xl">×</button>
                         </div>
                         <form onSubmit={handleSubmit} className="p-6 space-y-4">
                             <div>
-                                <label className="block text-sm font-semibold mb-1">Family Name *</label>
+                                <label className="block text-sm font-semibold mb-1">{t('Family Name')} *</label>
                                 <input
                                     type="text"
                                     required
@@ -422,16 +430,16 @@ const FamilyFileManagement = () => {
                                 />
                             </div>
                             <div>
-                                <label className="block text-sm font-semibold mb-1">File Number (Auto-generated)</label>
+                                <label className="block text-sm font-semibold mb-1">{t('File Number (Auto-generated)')}</label>
                                 <input
                                     type="text"
                                     disabled
                                     className="w-full border p-2 rounded bg-gray-100 font-mono text-blue-700 font-bold"
-                                    value={currentFile.fileNumber}
+                                    value={currentFile.fileNumber === 'AUTO-GENERATED' ? t('AUTO-GENERATED') : currentFile.fileNumber}
                                 />
                             </div>
                             <div>
-                                <label className="block text-sm font-semibold mb-2">Family Type *</label>
+                                <label className="block text-sm font-semibold mb-2">{t('Family Type')} *</label>
                                 <div className="flex gap-4">
                                     <label className="flex items-center gap-2 cursor-pointer">
                                         <input
@@ -441,7 +449,7 @@ const FamilyFileManagement = () => {
                                             checked={currentFile.type === 'Family of 5'}
                                             onChange={(e) => setCurrentFile({ ...currentFile, type: e.target.value })}
                                         />
-                                        Family of 5
+                                        {t('Family of 5')}
                                     </label>
                                     <label className="flex items-center gap-2 cursor-pointer">
                                         <input
@@ -451,12 +459,12 @@ const FamilyFileManagement = () => {
                                             checked={currentFile.type === 'Family Above 5'}
                                             onChange={(e) => setCurrentFile({ ...currentFile, type: e.target.value })}
                                         />
-                                        Above 5
+                                        {t('Above 5')}
                                     </label>
                                 </div>
                             </div>
                             <div>
-                                <label className="block text-sm font-semibold mb-1">Registration Charge Plan *</label>
+                                <label className="block text-sm font-semibold mb-1">{t('Registration Charge Plan')} *</label>
                                 <select
                                     required
                                     className="w-full border p-2 rounded focus:ring-2 focus:ring-green-500"
@@ -474,7 +482,7 @@ const FamilyFileManagement = () => {
                                         }
                                     }}
                                 >
-                                    <option value="">-- Select a Plan --</option>
+                                    <option value="">{t('-- Select a Plan --')}</option>
                                     {familyCharges.map(charge => (
                                         <option key={charge._id} value={charge._id}>
                                             {charge.name} (₦{(charge.standardFee || charge.basePrice).toLocaleString()})
@@ -483,7 +491,7 @@ const FamilyFileManagement = () => {
                                 </select>
                             </div>
                             <div>
-                                <label className="block text-sm font-semibold mb-1">Description</label>
+                                <label className="block text-sm font-semibold mb-1">{t('Description')}</label>
                                 <textarea
                                     className="w-full border p-2 rounded"
                                     rows="3"
@@ -493,10 +501,10 @@ const FamilyFileManagement = () => {
                             </div>
                             <div className="flex gap-3 pt-2">
                                 <button type="submit" className="flex-1 bg-green-600 text-white py-2 rounded hover:bg-green-700 font-bold">
-                                    {editMode ? 'Update' : 'Create'}
+                                    {editMode ? t('Update') : t('Create')}
                                 </button>
                                 <button type="button" onClick={handleCloseModal} className="flex-1 bg-gray-400 text-white py-2 rounded hover:bg-gray-500 font-bold">
-                                    Cancel
+                                    {t('Cancel')}
                                 </button>
                             </div>
                         </form>
@@ -509,7 +517,7 @@ const FamilyFileManagement = () => {
                     <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-hidden flex flex-col">
                         <div className="bg-indigo-600 text-white p-4 flex justify-between items-center">
                             <div>
-                                <h3 className="text-xl font-bold">Family Details</h3>
+                                <h3 className="text-xl font-bold">{t('Family Details')}</h3>
                                 <p className="text-indigo-100 text-sm">{currentFile.familyName} | {currentFile.fileNumber}</p>
                             </div>
                             <button onClick={() => setShowViewModal(false)} className="text-white text-2xl hover:bg-indigo-700 px-2 rounded">×</button>
@@ -519,28 +527,28 @@ const FamilyFileManagement = () => {
                             {/* Family Info Summary */}
                             <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mb-6 bg-gray-50 p-4 rounded-lg border border-gray-100">
                                 <div>
-                                    <p className="text-xs text-gray-500 uppercase font-bold">Plan Type</p>
-                                    <p className="font-semibold text-gray-800">{currentFile.type}</p>
+                                    <p className="text-xs text-gray-500 uppercase font-bold">{t('Plan Type')}</p>
+                                    <p className="font-semibold text-gray-800">{formatFamilyType(currentFile.type)}</p>
                                 </div>
                                 <div>
-                                    <p className="text-xs text-gray-500 uppercase font-bold">Current Members</p>
+                                    <p className="text-xs text-gray-500 uppercase font-bold">{t('Current Members')}</p>
                                     <p className="font-semibold text-gray-800">{currentFile.memberCount} / {currentFile.type === 'Family of 5' ? '5' : '∞'}</p>
                                 </div>
                                 <div>
-                                    <p className="text-xs text-gray-500 uppercase font-bold">Reg. Charge</p>
+                                    <p className="text-xs text-gray-500 uppercase font-bold">{t('Reg. Charge')}</p>
                                     <p className="font-semibold text-green-600">₦{currentFile.registrationCharge.toLocaleString()}</p>
                                 </div>
                             </div>
 
                             <h4 className="font-bold text-gray-700 mb-3 border-b pb-2 flex items-center gap-2">
-                                <FaUserFriends className="text-indigo-600" /> Attached Patients
+                                <FaUserFriends className="text-indigo-600" /> {t('Attached Patients')}
                             </h4>
 
                             {loading ? (
-                                <div className="py-10 text-center text-gray-500 italic">Loading patient list...</div>
+                                <div className="py-10 text-center text-gray-500 italic">{t('Loading patient list...')}</div>
                             ) : viewFamilyPatients.length === 0 ? (
                                 <div className="py-10 text-center text-gray-500 bg-gray-50 rounded italic">
-                                    No patients are currently linked to this family file.
+                                    {t('No patients are currently linked to this family file.')}
                                 </div>
                             ) : (
                                 <div className="space-y-3">
@@ -556,8 +564,8 @@ const FamilyFileManagement = () => {
                                                 </div>
                                             </div>
                                             <div className="text-right">
-                                                <p className="text-xs text-gray-500">Registered on</p>
-                                                <p className="text-sm font-medium">{new Date(patient.createdAt).toLocaleDateString()}</p>
+                                                <p className="text-xs text-gray-500">{t('Registered on')}</p>
+                                                <p className="text-sm font-medium">{new Date(patient.createdAt).toLocaleDateString(language === 'fr' ? 'fr-FR' : 'en-GB')}</p>
                                             </div>
                                         </div>
                                     ))}
@@ -570,7 +578,7 @@ const FamilyFileManagement = () => {
                                 onClick={() => setShowViewModal(false)}
                                 className="bg-gray-800 text-white px-6 py-2 rounded hover:bg-gray-900 transition-colors"
                             >
-                                Close
+                                {t('Close')}
                             </button>
                         </div>
                     </div>
@@ -583,7 +591,7 @@ const FamilyFileManagement = () => {
                     <div className="bg-white rounded-lg p-6 w-full max-w-xl shadow-2xl">
                         <div className="flex justify-between items-center mb-6">
                             <h3 className="text-xl font-bold flex items-center gap-2">
-                                <FaIdCard className="text-orange-600" /> Family File Card Preview
+                                <FaIdCard className="text-orange-600" /> {t('Family File Card Preview')}
                             </h3>
                             <button
                                 onClick={() => {
@@ -606,7 +614,7 @@ const FamilyFileManagement = () => {
                                 onClick={handlePrintCard}
                                 className="flex-1 bg-blue-600 text-white py-3 rounded-lg hover:bg-blue-700 font-bold flex items-center justify-center gap-2"
                             >
-                                <FaDownload /> Print Card
+                                <FaDownload /> {t('Print Card')}
                             </button>
                             <button
                                 onClick={() => {
@@ -615,7 +623,7 @@ const FamilyFileManagement = () => {
                                 }}
                                 className="flex-1 bg-gray-200 text-gray-800 py-3 rounded-lg hover:bg-gray-300 font-bold"
                             >
-                                Close
+                                {t('Close')}
                             </button>
                         </div>
                     </div>

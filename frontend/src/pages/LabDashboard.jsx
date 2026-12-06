@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 import AuthContext from '../context/AuthContext';
 import { AppContext } from '../context/AppContext';
+import { useLanguage } from '../context/LanguageContext';
 import Layout from '../components/Layout';
 import { toast } from 'react-toastify';
 import { parseRange, checkRange, getRangeColorClass } from '../utils/labUtils';
@@ -29,6 +30,34 @@ const LabDashboard = () => {
     const [systemSettings, setSystemSettings] = useState(null);
     const { user } = useContext(AuthContext);
     const { backendUrl } = useContext(AppContext);
+    const { language, t } = useLanguage();
+    const dateLocale = language === 'fr' ? 'fr-FR' : 'en-GB';
+
+    const translateGender = (gender) => {
+        if (!gender) return t('N/A');
+        if (gender === 'Male') return t('Male');
+        if (gender === 'Female') return t('Female');
+        if (gender === 'Other') return t('Other');
+        return gender;
+    };
+
+    const translateVisitType = (type) => {
+        if (!type) return '';
+        const map = {
+            'Outpatient': t('Outpatient'),
+            'Outpatient Consultation': t('Outpatient Consultation'),
+            'Inpatient': t('Inpatient'),
+            'Emergency': t('Emergency'),
+            'Follow-up': t('Follow-up'),
+            'ANC Visit': t('ANC Visit'),
+            'Ophthalmology Visit': t('Ophthalmology Visit'),
+            'External Pharmacy': t('External Pharmacy'),
+            'External Lab/Radiology': t('External Lab/Radiology'),
+            'External Investigation': t('External Investigation')
+        };
+        return map[type] || type;
+    };
+
     const [expandedEncounter, setExpandedEncounter] = useState(null);
     const [userStats, setUserStats] = useState({ testsToday: 0 });
 
@@ -130,7 +159,7 @@ const LabDashboard = () => {
             setLabOrders(data);
         } catch (error) {
             console.error(error);
-            toast.error('Error fetching lab orders');
+            toast.error(t('Error fetching lab orders'));
         }
     };
 
@@ -206,7 +235,7 @@ const LabDashboard = () => {
             // Validate that at least one value is entered
             const hasValues = tableResults.some(param => param.value && param.value.trim());
             if (!hasValues) {
-                toast.error('Please enter at least one lab result value');
+                toast.error(t('Please enter at least one lab result value'));
                 return;
             }
 
@@ -217,7 +246,7 @@ const LabDashboard = () => {
             });
         } else {
             if (!results.trim()) {
-                toast.error('Please enter lab results');
+                toast.error(t('Please enter lab results'));
                 return;
             }
             resultData = results;
@@ -237,7 +266,7 @@ const LabDashboard = () => {
                 config
             );
 
-            toast.success(autoApprove ? 'Lab results saved, signed & approved!' : 'Lab results saved and signed!');
+            toast.success(autoApprove ? t('Lab results saved, signed & approved!') : t('Lab results saved and signed!'));
             setSelectedOrder(null);
             setResults('');
             setTableResults([]);
@@ -245,7 +274,7 @@ const LabDashboard = () => {
             fetchLabOrders();
         } catch (error) {
             console.error(error);
-            toast.error('Error saving results');
+            toast.error(t('Error saving results'));
         }
     };
 
@@ -258,22 +287,22 @@ const LabDashboard = () => {
                 config
             );
 
-            toast.success('Lab result approved!');
+            toast.success(t('Lab result approved!'));
             fetchLabOrders();
         } catch (error) {
             console.error(error);
-            toast.error(error.response?.data?.message || 'Error approving result');
+            toast.error(error.response?.data?.message || t('Error approving result'));
         }
     };
 
     const handleRejectResult = async (id) => {
-        const reason = window.prompt('Please enter the reason for rejecting these results:');
+        const reason = window.prompt(t('Please enter the reason for rejecting these results:'));
         if (!reason) return;
 
         try {
             const config = { headers: { Authorization: `Bearer ${user.token}` } };
             const { data } = await axios.put(`${backendUrl}/api/lab/${id}/reject`, { reason }, config);
-            toast.success('Result rejected and sent back for correction');
+            toast.success(t('Result rejected and sent back for correction'));
 
             // Sync with current selection if applicable
             if (selectedOrder && selectedOrder._id === id) {
@@ -281,7 +310,7 @@ const LabDashboard = () => {
             }
             fetchLabOrders();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Error rejecting result');
+            toast.error(err.response?.data?.message || t('Error rejecting result'));
         }
     };
 
@@ -291,7 +320,7 @@ const LabDashboard = () => {
         if (isEditTableFormat) {
             const hasValues = editTableResults.some(param => param.value && param.value.trim());
             if (!hasValues) {
-                toast.error('Please enter at least one lab result value');
+                toast.error(t('Please enter at least one lab result value'));
                 return;
             }
             resultData = JSON.stringify({
@@ -300,7 +329,7 @@ const LabDashboard = () => {
             });
         } else {
             if (!editResults.trim()) {
-                toast.error('Please enter lab results');
+                toast.error(t('Please enter lab results'));
                 return;
             }
             resultData = editResults;
@@ -320,7 +349,7 @@ const LabDashboard = () => {
                 config
             );
 
-            toast.success(autoApprove ? 'Lab results updated, signed & approved!' : 'Lab results updated and re-signed!');
+            toast.success(autoApprove ? t('Lab results updated, signed & approved!') : t('Lab results updated and re-signed!'));
             setEditResultModal(null);
             setEditResults('');
             setEditTableResults([]);
@@ -328,13 +357,13 @@ const LabDashboard = () => {
             fetchLabOrders();
         } catch (error) {
             console.error(error);
-            toast.error('Error updating results');
+            toast.error(t('Error updating results'));
         }
     };
 
     const handleUniversalPrint = (order) => {
         if (!order || !order.approvedBy) {
-            toast.error('Lab report cannot be printed until it has been approved by a Lab Scientist.');
+            toast.error(t('Lab report cannot be printed until it has been approved by a Lab Scientist.'));
             return;
         }
         const printWindow = window.open("", "_blank");
@@ -342,7 +371,7 @@ const LabDashboard = () => {
         const printContent = `
             <html>
                 <head>
-                    <title>Laboratory Report - ${order.testName}</title>
+                    <title>${t('Laboratory Report')} - ${order.testName}</title>
                     <style>
                         body { font-family: Arial, sans-serif; padding: 40px; max-width: 800px; margin: 0 auto; }
                         .header { text-align: center; margin-bottom: 20px; border-bottom: 2px solid #333; padding-bottom: 10px; }
@@ -365,38 +394,38 @@ const LabDashboard = () => {
                 <body>
                     <div class="header">
                         ${systemSettings?.hospitalLogo ? `<img src="${systemSettings.hospitalLogo}" style="height: 150px; max-width: 250px; object-fit: contain; margin-bottom: 0;" />` : ''}
-                        <h1 style="margin: 0 0 5px 0;">${systemSettings?.reportHeader || 'LABORATORY REPORT'}</h1>
+                        <h1 style="margin: 0 0 5px 0;">${systemSettings?.reportHeader || t('LABORATORY REPORT')}</h1>
                         <p style="margin: 5px 0; font-size: 14px;">${systemSettings?.address || ''}</p>
                         <p style="margin: 2px 0; font-size: 12px;">
-                            ${systemSettings?.phone ? `Phone: ${systemSettings.phone}` : ''}
+                            ${systemSettings?.phone ? `${t('Phone')}: ${systemSettings.phone}` : ''}
                             ${systemSettings?.phone && systemSettings?.email ? ' | ' : ''}
-                            ${systemSettings?.email ? `Email: ${systemSettings.email}` : ''}
+                            ${systemSettings?.email ? `${t('Email')}: ${systemSettings.email}` : ''}
                         </p>
-                        <h2 style="font-size: 20px; border-top: 1px solid #eee; pt-2; mt-2;">Laboratory Report</h2>
+                        <h2 style="font-size: 20px; border-top: 1px solid #eee; pt-2; mt-2;">${t('Laboratory Report')}</h2>
                     </div>
 
                     <div class="info-grid">
                         <div>
-                            <p><strong>Patient Name:</strong> ${order.patient?.name}</p>
-                            <p><strong>MRN:</strong> ${order.patient?.mrn}</p>
-                            <p><strong>Age:</strong> ${order.patient?.age || 'N/A'}</p>
+                            <p><strong>${t('Patient Name')}:</strong> ${order.patient?.name}</p>
+                            <p><strong>${t('MRN')}:</strong> ${order.patient?.mrn}</p>
+                            <p><strong>${t('Age')}:</strong> ${order.patient?.age || t('N/A')}</p>
                         </div>
                         <div>
-                            <p><strong>Test Name:</strong> ${order.testName}</p>
-                            <p><strong>Date Ordered:</strong> ${new Date(order.createdAt).toLocaleDateString()}</p>
-                            <p><strong>Gender:</strong> ${order.patient?.gender || 'N/A'}</p>
+                            <p><strong>${t('Test Name')}:</strong> ${order.testName}</p>
+                            <p><strong>${t('Date Ordered')}:</strong> ${new Date(order.createdAt).toLocaleDateString(dateLocale)}</p>
+                            <p><strong>${t('Gender')}:</strong> ${translateGender(order.patient?.gender)}</p>
                         </div>
                     </div>
 
                     ${order.clinicalDetails ? `
                     <div style="margin-bottom: 20px; padding: 10px; background: #f9fafb; border-left: 4px solid #9ca3af; font-style: italic;">
-                        <p style="margin: 0; font-weight: bold; font-style: normal; color: #374151; font-size: 14px;">Clinical Detail:</p>
+                        <p style="margin: 0; font-weight: bold; font-style: normal; color: #374151; font-size: 14px;">${t('Clinical Detail:')}</p>
                         <p style="margin: 5px 0 0 0; font-size: 13px; color: #4b5563;">${order.clinicalDetails}</p>
                     </div>
                     ` : ''}
 
                     <div class="results-section">
-                        <h3>Test Results:</h3>
+                        <h3>${t('Test Results:')}</h3>
                         ${(() => {
                 try {
                     const parsed = JSON.parse(order.result);
@@ -405,11 +434,11 @@ const LabDashboard = () => {
                                         <table style="width: 100%; border-collapse: collapse; margin: 20px 0;">
                                             <thead>
                                                 <tr style="background: #f3f4f6;">
-                                                    <th style="text-align: left; padding: 12px; border: 1px solid #d1d5db; font-weight: 600;">Parameter</th>
-                                                    <th style="text-align: left; padding: 12px; border: 1px solid #d1d5db; font-weight: 600; width: 120px;">Value</th>
-                                                    <th style="text-align: left; padding: 12px; border: 1px solid #d1d5db; font-weight: 600; width: 100px;">Unit</th>
-                                                    <th style="text-align: left; padding: 12px; border: 1px solid #d1d5db; font-weight: 600; width: 150px;">Normal Range</th>
-                                                    <th style="text-align: center; padding: 12px; border: 1px solid #d1d5db; font-weight: 600; width: 80px;">Status</th>
+                                                    <th style="text-align: left; padding: 12px; border: 1px solid #d1d5db; font-weight: 600;">${t('Parameter')}</th>
+                                                    <th style="text-align: left; padding: 12px; border: 1px solid #d1d5db; font-weight: 600; width: 120px;">${t('Value')}</th>
+                                                    <th style="text-align: left; padding: 12px; border: 1px solid #d1d5db; font-weight: 600; width: 100px;">${t('Unit')}</th>
+                                                    <th style="text-align: left; padding: 12px; border: 1px solid #d1d5db; font-weight: 600; width: 150px;">${t('Normal Range')}</th>
+                                                    <th style="text-align: center; padding: 12px; border: 1px solid #d1d5db; font-weight: 600; width: 80px;">${t('Status')}</th>
                                                 </tr>
                                             </thead>
                                             <tbody>                                                 ${parsed.parameters.map(param => {
@@ -432,15 +461,15 @@ const LabDashboard = () => {
                                             if (param.value) {
                                                 if (rangeStatus === 'low') {
                                                     bgColor = '#fed7aa';
-                                                    statusText = '↓ LOW';
+                                                    statusText = `↓ ${t('LOW')}`;
                                                     statusColor = '#9a3412';
                                                 } else if (rangeStatus === 'high') {
                                                     bgColor = '#fecaca';
-                                                    statusText = '↑ HIGH';
+                                                    statusText = `↑ ${t('HIGH')}`;
                                                     statusColor = '#991b1b';
                                                 } else {
                                                     bgColor = '#d1fae5';
-                                                    statusText = '✓ Normal';
+                                                    statusText = `✓ ${t('Normal')}`;
                                                     statusColor = '#065f46';
                                                 }
                                             }
@@ -469,9 +498,9 @@ const LabDashboard = () => {
                             <table style="width: 100%; border-collapse: collapse; margin: 20px 0;">
                                 <thead>
                                     <tr style="background: #f3f4f6;">
-                                        <th style="text-align: left; padding: 12px; border: 1px solid #d1d5db; font-weight: 600;">Parameter</th>
-                                        <th style="text-align: left; padding: 12px; border: 1px solid #d1d5db; font-weight: 600; width: 250px;">Result</th>
-                                        <th style="text-align: left; padding: 12px; border: 1px solid #d1d5db; font-weight: 600; width: 200px;">Normal Range</th>
+                                        <th style="text-align: left; padding: 12px; border: 1px solid #d1d5db; font-weight: 600;">${t('Parameter')}</th>
+                                        <th style="text-align: left; padding: 12px; border: 1px solid #d1d5db; font-weight: 600; width: 250px;">${t('Result')}</th>
+                                        <th style="text-align: left; padding: 12px; border: 1px solid #d1d5db; font-weight: 600; width: 200px;">${t('Normal Range')}</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -492,45 +521,45 @@ const LabDashboard = () => {
                     </div>
 
                     <div class="signature-section" style="margin-top: 30px; padding-top: 15px; border-top: 2px solid #333;">
-                        <h4 style="margin: 0 0 15px 0; text-transform: uppercase; font-size: 12px; letter-spacing: 1px; color: #374151;">Audit Trail & Signatures</h4>
+                        <h4 style="margin: 0 0 15px 0; text-transform: uppercase; font-size: 12px; letter-spacing: 1px; color: #374151;">${t('Audit Trail & Signatures')}</h4>
                         <div class="signature-grid" style="display: grid; grid-template-cols: repeat(2, 1fr); gap: 20px;">
                             ${order.signedBy ? `
                                 <div style="padding: 10px; border: 1px solid #e5e7eb; border-radius: 6px;">
-                                    <p style="margin: 0; font-size: 10px; font-weight: bold; color: #6b7280; text-transform: uppercase;">Performed By</p>
+                                    <p style="margin: 0; font-size: 10px; font-weight: bold; color: #6b7280; text-transform: uppercase;">${t('Performed By')}</p>
                                     <p style="margin: 5px 0 0 0; font-size: 13px; font-weight: 600;">${order.signedBy.name}</p>
-                                    <p style="margin: 2px 0 0 0; font-size: 11px; color: #9ca3af;">${new Date(order.signedAt).toLocaleString()}</p>
+                                    <p style="margin: 2px 0 0 0; font-size: 11px; color: #9ca3af;">${new Date(order.signedAt).toLocaleString(dateLocale)}</p>
                                 </div>
                             ` : ''}
 
                             ${order.rejectedBy ? `
                                 <div style="padding: 10px; border: 1px solid #fee2e2; border-radius: 6px; background-color: #fef2f2;">
-                                    <p style="margin: 0; font-size: 10px; font-weight: bold; color: #b91c1c; text-transform: uppercase;">Rejected By</p>
+                                    <p style="margin: 0; font-size: 10px; font-weight: bold; color: #b91c1c; text-transform: uppercase;">${t('Rejected By')}</p>
                                     <p style="margin: 5px 0 0 0; font-size: 13px; font-weight: 600;">${order.rejectedBy.name}</p>
-                                    <p style="margin: 2px 0 0 0; font-size: 11px; color: #f87171;">Reason: ${order.rejectionReason}</p>
-                                    <p style="margin: 2px 0 0 0; font-size: 11px; color: #f87171;">${new Date(order.rejectedAt).toLocaleString()}</p>
+                                    <p style="margin: 2px 0 0 0; font-size: 11px; color: #f87171;">${t('Reason')}: ${order.rejectionReason}</p>
+                                    <p style="margin: 2px 0 0 0; font-size: 11px; color: #f87171;">${new Date(order.rejectedAt).toLocaleString(dateLocale)}</p>
                                 </div>
                             ` : ''}
 
                             ${order.lastModifiedBy ? `
                                 <div style="padding: 10px; border: 1px solid #fef3c7; border-radius: 6px; background-color: #fffbeb;">
-                                    <p style="margin: 0; font-size: 10px; font-weight: bold; color: #92400e; text-transform: uppercase;">Last Edited By</p>
+                                    <p style="margin: 0; font-size: 10px; font-weight: bold; color: #92400e; text-transform: uppercase;">${t('Last Edited By')}</p>
                                     <p style="margin: 5px 0 0 0; font-size: 13px; font-weight: 600;">${order.lastModifiedBy.name}</p>
-                                    <p style="margin: 2px 0 0 0; font-size: 11px; color: #d97706;">${new Date(order.lastModifiedAt).toLocaleString()}</p>
+                                    <p style="margin: 2px 0 0 0; font-size: 11px; color: #d97706;">${new Date(order.lastModifiedAt).toLocaleString(dateLocale)}</p>
                                 </div>
                             ` : ''}
 
                             ${order.approvedBy ? `
                                 <div style="padding: 10px; border: 1px solid #dcfce7; border-radius: 6px; background-color: #f0fdf4;">
-                                    <p style="margin: 0; font-size: 10px; font-weight: bold; color: #166534; text-transform: uppercase;">Verified & Approved By</p>
+                                    <p style="margin: 0; font-size: 10px; font-weight: bold; color: #166534; text-transform: uppercase;">${t('Verified & Approved By')}</p>
                                     <p style="margin: 5px 0 0 0; font-size: 13px; font-weight: 600;">${order.approvedBy.name}</p>
-                                    <p style="margin: 2px 0 0 0; font-size: 11px; color: #22c55e;">${new Date(order.approvedAt).toLocaleString()}</p>
+                                    <p style="margin: 2px 0 0 0; font-size: 11px; color: #22c55e;">${new Date(order.approvedAt).toLocaleString(dateLocale)}</p>
                                 </div>
                             ` : ''}
                         </div>
                     </div>
 
                     <div class="footer">
-                        <p>This is an electronically signed document. No handwritten signature is required.</p>
+                        <p>${t('This is an electronically signed document. No handwritten signature is required.')}</p>
                     </div>
                 </body>
             </html>
@@ -616,13 +645,13 @@ const LabDashboard = () => {
         <Layout>
             <div className="flex justify-between items-center mb-6">
                 <h2 className="text-2xl font-bold text-gray-800 flex items-center gap-2">
-                    <FaFlask className="text-purple-600" /> Laboratory Dashboard
+                    <FaFlask className="text-purple-600" /> {t('Laboratory Dashboard')}
                 </h2>
                 <button
                     onClick={() => navigate('/lab/manage-tests')}
                     className="bg-purple-600 text-white px-4 py-2 rounded hover:bg-purple-700 flex items-center gap-2"
                 >
-                    <FaCog /> Manage Lab Tests
+                    <FaCog /> {t('Manage Lab Tests')}
                 </button>
             </div>
 
@@ -636,7 +665,7 @@ const LabDashboard = () => {
                             : 'bg-white text-gray-600 border hover:bg-gray-50'
                     }`}
                 >
-                    All Orders ({labOrders.length})
+                    {t('All Orders')} ({labOrders.length})
                 </button>
                 <button
                     onClick={() => setStatusFilter('pending')}
@@ -646,7 +675,7 @@ const LabDashboard = () => {
                             : 'bg-white text-gray-600 border hover:bg-gray-50'
                     }`}
                 >
-                    Pending ({labOrders.filter(o => o.status === 'pending' || o.status === 'rejected').length})
+                    {t('Pending')} ({labOrders.filter(o => o.status === 'pending' || o.status === 'rejected').length})
                 </button>
                 <button
                     onClick={() => setStatusFilter('waiting_approval')}
@@ -656,7 +685,7 @@ const LabDashboard = () => {
                             : 'bg-white text-gray-600 border hover:bg-gray-50'
                     }`}
                 >
-                    Waiting Review & Approval ({labOrders.filter(o => o.status === 'completed' && !o.approvedBy).length})
+                    {t('Waiting Review & Approval')} ({labOrders.filter(o => o.status === 'completed' && !o.approvedBy).length})
                 </button>
                 <button
                     onClick={() => setStatusFilter('completed')}
@@ -666,19 +695,19 @@ const LabDashboard = () => {
                             : 'bg-white text-gray-600 border hover:bg-gray-50'
                     }`}
                 >
-                    Completed ({labOrders.filter(o => o.status === 'completed' && o.approvedBy).length})
+                    {t('Completed')} ({labOrders.filter(o => o.status === 'completed' && o.approvedBy).length})
                 </button>
             </div>
 
             {/* Search */}
             <div className="bg-white p-6 rounded shadow mb-6">
                 <h3 className="text-xl font-bold mb-4 flex items-center gap-2">
-                    <FaSearch /> Search Lab Orders
+                    <FaSearch /> {t('Search Lab Orders')}
                 </h3>
                 <div className="flex gap-2">
                     <input
                         type="text"
-                        placeholder="Search by Patient Name, MRN, Phone or Test Name..."
+                        placeholder={t('Search by Patient Name, MRN, Phone or Test Name...')}
                         className="flex-1 border p-2 rounded"
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
@@ -688,7 +717,7 @@ const LabDashboard = () => {
                         onClick={searchPatients}
                         className="bg-blue-600 text-white px-6 py-2 rounded hover:bg-blue-700"
                     >
-                        Search
+                        {t('Search')}
                     </button>
                     {searchTerm && (
                         <button
@@ -698,7 +727,7 @@ const LabDashboard = () => {
                             }}
                             className="bg-gray-400 text-white px-6 py-2 rounded hover:bg-gray-500"
                         >
-                            Clear
+                            {t('Clear')}
                         </button>
                     )}
                 </div>
@@ -711,8 +740,8 @@ const LabDashboard = () => {
                         <div className="space-y-4">
                             {groupedEncounters.length === 0 ? (
                                 <div className="bg-white p-12 rounded shadow text-center text-gray-500">
-                                    <p className="text-lg font-semibold">No results found</p>
-                                    <p className="text-sm">Try searching with a different name or MRN.</p>
+                                    <p className="text-lg font-semibold">{t('No results found')}</p>
+                                    <p className="text-sm">{t('Try searching with a different name or MRN.')}</p>
                                 </div>
                             ) : (
                                 groupedEncounters.map(group => (
@@ -728,30 +757,30 @@ const LabDashboard = () => {
                                                 </div>
                                                 <div>
                                                     <h4 className="font-bold text-gray-800 text-lg">
-                                                        {group.patient?.name || 'Unknown Patient'}
+                                                        {group.patient?.name || t('Unknown Patient')}
                                                     </h4>
                                                     <p className="text-sm text-gray-600">
                                                         {group.patient?.mrn && (
                                                             <>
-                                                                MRN: <span className="font-semibold">{group.patient.mrn}</span>
+                                                                {t('MRN')}: <span className="font-semibold">{group.patient.mrn}</span>
                                                                 <span className="mx-2 text-gray-300">|</span>
                                                             </>
                                                         )}
                                                         {group.patient?.contact && (
                                                             <>
-                                                                Phone: <span className="font-semibold">{group.patient.contact}</span>
+                                                                {t('Phone')}: <span className="font-semibold">{group.patient.contact}</span>
                                                                 <span className="mx-2 text-gray-300">|</span>
                                                             </>
                                                         )}
                                                         {group.visit ? (
                                                             <>
-                                                                <span className="text-purple-600 font-medium">{group.visit.type}</span>
+                                                                <span className="text-purple-600 font-medium">{translateVisitType(group.visit.type)}</span>
                                                                 <span className="mx-2 text-gray-300">•</span>
-                                                                {new Date(group.visit.createdAt).toLocaleDateString()}
+                                                                {new Date(group.visit.createdAt).toLocaleDateString(dateLocale)}
                                                             </>
                                                         ) : (
                                                             <span className="text-blue-600 font-medium italic flex items-center gap-1">
-                                                                <FaFlask size={10} /> Lab Direct / Walk-in
+                                                                <FaFlask size={10} /> {t('Lab Direct / Walk-in')}
                                                             </span>
                                                         )}
                                                     </p>
@@ -760,22 +789,22 @@ const LabDashboard = () => {
                                             <div className="flex items-center gap-4">
                                                 <div className="text-right mr-4">
                                                     <span className="bg-purple-600 text-white px-3 py-1 rounded-full text-xs font-bold">
-                                                        {group.orders.length} {group.orders.length === 1 ? 'Test' : 'Tests'}
+                                                        {group.orders.length} {group.orders.length === 1 ? t('Test') : t('Tests')}
                                                     </span>
                                                     <div className="flex flex-col items-end mt-1">
                                                         {group.orders.some(o => o.status === 'pending') && (
                                                             <p className="text-[10px] text-amber-500 uppercase tracking-wider font-bold">
-                                                                {group.orders.filter(o => o.status === 'pending').length} Pending
+                                                                {group.orders.filter(o => o.status === 'pending').length} {t('Pending')}
                                                             </p>
                                                         )}
                                                         {group.orders.some(o => o.status === 'rejected') && (
                                                             <p className="text-[10px] text-red-500 uppercase tracking-wider font-bold">
-                                                                {group.orders.filter(o => o.status === 'rejected').length} Rejected
+                                                                {group.orders.filter(o => o.status === 'rejected').length} {t('Rejected')}
                                                             </p>
                                                         )}
                                                         {group.orders.some(o => o.status === 'completed') && (
                                                             <p className="text-[10px] text-green-500 uppercase tracking-wider font-bold">
-                                                                {group.orders.filter(o => o.status === 'completed').length} Completed
+                                                                {group.orders.filter(o => o.status === 'completed').length} {t('Completed')}
                                                             </p>
                                                         )}
                                                     </div>
@@ -805,11 +834,11 @@ const LabDashboard = () => {
                                                                 )}
                                                             </div>
                                                             <p className="text-xs text-gray-500">
-                                                                Ordered: {new Date(order.createdAt).toLocaleString()}
+                                                                {t('Ordered')}: {new Date(order.createdAt).toLocaleString(dateLocale)}
                                                             </p>
                                                             {order.clinicalDetails && (
                                                                 <div className="mt-2 p-2 bg-blue-50 border-l-4 border-blue-400 text-xs italic">
-                                                                    <p className="font-bold text-blue-800 not-italic uppercase text-[9px] mb-1">Clinical context:</p>
+                                                                    <p className="font-bold text-blue-800 not-italic uppercase text-[9px] mb-1">{t('Clinical context:')}</p>
                                                                     <p className="text-gray-700">{order.clinicalDetails}</p>
                                                                 </div>
                                                             )}
@@ -821,7 +850,7 @@ const LabDashboard = () => {
                                                                     ? 'bg-red-100 text-red-800'
                                                                     : 'bg-yellow-100 text-yellow-800'
                                                                 }`}>
-                                                                {order.status === 'completed' ? (order.approvedBy ? 'Reviewed and Approved' : 'Completed') : order.status === 'rejected' ? 'REJECTED' : 'Pending'}
+                                                                {order.status === 'completed' ? (order.approvedBy ? t('Reviewed and Approved') : t('Completed')) : order.status === 'rejected' ? t('REJECTED') : t('Pending')}
                                                             </span>
                                                             <div className="flex gap-1">
                                                                 {order.status === 'completed' ? (
@@ -829,7 +858,7 @@ const LabDashboard = () => {
                                                                         <button
                                                                             onClick={() => setViewResultModal(order)}
                                                                             className="p-1.5 bg-blue-50 text-blue-600 rounded hover:bg-blue-100 transition-colors"
-                                                                            title="View Results"
+                                                                            title={t('View Results')}
                                                                         >
                                                                             <FaFileAlt size={12} />
                                                                         </button>
@@ -837,7 +866,7 @@ const LabDashboard = () => {
                                                                             <button
                                                                                 onClick={() => handleUniversalPrint(order)}
                                                                                 className="p-1.5 bg-purple-50 text-purple-600 rounded hover:bg-purple-100 transition-colors"
-                                                                                title="Print Results"
+                                                                                title={t('Print Results')}
                                                                             >
                                                                                 <FaFileAlt size={12} />
                                                                             </button>
@@ -871,7 +900,7 @@ const LabDashboard = () => {
                                                                                     }
                                                                                 }}
                                                                                 className="p-1.5 bg-orange-50 text-orange-600 rounded hover:bg-orange-100 transition-colors"
-                                                                                title="Edit"
+                                                                                title={t('Edit')}
                                                                             >
                                                                                 <FaEdit size={12} />
                                                                             </button>
@@ -881,14 +910,14 @@ const LabDashboard = () => {
                                                                                 <button
                                                                                     onClick={() => handleApproveResult(order._id)}
                                                                                     className="p-1.5 bg-green-50 text-green-600 rounded hover:bg-green-100 transition-colors"
-                                                                                    title="Approve Result"
+                                                                                    title={t('Approve Result')}
                                                                                 >
                                                                                     <FaCheckCircle size={12} />
                                                                                 </button>
                                                                                 <button
                                                                                     onClick={() => handleRejectResult(order._id)}
                                                                                     className="p-1.5 bg-red-50 text-red-600 rounded hover:bg-red-100 transition-colors"
-                                                                                    title="Reject Result"
+                                                                                    title={t('Reject Result')}
                                                                                 >
                                                                                     <FaTimesCircle size={12} />
                                                                                 </button>
@@ -899,7 +928,7 @@ const LabDashboard = () => {
                                                                     <button
                                                                         onClick={() => handleSelectOrder(order)}
                                                                         className={`p-1.5 rounded transition-colors ${order.status === 'rejected' ? 'bg-red-50 text-red-600 hover:bg-red-100' : 'bg-blue-50 text-blue-600 hover:bg-blue-100'}`}
-                                                                        title={order.status === 'rejected' ? 'Revise Rejected Result' : 'Enter Results'}
+                                                                        title={order.status === 'rejected' ? t('Revise Rejected Result') : t('Enter Results')}
                                                                     >
                                                                         <FaEdit size={12} />
                                                                     </button>
@@ -926,19 +955,19 @@ const LabDashboard = () => {
                             <div className="flex justify-between items-start">
                                 <div>
                                     <p className="font-bold text-lg">{selectedOrder.testName}</p>
-                                    <p className="text-gray-700">Patient: {selectedOrder.patient?.name}</p>
-                                    <p className="text-sm text-gray-600">MRN: {selectedOrder.patient?.mrn}</p>
+                                    <p className="text-gray-700">{t('Patient')}: {selectedOrder.patient?.name}</p>
+                                    <p className="text-sm text-gray-600">{t('MRN')}: {selectedOrder.patient?.mrn}</p>
                                     {selectedOrder.clinicalDetails && (
                                         <div className="mt-3 p-3 bg-white bg-opacity-60 border-l-4 border-purple-400 text-sm">
-                                            <p className="font-semibold text-purple-900">Clinical Detail:</p>
+                                            <p className="font-semibold text-purple-900">{t('Clinical Detail:')}</p>
                                             <p className="text-gray-800 italic">{selectedOrder.clinicalDetails}</p>
                                         </div>
                                     )}
                                     {selectedOrder.rejectionReason && (
                                         <div className="mt-3 p-3 bg-red-100 border-l-4 border-red-500 text-sm animate-pulse">
-                                            <p className="font-bold text-red-800 uppercase text-[10px] mb-1">Rejection Feedback (Action Required):</p>
+                                            <p className="font-bold text-red-800 uppercase text-[10px] mb-1">{t('Rejection Feedback (Action Required):')}</p>
                                             <p className="text-red-900 font-semibold">{selectedOrder.rejectionReason}</p>
-                                            <p className="text-xs text-red-700 mt-2 italic">Please review the previous entries, correct any errors, and sign again.</p>
+                                            <p className="text-xs text-red-700 mt-2 italic">{t('Please review the previous entries, correct any errors, and sign again.')}</p>
                                         </div>
                                     )}
                                 </div>
@@ -948,7 +977,7 @@ const LabDashboard = () => {
                                     }}
                                     className="text-blue-600 hover:underline text-sm"
                                 >
-                                    ← Back to List
+                                    ← {t('Back to List')}
                                 </button>
                             </div>
                         </div>
@@ -957,18 +986,18 @@ const LabDashboard = () => {
                         {selectedOrder.charge?.status !== 'paid' ? (
                             <div className="border-2 border-red-300 bg-red-50 p-6 rounded mb-6">
                                 <h3 className="text-xl font-bold mb-4 flex items-center gap-2 text-red-800">
-                                    <FaCheckCircle /> Payment Pending
+                                    <FaCheckCircle /> {t('Payment Pending')}
                                 </h3>
                                 <p className="text-sm text-gray-700 mb-4">
-                                    This test has not been paid for yet. Please ask the patient to pay at the cashier.
+                                    {t('This test has not been paid for yet. Please ask the patient to pay at the cashier.')}
                                 </p>
                                 <div className="flex gap-2 items-center">
-                                    <span className="font-bold text-red-600">Status: Unpaid</span>
+                                    <span className="font-bold text-red-600">{t('Status')}: {t('Unpaid')}</span>
                                     <button
                                         onClick={fetchLabOrders}
                                         className="text-blue-600 hover:underline text-sm ml-4"
                                     >
-                                        Refresh Status
+                                        {t('Refresh Status')}
                                     </button>
                                 </div>
                             </div>
@@ -976,13 +1005,13 @@ const LabDashboard = () => {
                             <div>
                                 <div className="bg-green-50 p-4 rounded mb-6">
                                     <p className="text-green-700 font-semibold flex items-center gap-2">
-                                        <FaCheckCircle /> Payment Verified
+                                        <FaCheckCircle /> {t('Payment Verified')}
                                     </p>
                                 </div>
 
                                 <div className="mb-6">
                                     <label className="block text-gray-700 mb-2 font-semibold flex items-center gap-2">
-                                        <FaEdit /> Lab Results
+                                        <FaEdit /> {t('Lab Results')}
                                     </label>
 
                                     {isTableFormat ? (
@@ -990,11 +1019,11 @@ const LabDashboard = () => {
                                             <table className="w-full">
                                                 <thead className="bg-gray-100">
                                                     <tr>
-                                                        <th className="text-left p-3 font-semibold border-b">Parameter</th>
-                                                        <th className="text-left p-3 font-semibold border-b w-32">Value</th>
-                                                        <th className="text-left p-3 font-semibold border-b w-24">Unit</th>
-                                                        <th className="text-left p-3 font-semibold border-b w-40">Normal Range</th>
-                                                        <th className="text-left p-3 font-semibold border-b w-24">Status</th>
+                                                        <th className="text-left p-3 font-semibold border-b">{t('Parameter')}</th>
+                                                        <th className="text-left p-3 font-semibold border-b w-32">{t('Value')}</th>
+                                                        <th className="text-left p-3 font-semibold border-b w-24">{t('Unit')}</th>
+                                                        <th className="text-left p-3 font-semibold border-b w-40">{t('Normal Range')}</th>
+                                                        <th className="text-left p-3 font-semibold border-b w-24">{t('Status')}</th>
                                                     </tr>
                                                 </thead>
                                                 <tbody>
@@ -1026,7 +1055,7 @@ const LabDashboard = () => {
                                                                             setTableResults(newResults);
                                                                         }}
                                                                         className="w-full border p-2 rounded text-sm focus:outline-none focus:ring-2 focus:ring-purple-500"
-                                                                        placeholder="Enter value"
+                                                                        placeholder={t('Enter value')}
                                                                     />
                                                                 </td>
                                                                 <td className="p-3 text-sm text-gray-600">{param.unit}</td>
@@ -1037,9 +1066,9 @@ const LabDashboard = () => {
                                                                             rangeStatus === 'high' ? 'bg-red-200 text-red-900' :
                                                                                 'bg-green-200 text-green-900'
                                                                             }`}>
-                                                                            {rangeStatus === 'low' ? '↓ LOW' :
-                                                                                rangeStatus === 'high' ? '↑ HIGH' :
-                                                                                    (param.name.toLowerCase().trim().includes('blood group') || param.name.toLowerCase().trim().includes('genotype')) ? '' : '✓ Normal'}
+                                                                            {rangeStatus === 'low' ? `↓ ${t('LOW')}` :
+                                                                                rangeStatus === 'high' ? `↑ ${t('HIGH')}` :
+                                                                                    (param.name.toLowerCase().trim().includes('blood group') || param.name.toLowerCase().trim().includes('genotype')) ? '' : `✓ ${t('Normal')}`}
                                                                         </span>
                                                                     )}
                                                                 </td>
@@ -1055,7 +1084,7 @@ const LabDashboard = () => {
                                             rows="20"
                                             value={results}
                                             onChange={(e) => setResults(e.target.value)}
-                                            placeholder="Enter lab test results here..."
+                                            placeholder={t('Enter lab test results here...')}
                                         ></textarea>
                                     )}
 
@@ -1063,32 +1092,34 @@ const LabDashboard = () => {
                                     <div className="mt-4 grid grid-cols-2 gap-4">
                                         {selectedOrder.signedBy && (
                                             <div className="p-3 bg-blue-50 border border-blue-200 rounded">
-                                                <p className="text-[10px] uppercase font-bold text-blue-800 mb-1">Originally Performed By:</p>
+                                                <p className="text-[10px] uppercase font-bold text-blue-800 mb-1">{t('Originally Performed By:')}</p>
                                                 <p className="text-sm font-semibold text-blue-900">
                                                     {selectedOrder.signedBy.name}
                                                 </p>
                                                 <p className="text-[10px] text-blue-700">
-                                                    {new Date(selectedOrder.signedAt).toLocaleString()}
+                                                    {new Date(selectedOrder.signedAt).toLocaleString(dateLocale)}
                                                 </p>
                                             </div>
                                         )}
                                         {selectedOrder.status === 'rejected' && selectedOrder.rejectedBy && (
                                             <div className="p-3 bg-red-50 border border-red-200 rounded">
-                                                <p className="text-[10px] uppercase font-bold text-red-800 mb-1">Rejected By:</p>
+                                                <p className="text-[10px] uppercase font-bold text-red-800 mb-1">{t('Rejected By:')}</p>
                                                 <p className="text-sm font-semibold text-red-900">
                                                     {typeof selectedOrder.rejectedBy === 'object' && selectedOrder.rejectedBy?.name
                                                         ? selectedOrder.rejectedBy.name
                                                         : (selectedOrder.rejectedBy === user._id ? user.name : 'Abubakar Nuhu')}
                                                 </p>
                                                 <p className="text-[10px] text-red-700">
-                                                    {selectedOrder.rejectedAt ? new Date(selectedOrder.rejectedAt).toLocaleString() : ''}
+                                                    {selectedOrder.rejectedAt ? new Date(selectedOrder.rejectedAt).toLocaleString(dateLocale) : ''}
                                                 </p>
                                             </div>
                                         )}
                                     </div>
                                     {selectedOrder.lastModifiedBy && (
                                         <p className="text-xs text-orange-700 mt-2 text-center">
-                                            Last modified by: {selectedOrder.lastModifiedBy.name} on {new Date(selectedOrder.lastModifiedAt).toLocaleString()}
+                                            {language === 'fr'
+                                                ? `Dernière modification par : ${selectedOrder.lastModifiedBy.name} le ${new Date(selectedOrder.lastModifiedAt).toLocaleString(dateLocale)}`
+                                                : `Last modified by: ${selectedOrder.lastModifiedBy.name} on ${new Date(selectedOrder.lastModifiedAt).toLocaleString(dateLocale)}`}
                                         </p>
                                     )}
                                 </div>
@@ -1099,14 +1130,14 @@ const LabDashboard = () => {
                                             onClick={() => setViewResultModal(selectedOrder)}
                                             className="flex-1 bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 flex items-center justify-center gap-2"
                                         >
-                                            <FaFileAlt /> View Result
+                                            <FaFileAlt /> {t('View Result')}
                                         </button>
                                         {selectedOrder.approvedBy && (
                                             <button
                                                 onClick={() => handleUniversalPrint(selectedOrder)}
                                                 className="flex-1 bg-purple-600 text-white px-4 py-2 rounded hover:bg-purple-700 flex items-center justify-center gap-2"
                                             >
-                                                <FaFileAlt /> Print Result
+                                                <FaFileAlt /> {t('Print Result')}
                                             </button>
                                         )}
                                     </div>
@@ -1116,21 +1147,25 @@ const LabDashboard = () => {
                                     onClick={() => handleSaveResults(false)}
                                     className="w-full bg-green-600 text-white px-6 py-3 rounded hover:bg-green-700 font-bold flex items-center justify-center gap-2"
                                 >
-                                    <FaSave /> {selectedOrder.result ? 'Update & Re-sign Results' : 'Save & Sign Results'}
+                                    <FaSave /> {selectedOrder.result ? t('Update & Re-sign Results') : t('Save & Sign Results')}
                                 </button>
                                 {user.role === 'lab_scientist' && (
                                     <button
                                         onClick={() => handleSaveResults(true)}
                                         className="w-full mt-2 bg-emerald-700 text-white px-6 py-3 rounded hover:bg-emerald-800 font-bold flex items-center justify-center gap-2 shadow"
                                     >
-                                        <FaCheckCircle /> {selectedOrder.result ? 'Update & Approve Results' : 'Save & Approve Results'}
+                                        <FaCheckCircle /> {selectedOrder.result ? t('Update & Approve Results') : t('Save & Approve Results')}
                                     </button>
                                 )}
                                 <p className="text-xs text-gray-600 mt-2 text-center">
                                     {selectedOrder.result ? (
-                                        <span className="text-orange-600 font-semibold">⚠️ Editing will update the signature timestamp</span>
+                                        <span className="text-orange-600 font-semibold">⚠️ {t('Editing will update the signature timestamp')}</span>
                                     ) : (
-                                        <span>By saving, you are electronically signing these results as {user.name}</span>
+                                        <span>
+                                            {language === 'fr'
+                                                ? `En enregistrant, vous signez électroniquement ces résultats en tant que ${user.name}`
+                                                : `By saving, you are electronically signing these results as ${user.name}`}
+                                        </span>
                                     )}
                                 </p>
                             </div>
@@ -1146,7 +1181,7 @@ const LabDashboard = () => {
                     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 no-print">
                         <div className="bg-white rounded-lg p-8 w-full max-w-4xl max-h-[90vh] overflow-y-auto">
                             <div className="flex justify-between items-center mb-6">
-                                <h3 className="text-2xl font-bold">Lab Result</h3>
+                                <h3 className="text-2xl font-bold">{t('Lab Result')}</h3>
                                 <button onClick={() => setViewResultModal(null)} className="text-gray-500 hover:text-gray-700">
                                     <FaTimes size={24} />
                                 </button>
@@ -1158,38 +1193,38 @@ const LabDashboard = () => {
                                     {systemSettings?.hospitalLogo && (
                                         <img src={systemSettings.hospitalLogo} alt="Logo" className="h-32 mx-auto mb-0 object-contain" />
                                     )}
-                                    <h1 className="text-3xl font-bold text-gray-800 m-0">{systemSettings?.reportHeader || 'Laboratory Report'}</h1>
-                                    <p className="text-sm text-gray-600 mt-2">{systemSettings?.address || 'Hospital Name'}</p>
+                                    <h1 className="text-3xl font-bold text-gray-800 m-0">{systemSettings?.reportHeader || t('Laboratory Report')}</h1>
+                                    <p className="text-sm text-gray-600 mt-2">{systemSettings?.address || t('Hospital Name')}</p>
                                     <p className="text-sm text-gray-600">
-                                        {systemSettings?.phone ? `Phone: ${systemSettings.phone}` : ''}
+                                        {systemSettings?.phone ? `${t('Phone')}: ${systemSettings.phone}` : ''}
                                         {systemSettings?.phone && systemSettings?.email ? ' | ' : ''}
-                                        {systemSettings?.email ? `Email: ${systemSettings.email}` : ''}
+                                        {systemSettings?.email ? `${t('Email')}: ${systemSettings.email}` : ''}
                                     </p>
-                                    <h2 className="text-xl font-semibold mt-4 border-t pt-2">LABORATORY REPORT</h2>
+                                    <h2 className="text-xl font-semibold mt-4 border-t pt-2">{t('LABORATORY REPORT')}</h2>
                                 </div>
 
                                 <div className="grid grid-cols-2 gap-4 mb-6 text-sm">
                                     <div>
-                                        <p><strong>Patient Name:</strong> {viewResultModal.patient?.name}</p>
-                                        <p><strong>MRN:</strong> {viewResultModal.patient?.mrn}</p>
-                                        <p><strong>Age:</strong> {viewResultModal.patient?.age || 'N/A'}</p>
+                                        <p><strong>{t('Patient Name')}:</strong> {viewResultModal.patient?.name}</p>
+                                        <p><strong>{t('MRN')}:</strong> {viewResultModal.patient?.mrn}</p>
+                                        <p><strong>{t('Age')}:</strong> {viewResultModal.patient?.age || t('N/A')}</p>
                                     </div>
                                     <div>
-                                        <p><strong>Test Name:</strong> {viewResultModal.testName}</p>
-                                        <p><strong>Date Ordered:</strong> {new Date(viewResultModal.createdAt).toLocaleDateString()}</p>
-                                        <p><strong>Gender:</strong> {viewResultModal.patient?.gender || 'N/A'}</p>
+                                        <p><strong>{t('Test Name')}:</strong> {viewResultModal.testName}</p>
+                                        <p><strong>{t('Date Ordered')}:</strong> {new Date(viewResultModal.createdAt).toLocaleDateString(dateLocale)}</p>
+                                        <p><strong>{t('Gender')}:</strong> {translateGender(viewResultModal.patient?.gender)}</p>
                                     </div>
                                 </div>
 
                                 {viewResultModal.clinicalDetails && (
                                     <div className="mb-6 p-4 bg-gray-50 border-l-4 border-gray-400 text-sm italic">
-                                        <p className="font-bold text-gray-700 not-italic mb-1">Clinical Detail:</p>
+                                        <p className="font-bold text-gray-700 not-italic mb-1">{t('Clinical Detail:')}</p>
                                         <p>{viewResultModal.clinicalDetails}</p>
                                     </div>
                                 )}
 
                                 <div className="border-t border-b border-gray-300 py-4 mb-6">
-                                    <h3 className="font-bold text-lg mb-3">Test Results:</h3>
+                                    <h3 className="font-bold text-lg mb-3">{t('Test Results:')}</h3>
                                     {(() => {
                                         try {
                                             const parsed = JSON.parse(viewResultModal.result);
@@ -1199,11 +1234,11 @@ const LabDashboard = () => {
                                                         <table className="w-full border-collapse">
                                                             <thead className="bg-gray-100">
                                                                 <tr>
-                                                                    <th className="text-left p-3 font-semibold border">Parameter</th>
-                                                                    <th className="text-left p-3 font-semibold border w-32">Value</th>
-                                                                    <th className="text-left p-3 font-semibold border w-24">Unit</th>
-                                                                    <th className="text-left p-3 font-semibold border w-40">Normal Range</th>
-                                                                    <th className="text-center p-3 font-semibold border w-24">Status</th>
+                                                                    <th className="text-left p-3 font-semibold border">{t('Parameter')}</th>
+                                                                    <th className="text-left p-3 font-semibold border w-32">{t('Value')}</th>
+                                                                    <th className="text-left p-3 font-semibold border w-24">{t('Unit')}</th>
+                                                                    <th className="text-left p-3 font-semibold border w-40">{t('Normal Range')}</th>
+                                                                    <th className="text-center p-3 font-semibold border w-24">{t('Status')}</th>
                                                                 </tr>
                                                             </thead>
                                                             <tbody>
@@ -1234,9 +1269,9 @@ const LabDashboard = () => {
                                                                                         rangeStatus === 'high' ? 'bg-red-200 text-red-900' :
                                                                                             'bg-green-200 text-green-900'
                                                                                         }`}>
-                                                                                        {rangeStatus === 'low' ? '↓ LOW' :
-                                                                                            rangeStatus === 'high' ? '↑ HIGH' :
-                                                                                                (param.name.toLowerCase().trim().includes('blood group') || param.name.toLowerCase().trim().includes('genotype')) ? '' : '✓ Normal'}
+                                                                                        {rangeStatus === 'low' ? `↓ ${t('LOW')}` :
+                                                                                            rangeStatus === 'high' ? `↑ ${t('HIGH')}` :
+                                                                                                (param.name.toLowerCase().trim().includes('blood group') || param.name.toLowerCase().trim().includes('genotype')) ? '' : `✓ ${t('Normal')}`}
                                                                                     </span>
                                                                                 )}
                                                                             </td>
@@ -1257,9 +1292,9 @@ const LabDashboard = () => {
                                                         <table className="w-full border-collapse">
                                                             <thead className="bg-gray-100">
                                                                 <tr>
-                                                                    <th className="text-left p-3 font-semibold border">Parameter</th>
-                                                                    <th className="text-left p-3 font-semibold border w-48">Result</th>
-                                                                    <th className="text-left p-3 font-semibold border w-48">Normal Range</th>
+                                                                    <th className="text-left p-3 font-semibold border">{t('Parameter')}</th>
+                                                                    <th className="text-left p-3 font-semibold border w-48">{t('Result')}</th>
+                                                                    <th className="text-left p-3 font-semibold border w-48">{t('Normal Range')}</th>
                                                                 </tr>
                                                             </thead>
                                                             <tbody>
@@ -1285,44 +1320,44 @@ const LabDashboard = () => {
                                 </div>
 
                                 <div className="mt-8 pt-6 border-t-2 border-gray-800">
-                                    <h4 className="text-[10px] font-bold text-gray-500 uppercase tracking-widest mb-4">Audit Trail & Electronic Signatures</h4>
+                                    <h4 className="text-[10px] font-bold text-gray-500 uppercase tracking-widest mb-4">{t('Audit Trail & Electronic Signatures')}</h4>
                                     <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                                         {viewResultModal.signedBy && (
                                             <div className="p-3 bg-blue-50 border border-blue-100 rounded">
-                                                <p className="text-[9px] font-bold text-blue-700 uppercase mb-1">Performed By</p>
+                                                <p className="text-[9px] font-bold text-blue-700 uppercase mb-1">{t('Performed By')}</p>
                                                 <p className="text-sm font-semibold">{viewResultModal.signedBy.name}</p>
-                                                <p className="text-[10px] text-gray-500">{new Date(viewResultModal.signedAt).toLocaleString()}</p>
+                                                <p className="text-[10px] text-gray-500">{new Date(viewResultModal.signedAt).toLocaleString(dateLocale)}</p>
                                             </div>
                                         )}
                                         {viewResultModal.rejectedBy && (
                                             <div className="p-3 bg-red-50 border border-red-100 rounded">
-                                                <p className="text-[9px] font-bold text-red-700 uppercase mb-1">Rejected By</p>
+                                                <p className="text-[9px] font-bold text-red-700 uppercase mb-1">{t('Rejected By')}</p>
                                                 <p className="text-sm font-semibold">
                                                     {viewResultModal.rejectedBy?.name || (viewResultModal.rejectedBy === user._id ? user.name : 'Abubakar Nuhu')}
                                                 </p>
-                                                <p className="text-[10px] text-red-500 italic mb-1">Reason: {viewResultModal.rejectionReason}</p>
-                                                <p className="text-[10px] text-gray-500">{new Date(viewResultModal.rejectedAt).toLocaleString()}</p>
+                                                <p className="text-[10px] text-red-500 italic mb-1">{t('Reason')}: {viewResultModal.rejectionReason}</p>
+                                                <p className="text-[10px] text-gray-500">{new Date(viewResultModal.rejectedAt).toLocaleString(dateLocale)}</p>
                                             </div>
                                         )}
                                         {viewResultModal.lastModifiedBy && (
                                             <div className="p-3 bg-amber-50 border border-amber-100 rounded">
-                                                <p className="text-[9px] font-bold text-amber-700 uppercase mb-1">Last Edited By</p>
+                                                <p className="text-[9px] font-bold text-amber-700 uppercase mb-1">{t('Last Edited By')}</p>
                                                 <p className="text-sm font-semibold">{viewResultModal.lastModifiedBy.name}</p>
-                                                <p className="text-[10px] text-gray-500">{new Date(viewResultModal.lastModifiedAt).toLocaleString()}</p>
+                                                <p className="text-[10px] text-gray-500">{new Date(viewResultModal.lastModifiedAt).toLocaleString(dateLocale)}</p>
                                             </div>
                                         )}
                                         {viewResultModal.approvedBy && (
                                             <div className="p-3 bg-green-50 border border-green-100 rounded">
-                                                <p className="text-[9px] font-bold text-green-700 uppercase mb-1">Verified & Approved By</p>
+                                                <p className="text-[9px] font-bold text-green-700 uppercase mb-1">{t('Verified & Approved By')}</p>
                                                 <p className="text-sm font-semibold">{viewResultModal.approvedBy.name}</p>
-                                                <p className="text-[10px] text-gray-500">{new Date(viewResultModal.approvedAt).toLocaleString()}</p>
+                                                <p className="text-[10px] text-gray-500">{new Date(viewResultModal.approvedAt).toLocaleString(dateLocale)}</p>
                                             </div>
                                         )}
                                     </div>
                                 </div>
 
                                 <div className="mt-6 text-xs text-gray-500 text-center">
-                                    <p>This is an electronically signed document. No handwritten signature is required.</p>
+                                    <p>{t('This is an electronically signed document. No handwritten signature is required.')}</p>
                                 </div>
                             </div>
                             {/* PRINT AREA END */}
@@ -1336,7 +1371,7 @@ const LabDashboard = () => {
                                         }}
                                         className="flex-1 bg-green-600 text-white px-6 py-3 rounded hover:bg-green-700 font-semibold flex items-center justify-center gap-2"
                                     >
-                                        <FaCheckCircle /> Approve Result
+                                        <FaCheckCircle /> {t('Approve Result')}
                                     </button>
                                 )}
                                 {viewResultModal.approvedBy ? (
@@ -1344,18 +1379,18 @@ const LabDashboard = () => {
                                         onClick={() => handleUniversalPrint(viewResultModal)}
                                         className="flex-1 bg-purple-600 text-white px-6 py-3 rounded hover:bg-purple-700 font-semibold"
                                     >
-                                        Print
+                                        {t('Print')}
                                     </button>
                                 ) : (
                                     <div className="flex-1 bg-amber-50 border border-amber-200 text-amber-800 px-4 py-3 rounded text-xs flex items-center justify-center font-medium">
-                                        Awaiting Scientist Approval to Print
+                                        {t('Awaiting Scientist Approval to Print')}
                                     </div>
                                 )}
                                 <button
                                     onClick={() => setViewResultModal(null)}
                                     className="flex-1 bg-gray-400 text-white px-6 py-3 rounded hover:bg-gray-500 font-semibold"
                                 >
-                                    Close
+                                    {t('Close')}
                                 </button>
                             </div>
                         </div>
@@ -1369,7 +1404,7 @@ const LabDashboard = () => {
                     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
                         <div className="bg-white rounded-lg p-8 w-full max-w-4xl max-h-[90vh] overflow-y-auto">
                             <div className="flex justify-between items-center mb-6">
-                                <h3 className="text-2xl font-bold">Edit Lab Result</h3>
+                                <h3 className="text-2xl font-bold">{t('Edit Lab Result')}</h3>
                                 <button onClick={() => setEditResultModal(null)} className="text-gray-500 hover:text-gray-700">
                                     <FaTimes size={24} />
                                 </button>
@@ -1377,16 +1412,18 @@ const LabDashboard = () => {
 
                             <div className="mb-4">
                                 <p className="text-sm text-gray-600 mb-2">
-                                    <strong>Test:</strong> {editResultModal.testName}
+                                    <strong>{t('Test')}:</strong> {editResultModal.testName}
                                 </p>
                                 <p className="text-sm text-gray-600 mb-2">
-                                    <strong>Patient:</strong> {editResultModal.patient?.name} (MRN: {editResultModal.patient?.mrn})
+                                    <strong>{t('Patient')}:</strong> {editResultModal.patient?.name} ({t('MRN')}: {editResultModal.patient?.mrn})
                                 </p>
                                 {editResultModal.approvedBy && (
                                     <div className="bg-yellow-50 border border-yellow-200 p-3 rounded mb-4">
                                         <p className="text-sm text-yellow-800">
-                                            ⚠️ <strong>Warning:</strong> This result has been approved by {editResultModal.approvedBy.name}.
-                                            Editing will require re-approval.
+                                            ⚠️ <strong>{t('Warning')}:</strong>{' '}
+                                            {language === 'fr'
+                                                ? `Ce résultat a été approuvé par ${editResultModal.approvedBy.name}. Toute modification nécessitera une nouvelle approbation.`
+                                                : `This result has been approved by ${editResultModal.approvedBy.name}. Editing will require re-approval.`}
                                         </p>
                                     </div>
                                 )}
@@ -1394,7 +1431,7 @@ const LabDashboard = () => {
 
                             <div className="mb-6">
                                 <label className="block text-gray-700 mb-2 font-semibold flex items-center gap-2">
-                                    <FaEdit /> Lab Results
+                                    <FaEdit /> {t('Lab Results')}
                                 </label>
 
                                 {isEditTableFormat ? (
@@ -1402,11 +1439,11 @@ const LabDashboard = () => {
                                         <table className="w-full">
                                             <thead className="bg-gray-100">
                                                 <tr>
-                                                    <th className="text-left p-3 font-semibold border-b">Parameter</th>
-                                                    <th className="text-left p-3 font-semibold border-b w-32">Value</th>
-                                                    <th className="text-left p-3 font-semibold border-b w-24">Unit</th>
-                                                    <th className="text-left p-3 font-semibold border-b w-40">Normal Range</th>
-                                                    <th className="text-left p-3 font-semibold border-b w-24">Status</th>
+                                                    <th className="text-left p-3 font-semibold border-b">{t('Parameter')}</th>
+                                                    <th className="text-left p-3 font-semibold border-b w-32">{t('Value')}</th>
+                                                    <th className="text-left p-3 font-semibold border-b w-24">{t('Unit')}</th>
+                                                    <th className="text-left p-3 font-semibold border-b w-40">{t('Normal Range')}</th>
+                                                    <th className="text-left p-3 font-semibold border-b w-24">{t('Status')}</th>
                                                 </tr>
                                             </thead>
                                             <tbody>
@@ -1438,7 +1475,7 @@ const LabDashboard = () => {
                                                                         setEditTableResults(newResults);
                                                                     }}
                                                                     className="w-full border p-2 rounded text-sm focus:outline-none focus:ring-2 focus:ring-purple-500"
-                                                                    placeholder="Enter value"
+                                                                    placeholder={t('Enter value')}
                                                                 />
                                                             </td>
                                                             <td className="p-3 text-sm text-gray-600">{param.unit}</td>
@@ -1449,9 +1486,9 @@ const LabDashboard = () => {
                                                                         rangeStatus === 'high' ? 'bg-red-200 text-red-900' :
                                                                             'bg-green-200 text-green-900'
                                                                         }`}>
-                                                                        {rangeStatus === 'low' ? '↓ LOW' :
-                                                                            rangeStatus === 'high' ? 'High' :
-                                                                                (param.name.toLowerCase().trim().includes('blood group') || param.name.toLowerCase().trim().includes('genotype')) ? '' : '✓ Normal'}
+                                                                        {rangeStatus === 'low' ? `↓ ${t('LOW')}` :
+                                                                            rangeStatus === 'high' ? t('High') :
+                                                                                (param.name.toLowerCase().trim().includes('blood group') || param.name.toLowerCase().trim().includes('genotype')) ? '' : `✓ ${t('Normal')}`}
                                                                     </span>
                                                                 )}
                                                             </td>
@@ -1467,7 +1504,7 @@ const LabDashboard = () => {
                                         rows="20"
                                         value={editResults}
                                         onChange={(e) => setEditResults(e.target.value)}
-                                        placeholder="Enter lab test results here..."
+                                        placeholder={t('Enter lab test results here...')}
                                     ></textarea>
                                 )}
                             </div>
@@ -1477,26 +1514,26 @@ const LabDashboard = () => {
                                     onClick={() => handleEditResult(false)}
                                     className="flex-1 bg-green-600 text-white px-6 py-3 rounded hover:bg-green-700 font-semibold flex items-center justify-center gap-2"
                                 >
-                                    <FaSave /> Save & Re-sign
+                                    <FaSave /> {t('Save & Re-sign')}
                                 </button>
                                 {user.role === 'lab_scientist' && (
                                     <button
                                         onClick={() => handleEditResult(true)}
                                         className="flex-1 bg-emerald-700 text-white px-6 py-3 rounded hover:bg-emerald-800 font-semibold flex items-center justify-center gap-2"
                                     >
-                                        <FaCheckCircle /> Save & Approve
+                                        <FaCheckCircle /> {t('Save & Approve')}
                                     </button>
                                 )}
                                 <button
                                     onClick={() => setEditResultModal(null)}
                                     className="flex-1 bg-gray-400 text-white px-6 py-3 rounded hover:bg-gray-500 font-semibold"
                                 >
-                                    Cancel
+                                    {t('Cancel')}
                                 </button>
                             </div>
 
                             <p className="text-xs text-gray-600 mt-2 text-center">
-                                <span className="text-orange-600 font-semibold">⚠️ Editing will update the signature timestamp and reset approval status</span>
+                                <span className="text-orange-600 font-semibold">⚠️ {t('Editing will update the signature timestamp and reset approval status')}</span>
                             </p>
                         </div>
                     </div>

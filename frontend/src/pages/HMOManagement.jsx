@@ -2,6 +2,7 @@ import { useState, useEffect, useContext } from 'react';
 import axios from 'axios';
 import { AppContext } from '../context/AppContext';
 import AuthContext from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import Layout from '../components/Layout';
 import { FaHospital, FaPlus, FaEdit, FaTrash, FaToggleOn, FaToggleOff, FaDownload, FaUpload, FaSearch, FaEye, FaUsers } from 'react-icons/fa';
 import { toast } from 'react-toastify';
@@ -50,6 +51,7 @@ const HMOManagement = () => {
 
     const { user } = useContext(AuthContext);
     const { backendUrl } = useContext(AppContext);
+    const { language, t } = useLanguage();
 
     useEffect(() => {
         if (user && (user.role === 'admin' || user.role === 'super_admin' || user.role === 'readonly_admin' || user.role === 'receptionist')) {
@@ -95,7 +97,7 @@ const HMOManagement = () => {
         printWindow.document.write(`
             <html>
                 <head>
-                    <title>${cardEntity.category} Card - ${cardEntity.name}</title>
+                    <title>${language === 'fr' ? `Carte ${t(cardEntity.category)} - ${cardEntity.name}` : `${cardEntity.category} Card - ${cardEntity.name}`}</title>
                     <link rel="preconnect" href="https://fonts.googleapis.com">
                     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
                     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
@@ -152,7 +154,7 @@ const HMOManagement = () => {
             setFilteredHMOs(data);
         } catch (error) {
             console.error(error);
-            toast.error('Error fetching HMOs');
+            toast.error(t('Error fetching HMOs'));
         } finally {
             setLoading(false);
         }
@@ -166,7 +168,7 @@ const HMOManagement = () => {
             setRetainershipCharges(filtered);
         } catch (error) {
             console.error(error);
-            toast.error('Error fetching retainership charges');
+            toast.error(t('Error fetching retainership charges'));
         }
     };
 
@@ -253,7 +255,7 @@ const HMOManagement = () => {
         e.preventDefault();
 
         if (currentHMO.category === 'Retainership' && !currentHMO.registrationChargeRef) {
-            toast.error('Please select a registration charge plan');
+            toast.error(t('Please select a registration charge plan'));
             return;
         }
 
@@ -268,17 +270,17 @@ const HMOManagement = () => {
 
             if (editMode) {
                 await axios.put(`${backendUrl}/api/hmos/${currentHMO._id}`, payload, config);
-                toast.success('HMO updated successfully');
+                toast.success(t('HMO updated successfully'));
             } else {
                 await axios.post(`${backendUrl}/api/hmos`, payload, config);
-                toast.success('HMO created successfully');
+                toast.success(t('HMO created successfully'));
             }
 
             handleCloseModal();
             fetchHMOs();
         } catch (error) {
             console.error(error);
-            toast.error(error.response?.data?.message || 'Error saving HMO');
+            toast.error(error.response?.data?.message || t('Error saving HMO'));
         } finally {
             setLoading(false);
         }
@@ -289,28 +291,28 @@ const HMOManagement = () => {
             setLoading(true);
             const config = { headers: { Authorization: `Bearer ${user.token}` } };
             await axios.patch(`${backendUrl}/api/hmos/${hmo._id}/toggle-status`, {}, config);
-            toast.success(`HMO ${hmo.active ? 'deactivated' : 'activated'} successfully`);
+            toast.success(hmo.active ? t('HMO deactivated successfully') : t('HMO activated successfully'));
             fetchHMOs();
         } catch (error) {
             console.error(error);
-            toast.error('Error toggling HMO status');
+            toast.error(t('Error toggling HMO status'));
         } finally {
             setLoading(false);
         }
     };
 
     const handleDelete = async (id) => {
-        if (!window.confirm('Are you sure you want to delete this HMO?')) return;
+        if (!window.confirm(t('Are you sure you want to delete this HMO?'))) return;
 
         try {
             setLoading(true);
             const config = { headers: { Authorization: `Bearer ${user.token}` } };
             await axios.delete(`${backendUrl}/api/hmos/${id}`, config);
-            toast.success('HMO deleted successfully');
+            toast.success(t('HMO deleted successfully'));
             fetchHMOs();
         } catch (error) {
             console.error(error);
-            toast.error('Error deleting HMO');
+            toast.error(t('Error deleting HMO'));
         } finally {
             setLoading(false);
         }
@@ -330,7 +332,7 @@ const HMOManagement = () => {
             setShowDetailModal(true);
         } catch (error) {
             console.error(error);
-            toast.error('Error fetching patient list');
+            toast.error(t('Error fetching patient list'));
         } finally {
             setLoading(false);
         }
@@ -353,7 +355,7 @@ const HMOManagement = () => {
         const wb = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(wb, ws, 'HMOs');
         XLSX.writeFile(wb, `HMOs_Report_${new Date().toISOString().split('T')[0]}.xlsx`);
-        toast.success('HMO list exported');
+        toast.success(t('HMO list exported'));
     };
 
     const handleDownloadTemplate = () => {
@@ -371,7 +373,7 @@ const HMOManagement = () => {
         const wb = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(wb, ws, 'Template');
         XLSX.writeFile(wb, 'HMO_Import_Template.xlsx');
-        toast.success('Template downloaded');
+        toast.success(t('Template downloaded'));
     };
 
     const handleImportExcel = async (e) => {
@@ -397,7 +399,7 @@ const HMOManagement = () => {
             e.target.value = '';
         } catch (error) {
             console.error(error);
-            toast.error(error.response?.data?.message || 'Error importing HMOs');
+            toast.error(error.response?.data?.message || t('Error importing HMOs'));
         } finally {
             setLoading(false);
         }
@@ -407,8 +409,8 @@ const HMOManagement = () => {
         return (
             <Layout>
                 <div className="bg-red-50 border border-red-200 p-6 rounded">
-                    <h2 className="text-xl font-bold text-red-800">Access Denied</h2>
-                    <p className="text-red-600">You do not have permission to access HMO management.</p>
+                    <h2 className="text-xl font-bold text-red-800">{t('Access Denied')}</h2>
+                    <p className="text-red-600">{t('You do not have permission to access HMO management.')}</p>
                 </div>
             </Layout>
         );
@@ -421,9 +423,9 @@ const HMOManagement = () => {
                 {/* Header */}
                 <div className="bg-gradient-to-r from-blue-600 to-purple-600 text-white p-6 rounded-lg shadow-lg">
                     <h1 className="text-3xl font-bold mb-2 flex items-center gap-3">
-                        <FaHospital /> HMO / Retainership Management
+                        <FaHospital /> {t('HMO / Retainership Management')}
                     </h1>
-                    <p className="text-blue-100">Manage Health Maintenance Organizations and Corporate / Family Retainerships</p>
+                    <p className="text-blue-100">{t('Manage Health Maintenance Organizations and Corporate / Family Retainerships')}</p>
                 </div>
 
                 {/* Actions Bar & Filters */}
@@ -434,7 +436,7 @@ const HMOManagement = () => {
                                 <FaSearch className="absolute left-3 top-3 text-gray-400" />
                                 <input
                                     type="text"
-                                    placeholder="Search by Name, Code or Contact..."
+                                    placeholder={t('Search by Name, Code or Contact...')}
                                     className="w-full pl-10 pr-4 py-2 border rounded-lg"
                                     value={searchTerm}
                                     onChange={(e) => setSearchTerm(e.target.value)}
@@ -446,19 +448,19 @@ const HMOManagement = () => {
                             {user.role !== 'readonly_admin' && (
                                 <>
                                     <button onClick={() => handleOpenModal()} className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 flex items-center gap-2">
-                                        <FaPlus /> Add New
+                                        <FaPlus /> {t('Add New')}
                                     </button>
                                     <button onClick={handleDownloadTemplate} className="bg-gray-600 text-white px-4 py-2 rounded hover:bg-gray-700 flex items-center gap-2">
-                                        <FaDownload /> Template
+                                        <FaDownload /> {t('Template')}
                                     </button>
                                     <label className="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700 flex items-center gap-2 cursor-pointer">
-                                        <FaUpload /> Import
+                                        <FaUpload /> {t('Import')}
                                         <input type="file" accept=".xlsx,.xls" onChange={handleImportExcel} className="hidden" />
                                     </label>
                                 </>
                             )}
                             <button onClick={handleExportToExcel} className="bg-purple-600 text-white px-4 py-2 rounded hover:bg-purple-700 flex items-center gap-2">
-                                <FaDownload /> Export
+                                <FaDownload /> {t('Export')}
                             </button>
                         </div>
                     </div>
@@ -466,7 +468,7 @@ const HMOManagement = () => {
                     {/* Quick Filters */}
                     <div className="flex flex-wrap gap-4 items-center bg-gray-50 p-3 rounded">
                         <div className="flex items-center gap-2">
-                            <label className="text-sm font-bold text-gray-600">Category:</label>
+                            <label className="text-sm font-bold text-gray-600">{t('Category:')}</label>
                             <select
                                 value={filterCategory}
                                 onChange={(e) => {
@@ -475,31 +477,33 @@ const HMOManagement = () => {
                                 }}
                                 className="border p-1.5 rounded text-sm bg-white"
                             >
-                                <option value="all">All Categories</option>
-                                <option value="Retainership">Retainership</option>
-                                <option value="NHIA">NHIA</option>
-                                <option value="State Scheme">State Scheme</option>
-                                <option value="Other">Other</option>
+                                <option value="all">{t('All Categories')}</option>
+                                <option value="Retainership">{t('Retainership')}</option>
+                                <option value="NHIA">{t('NHIA')}</option>
+                                <option value="State Scheme">{t('State Scheme')}</option>
+                                <option value="Other">{t('Other')}</option>
                             </select>
                         </div>
 
                         {filterCategory === 'Retainership' && (
                             <div className="flex items-center gap-2">
-                                <label className="text-sm font-bold text-gray-600">Type:</label>
+                                <label className="text-sm font-bold text-gray-600">{t('Type:')}</label>
                                 <select
                                     value={filterRetainershipType}
                                     onChange={(e) => setFilterRetainershipType(e.target.value)}
                                     className="border p-1.5 rounded text-sm bg-white"
                                 >
-                                    <option value="all">All Types</option>
-                                    <option value="Family">Family</option>
-                                    <option value="Corporate">Corporate</option>
+                                    <option value="all">{t('All Types')}</option>
+                                    <option value="Family">{t('Family')}</option>
+                                    <option value="Corporate">{t('Corporate')}</option>
                                 </select>
                             </div>
                         )}
 
                         <div className="ml-auto text-sm text-gray-500 font-medium">
-                            Showing {filteredHMOs.length} of {hmos.length} entries
+                            {language === 'fr'
+                                ? `Affichage de ${filteredHMOs.length} sur ${hmos.length} entrées`
+                                : `Showing ${filteredHMOs.length} of ${hmos.length} entries`}
                         </div>
                     </div>
                 </div>
@@ -510,18 +514,18 @@ const HMOManagement = () => {
                         <table className="min-w-full divide-y divide-gray-200">
                             <thead className="bg-gray-50">
                                 <tr>
-                                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Name / Category</th>
-                                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Code</th>
-                                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Reg. Fee</th>
-                                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Contact</th>
-                                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
-                                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('Name / Category')}</th>
+                                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('Code')}</th>
+                                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('Reg. Fee')}</th>
+                                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('Contact')}</th>
+                                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('Status')}</th>
+                                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('Actions')}</th>
                                 </tr>
                             </thead>
                             <tbody className="bg-white divide-y divide-gray-200">
                                 {filteredHMOs.length === 0 ? (
                                     <tr>
-                                        <td colSpan="6" className="px-6 py-4 text-center text-gray-500">No records found</td>
+                                        <td colSpan="6" className="px-6 py-4 text-center text-gray-500">{t('No records found')}</td>
                                     </tr>
                                 ) : (
                                     filteredHMOs
@@ -535,10 +539,10 @@ const HMOManagement = () => {
                                                             hmo.category === 'NHIA' ? 'bg-green-100 text-green-700' :
                                                                 'bg-blue-100 text-blue-700'
                                                             }`}>
-                                                            {hmo.category}
+                                                            {t(hmo.category)}
                                                         </span>
                                                         {hmo.retainershipType && (
-                                                            <span className="text-[10px] text-gray-500 italic">({hmo.retainershipType})</span>
+                                                            <span className="text-[10px] text-gray-500 italic">({t(hmo.retainershipType)})</span>
                                                         )}
                                                     </div>
                                                 </td>
@@ -557,7 +561,7 @@ const HMOManagement = () => {
                                                         ? 'bg-green-100 text-green-800'
                                                         : 'bg-red-100 text-red-800'
                                                         }`}>
-                                                        {hmo.active ? 'Active' : 'Inactive'}
+                                                        {hmo.active ? t('Active') : t('Inactive')}
                                                     </span>
                                                 </td>
                                                 <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
@@ -565,7 +569,7 @@ const HMOManagement = () => {
                                                         <button
                                                             onClick={() => handleViewDetail(hmo)}
                                                             className="text-indigo-600 hover:text-indigo-900 border border-indigo-200 p-1.5 rounded bg-indigo-50"
-                                                            title="View Attached Patients"
+                                                            title={t('View Attached Patients')}
                                                         >
                                                             <FaUsers />
                                                         </button>
@@ -575,7 +579,7 @@ const HMOManagement = () => {
                                                                 setShowCardModal(true);
                                                             }}
                                                             className="text-orange-600 hover:text-orange-900 border border-orange-200 p-1.5 rounded bg-orange-50"
-                                                            title="Print Card"
+                                                            title={t('Print Card')}
                                                         >
                                                             <FaIdCard />
                                                         </button>
@@ -584,21 +588,21 @@ const HMOManagement = () => {
                                                                 <button
                                                                     onClick={() => handleOpenModal(hmo)}
                                                                     className="text-blue-600 hover:text-blue-900 border border-blue-200 p-1.5 rounded bg-blue-50"
-                                                                    title="Edit"
+                                                                    title={t('Edit')}
                                                                 >
                                                                     <FaEdit />
                                                                 </button>
                                                                 <button
                                                                     onClick={() => handleToggleStatus(hmo)}
                                                                     className={hmo.active ? 'text-orange-600 hover:text-orange-900 border border-orange-200 p-1.5 rounded bg-orange-50' : 'text-green-600 hover:text-green-900 border border-green-200 p-1.5 rounded bg-green-50'}
-                                                                    title={hmo.active ? 'Deactivate' : 'Activate'}
+                                                                    title={hmo.active ? t('Deactivate') : t('Activate')}
                                                                 >
                                                                     {hmo.active ? <FaToggleOn /> : <FaToggleOff />}
                                                                 </button>
                                                                 <button
                                                                     onClick={() => handleDelete(hmo._id)}
                                                                     className="text-red-600 hover:text-red-900 border border-red-200 p-1.5 rounded bg-red-50"
-                                                                    title="Delete"
+                                                                    title={t('Delete')}
                                                                 >
                                                                     <FaTrash />
                                                                 </button>
@@ -621,30 +625,34 @@ const HMOManagement = () => {
                                     disabled={currentPage === 1}
                                     className="relative inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50"
                                 >
-                                    Previous
+                                    {t('Previous')}
                                 </button>
                                 <button
                                     onClick={() => setCurrentPage(prev => Math.min(prev + 1, Math.ceil(filteredHMOs.length / itemsPerPage)))}
                                     disabled={currentPage === Math.ceil(filteredHMOs.length / itemsPerPage)}
                                     className="ml-3 relative inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50"
                                 >
-                                    Next
+                                    {t('Next')}
                                 </button>
                             </div>
                             <div className="hidden sm:flex-1 sm:flex sm:items-center sm:justify-between">
                                 <div>
                                     <p className="text-sm text-gray-700">
-                                        Showing <span className="font-medium">{(currentPage - 1) * itemsPerPage + 1}</span> to <span className="font-medium">{Math.min(currentPage * itemsPerPage, filteredHMOs.length)}</span> of <span className="font-medium">{filteredHMOs.length}</span> results
+                                        {language === 'fr' ? (
+                                            <>Affichage de <span className="font-medium">{(currentPage - 1) * itemsPerPage + 1}</span> à <span className="font-medium">{Math.min(currentPage * itemsPerPage, filteredHMOs.length)}</span> sur <span className="font-medium">{filteredHMOs.length}</span> résultats</>
+                                        ) : (
+                                            <>Showing <span className="font-medium">{(currentPage - 1) * itemsPerPage + 1}</span> to <span className="font-medium">{Math.min(currentPage * itemsPerPage, filteredHMOs.length)}</span> of <span className="font-medium">{filteredHMOs.length}</span> results</>
+                                        )}
                                     </p>
                                 </div>
                                 <div>
-                                    <nav className="relative z-0 inline-flex rounded-md shadow-sm -space-x-px" aria-label="Pagination">
+                                    <nav className="relative z-0 inline-flex rounded-md shadow-sm -space-x-px" aria-label={t('Pagination')}>
                                         <button
                                             onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
                                             disabled={currentPage === 1}
                                             className="relative inline-flex items-center px-2 py-2 rounded-l-md border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50 disabled:opacity-50"
                                         >
-                                            <span className="sr-only">Previous</span>
+                                            <span className="sr-only">{t('Previous')}</span>
                                             <svg className="h-5 w-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
                                                 <path fillRule="evenodd" d="M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 01-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z" clipRule="evenodd" />
                                             </svg>
@@ -666,7 +674,7 @@ const HMOManagement = () => {
                                             disabled={currentPage === Math.ceil(filteredHMOs.length / itemsPerPage)}
                                             className="relative inline-flex items-center px-2 py-2 rounded-r-md border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50 disabled:opacity-50"
                                         >
-                                            <span className="sr-only">Next</span>
+                                            <span className="sr-only">{t('Next')}</span>
                                             <svg className="h-5 w-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
                                                 <path fillRule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clipRule="evenodd" />
                                             </svg>
@@ -686,9 +694,9 @@ const HMOManagement = () => {
                         <div className="bg-indigo-600 text-white p-4 rounded-t-lg flex justify-between items-center">
                             <div>
                                 <h3 className="text-xl font-bold flex items-center gap-2">
-                                    <FaUsers /> {selectedHMOForDetail.name} - Attached Patients
+                                    <FaUsers /> {selectedHMOForDetail.name} - {t('Attached Patients')}
                                 </h3>
-                                <p className="text-xs text-indigo-100">{selectedHMOForDetail.category} {selectedHMOForDetail.retainershipType ? `(${selectedHMOForDetail.retainershipType})` : ''}</p>
+                                <p className="text-xs text-indigo-100">{t(selectedHMOForDetail.category)} {selectedHMOForDetail.retainershipType ? `(${t(selectedHMOForDetail.retainershipType)})` : ''}</p>
                             </div>
                             <button onClick={() => setShowDetailModal(false)} className="text-white hover:text-gray-200 text-2xl">×</button>
                         </div>
@@ -697,12 +705,16 @@ const HMOManagement = () => {
                             {hmoPatients.length === 0 ? (
                                 <div className="text-center py-12">
                                     <FaUsers className="text-gray-200 text-6xl mx-auto mb-4" />
-                                    <p className="text-gray-500 font-medium">No patients currently attached to this entity.</p>
+                                    <p className="text-gray-500 font-medium">{t('No patients currently attached to this entity.')}</p>
                                 </div>
                             ) : (
                                 <div className="space-y-4">
                                     <div className="flex justify-between items-center text-sm font-bold text-gray-600 border-b pb-2">
-                                        <span>Showing {hmoPatients.length} Patients</span>
+                                        <span>
+                                            {language === 'fr'
+                                                ? `Affichage de ${hmoPatients.length} patient${hmoPatients.length > 1 ? 's' : ''}`
+                                                : `Showing ${hmoPatients.length} Patients`}
+                                        </span>
                                     </div>
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                         {hmoPatients.map(patient => (
@@ -711,14 +723,14 @@ const HMOManagement = () => {
                                                     <p className="font-bold text-gray-900">{patient.name}</p>
                                                     <p className="text-xs font-mono text-blue-600 font-bold">{patient.mrn}</p>
                                                     <div className="flex gap-2 text-[10px] mt-1">
-                                                        <span className="text-gray-500">{patient.gender} | {formatAge(patient.age)}</span>
+                                                        <span className="text-gray-500">{t(patient.gender)} | {formatAge(patient.age)}</span>
                                                         <span className="text-gray-500">{patient.contact}</span>
                                                     </div>
                                                 </div>
                                                 <Link
                                                     to={`/patient/${patient._id}`}
                                                     className="bg-indigo-50 text-indigo-600 p-2 rounded hover:bg-indigo-600 hover:text-white transition-colors"
-                                                    title="Go to Profile"
+                                                    title={t('Go to Profile')}
                                                 >
                                                     <FaEye />
                                                 </Link>
@@ -734,7 +746,7 @@ const HMOManagement = () => {
                                 onClick={() => setShowDetailModal(false)}
                                 className="bg-gray-600 text-white px-6 py-2 rounded hover:bg-gray-700 font-bold text-sm"
                             >
-                                Close
+                                {t('Close')}
                             </button>
                         </div>
                     </div>
@@ -747,7 +759,7 @@ const HMOManagement = () => {
                     <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
                         <div className="bg-blue-600 text-white p-4 rounded-t-lg flex justify-between items-center">
                             <h3 className="text-xl font-bold flex items-center gap-2">
-                                <FaHospital /> {editMode ? 'Edit Record' : 'Add New Record'}
+                                <FaHospital /> {editMode ? t('Edit Record') : t('Add New Record')}
                             </h3>
                             <button onClick={handleCloseModal} className="text-white hover:text-gray-200 text-2xl">×</button>
                         </div>
@@ -756,26 +768,26 @@ const HMOManagement = () => {
                             <form onSubmit={handleSubmit} className="space-y-4">
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                     <div>
-                                        <label className="block text-sm font-semibold mb-1">Category *</label>
+                                        <label className="block text-sm font-semibold mb-1">{t('Category')} *</label>
                                         <select
                                             value={currentHMO.category}
                                             onChange={(e) => handleCategoryChange(e.target.value)}
                                             className="w-full border p-2 rounded"
                                             required
                                         >
-                                            <option value="Retainership">Retainership</option>
-                                            <option value="NHIA">NHIA</option>
-                                            <option value="State Scheme">State Scheme</option>
-                                            <option value="Other">Other</option>
+                                            <option value="Retainership">{t('Retainership')}</option>
+                                            <option value="NHIA">{t('NHIA')}</option>
+                                            <option value="State Scheme">{t('State Scheme')}</option>
+                                            <option value="Other">{t('Other')}</option>
                                         </select>
                                     </div>
                                     <div>
-                                        <label className="block text-sm font-semibold mb-1">Code (Auto-generated)</label>
+                                        <label className="block text-sm font-semibold mb-1">{t('Code (Auto-generated)')}</label>
                                         <input
                                             type="text"
                                             disabled
                                             className="w-full border p-2 rounded bg-gray-100 font-mono text-blue-700 font-bold"
-                                            value={currentHMO.code}
+                                            value={currentHMO.code === 'AUTO-GENERATED' ? t('AUTO-GENERATED') : currentHMO.code}
                                         />
                                     </div>
                                 </div>
@@ -783,7 +795,7 @@ const HMOManagement = () => {
                                 {currentHMO.category === 'Retainership' && (
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-purple-50 p-4 rounded-lg border border-purple-100">
                                         <div>
-                                            <label className="block text-sm font-semibold mb-1">Retainership Type *</label>
+                                            <label className="block text-sm font-semibold mb-1">{t('Retainership Type')} *</label>
                                             <select
                                                 value={currentHMO.retainershipType}
                                                 onChange={(e) => setCurrentHMO({
@@ -795,13 +807,13 @@ const HMOManagement = () => {
                                                 className="w-full border p-2 rounded"
                                                 required
                                             >
-                                                <option value="">-- Select Type --</option>
-                                                <option value="Family">Family</option>
-                                                <option value="Corporate">Corporate</option>
+                                                <option value="">{t('-- Select Type --')}</option>
+                                                <option value="Family">{t('Family')}</option>
+                                                <option value="Corporate">{t('Corporate')}</option>
                                             </select>
                                         </div>
                                         <div>
-                                            <label className="block text-sm font-semibold mb-1">File Opening Charge *</label>
+                                            <label className="block text-sm font-semibold mb-1">{t('File Opening Charge')} *</label>
                                             <select
                                                 required
                                                 className="w-full border p-2 rounded focus:ring-2 focus:ring-blue-500"
@@ -820,7 +832,7 @@ const HMOManagement = () => {
                                                 }}
                                                 disabled={!currentHMO.retainershipType}
                                             >
-                                                <option value="">-- Select a Charge --</option>
+                                                <option value="">{t('-- Select a Charge --')}</option>
                                                 {retainershipCharges
                                                     .filter(charge =>
                                                         !currentHMO.retainershipType ||
@@ -839,20 +851,20 @@ const HMOManagement = () => {
 
                                 <div>
                                     <label className="block text-sm font-semibold mb-1">
-                                        {currentHMO.category === 'Retainership' ? 'Retainership Name' : 'HMO Name'} *
+                                        {currentHMO.category === 'Retainership' ? t('Retainership Name') : t('HMO Name')} *
                                     </label>
                                     <input
                                         type="text"
                                         value={currentHMO.name}
                                         onChange={(e) => setCurrentHMO({ ...currentHMO, name: e.target.value })}
                                         className="w-full border p-2 rounded"
-                                        placeholder={currentHMO.category === 'Retainership' ? 'e.g. Dangote Family Retainership' : 'e.g. Hygeia HMO'}
+                                        placeholder={currentHMO.category === 'Retainership' ? t('e.g. Dangote Family Retainership') : t('e.g. Hygeia HMO')}
                                         required
                                     />
                                 </div>
 
                                 <div>
-                                    <label className="block text-sm font-semibold mb-1">Description</label>
+                                    <label className="block text-sm font-semibold mb-1">{t('Description')}</label>
                                     <textarea
                                         value={currentHMO.description}
                                         onChange={(e) => setCurrentHMO({ ...currentHMO, description: e.target.value })}
@@ -863,7 +875,7 @@ const HMOManagement = () => {
 
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                     <div>
-                                        <label className="block text-sm font-semibold mb-1">Contact Person <span className="text-red-500">*</span></label>
+                                        <label className="block text-sm font-semibold mb-1">{t('Contact Person')} <span className="text-red-500">*</span></label>
                                         <input
                                             type="text"
                                             value={currentHMO.contactPerson}
@@ -873,7 +885,7 @@ const HMOManagement = () => {
                                         />
                                     </div>
                                     <div>
-                                        <label className="block text-sm font-semibold mb-1">Contact Phone <span className="text-red-500">*</span></label>
+                                        <label className="block text-sm font-semibold mb-1">{t('Contact Phone')} <span className="text-red-500">*</span></label>
                                         <input
                                             type="text"
                                             value={currentHMO.contactPhone}
@@ -885,7 +897,7 @@ const HMOManagement = () => {
                                 </div>
 
                                 <div>
-                                    <label className="block text-sm font-semibold mb-1">Contact Email</label>
+                                    <label className="block text-sm font-semibold mb-1">{t('Contact Email')}</label>
                                     <input
                                         type="email"
                                         value={currentHMO.contactEmail}
@@ -896,10 +908,10 @@ const HMOManagement = () => {
 
                                 <div className="flex gap-3 pt-4">
                                     <button type="submit" className="flex-1 bg-blue-600 text-white py-2 rounded hover:bg-blue-700 font-bold">
-                                        {editMode ? 'Update' : 'Create'}
+                                        {editMode ? t('Update') : t('Create')}
                                     </button>
                                     <button type="button" onClick={handleCloseModal} className="flex-1 bg-gray-400 text-white py-2 rounded hover:bg-gray-500 font-bold">
-                                        Cancel
+                                        {t('Cancel')}
                                     </button>
                                 </div>
                             </form>
@@ -914,7 +926,7 @@ const HMOManagement = () => {
                     <div className="bg-white rounded-lg p-6 w-full max-w-xl shadow-2xl">
                         <div className="flex justify-between items-center mb-6">
                             <h3 className="text-xl font-bold flex items-center gap-2">
-                                <FaIdCard className="text-orange-600" /> {cardEntity.category} Card Preview
+                                <FaIdCard className="text-orange-600" /> {language === 'fr' ? `Aperçu de la carte – ${t(cardEntity.category)}` : `${cardEntity.category} Card Preview`}
                             </h3>
                             <button
                                 onClick={() => {
@@ -937,7 +949,7 @@ const HMOManagement = () => {
                                 onClick={handlePrintCard}
                                 className="flex-1 bg-blue-600 text-white py-3 rounded-lg hover:bg-blue-700 font-bold flex items-center justify-center gap-2"
                             >
-                                <FaDownload /> Print Card
+                                <FaDownload /> {t('Print Card')}
                             </button>
                             <button
                                 onClick={() => {
@@ -946,7 +958,7 @@ const HMOManagement = () => {
                                 }}
                                 className="flex-1 bg-gray-200 text-gray-800 py-3 rounded-lg hover:bg-gray-300 font-bold"
                             >
-                                Close
+                                {t('Close')}
                             </button>
                         </div>
                     </div>

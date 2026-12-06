@@ -2,6 +2,7 @@ import { useState, useEffect, useContext } from 'react';
 import axios from 'axios';
 import AuthContext from '../context/AuthContext';
 import { AppContext } from '../context/AppContext';
+import { useLanguage } from '../context/LanguageContext';
 import Layout from '../components/Layout';
 import { FaXRay, FaPlus, FaEdit, FaSave, FaTimes, FaFileAlt, FaDownload, FaUpload } from 'react-icons/fa';
 import { toast } from 'react-toastify';
@@ -11,6 +12,7 @@ import * as XLSX from 'xlsx';
 const RadiologyTestManagement = () => {
     const { user } = useContext(AuthContext);
     const { backendUrl } = useContext(AppContext);
+    const { language, t } = useLanguage();
     const [loading, setLoading] = useState(false);
     const [radiologyTests, setRadiologyTests] = useState([]);
     const [showForm, setShowForm] = useState(false);
@@ -40,7 +42,7 @@ const RadiologyTestManagement = () => {
             setRadiologyTests(data);
         } catch (error) {
             console.error(error);
-            toast.error('Error fetching radiology tests');
+            toast.error(t('Error fetching radiology tests'));
         } finally {
             setLoading(false);
         }
@@ -58,7 +60,7 @@ const RadiologyTestManagement = () => {
         e.preventDefault();
 
         if (!formData.name || !formData.standardFee) {
-            toast.error('Please fill in test name and standard fee');
+            toast.error(t('Please fill in test name and standard fee'));
             return;
         }
 
@@ -86,17 +88,17 @@ const RadiologyTestManagement = () => {
                     payload,
                     config
                 );
-                toast.success('Radiology test updated successfully!');
+                toast.success(t('Radiology test updated successfully!'));
             } else {
                 await axios.post(`${backendUrl}/api/charges`, payload, config);
-                toast.success('Radiology test created successfully!');
+                toast.success(t('Radiology test created successfully!'));
             }
 
             resetForm();
             fetchRadiologyTests();
         } catch (error) {
             console.error(error);
-            toast.error(error.response?.data?.message || 'Error saving radiology test');
+            toast.error(error.response?.data?.message || t('Error saving radiology test'));
         } finally {
             setLoading(false);
         }
@@ -119,34 +121,34 @@ const RadiologyTestManagement = () => {
     };
 
     const handleDeactivate = async (testId) => {
-        if (!window.confirm('Are you sure you want to deactivate this test?')) return;
+        if (!window.confirm(t('Are you sure you want to deactivate this test?'))) return;
 
         try {
             setLoading(true);
             const config = { headers: { Authorization: `Bearer ${user.token}` } };
             await axios.delete(`${backendUrl}/api/charges/${testId}`, config);
-            toast.success('Radiology test deactivated');
+            toast.success(t('Radiology test deactivated'));
             fetchRadiologyTests();
         } catch (error) {
             console.error(error);
-            toast.error('Error deactivating test');
+            toast.error(t('Error deactivating test'));
         } finally {
             setLoading(false);
         }
     };
 
     const handleActivate = async (testId) => {
-        if (!window.confirm('Are you sure you want to activate this test?')) return;
+        if (!window.confirm(t('Are you sure you want to activate this test?'))) return;
 
         try {
             setLoading(true);
             const config = { headers: { Authorization: `Bearer ${user.token}` } };
             await axios.put(`${backendUrl}/api/charges/${testId}`, { active: true }, config);
-            toast.success('Radiology test activated');
+            toast.success(t('Radiology test activated'));
             fetchRadiologyTests();
         } catch (error) {
             console.error(error);
-            toast.error('Error activating test');
+            toast.error(t('Error activating test'));
         } finally {
             setLoading(false);
         }
@@ -183,26 +185,26 @@ const RadiologyTestManagement = () => {
         const wb = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(wb, ws, 'Template');
         XLSX.writeFile(wb, 'RadiologyTests_Import_Template.xlsx');
-        toast.success('Template downloaded');
+        toast.success(t('Template downloaded'));
     };
 
     const handleExportToExcel = () => {
-        const exportData = radiologyTests.map(t => ({
-            'Service Name': t.name,
-            'Code': t.code || '',
-            'Description': t.description || '',
-            'Standard Fee': t.standardFee || 0,
-            'Retainership Fee': t.retainershipFee || 0,
-            'Family Retainership Fee': t.familyRetainershipFee || 0,
-            'NHIA Fee': t.nhiaFee || 0,
-            'KSCHMA Fee': t.kschmaFee || 0,
-            'Status': t.active ? 'Active' : 'Inactive'
+        const exportData = radiologyTests.map(test => ({
+            'Service Name': test.name,
+            'Code': test.code || '',
+            'Description': test.description || '',
+            'Standard Fee': test.standardFee || 0,
+            'Retainership Fee': test.retainershipFee || 0,
+            'Family Retainership Fee': test.familyRetainershipFee || 0,
+            'NHIA Fee': test.nhiaFee || 0,
+            'KSCHMA Fee': test.kschmaFee || 0,
+            'Status': test.active ? 'Active' : 'Inactive'
         }));
         const ws = XLSX.utils.json_to_sheet(exportData);
         const wb = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(wb, ws, 'Radiology Tests');
         XLSX.writeFile(wb, `RadiologyTests_${new Date().toISOString().split('T')[0]}.xlsx`);
-        toast.success('Radiology tests exported successfully');
+        toast.success(t('Radiology tests exported successfully'));
     };
 
     const handleImportExcel = async (e) => {
@@ -216,11 +218,15 @@ const RadiologyTestManagement = () => {
             const { data } = await axios.post(`${backendUrl}/api/charges/import-excel?type=radiology&department=Radiology`, formData, config);
             toast.success(data.message);
             if (data.results.failed.length > 0) {
-                toast.warning(`${data.results.failed.length} row(s) failed to import.`);
+                toast.warning(
+                    language === 'fr'
+                        ? `${data.results.failed.length} ligne(s) n’ont pas pu être importées.`
+                        : `${data.results.failed.length} row(s) failed to import.`
+                );
             }
             fetchRadiologyTests();
         } catch (error) {
-            toast.error(error.response?.data?.message || 'Error importing radiology tests');
+            toast.error(error.response?.data?.message || t('Error importing radiology tests'));
         } finally {
             setLoading(false);
             e.target.value = '';
@@ -411,17 +417,17 @@ _____________________________________
     };
 
     const activeTests = radiologyTests
-        .filter(t => t.active)
-        .filter(t =>
-            t.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            (t.code || '').toLowerCase().includes(searchTerm.toLowerCase())
+        .filter(test => test.active)
+        .filter(test =>
+            test.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+            (test.code || '').toLowerCase().includes(searchTerm.toLowerCase())
         );
 
     const inactiveTests = radiologyTests
-        .filter(t => !t.active)
-        .filter(t =>
-            t.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            (t.code || '').toLowerCase().includes(searchTerm.toLowerCase())
+        .filter(test => !test.active)
+        .filter(test =>
+            test.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+            (test.code || '').toLowerCase().includes(searchTerm.toLowerCase())
         );
 
     return (
@@ -430,9 +436,9 @@ _____________________________________
             <div className="mb-6 flex justify-between items-center flex-wrap gap-3">
                 <div>
                     <h2 className="text-2xl font-bold text-gray-800 flex items-center gap-2">
-                        <FaXRay className="text-blue-600" /> Radiology Test Management
+                        <FaXRay className="text-blue-600" /> {t('Radiology Test Management')}
                     </h2>
-                    <p className="text-gray-600 text-sm">Manage radiology test catalog, prices, and result templates</p>
+                    <p className="text-gray-600 text-sm">{t('Manage radiology test catalog, prices, and result templates')}</p>
                 </div>
                 {(user?.role === 'admin' || user?.role === 'super_admin') && (
                     <div className="flex gap-2 flex-wrap">
@@ -440,30 +446,30 @@ _____________________________________
                             onClick={handleDownloadTemplate}
                             className="bg-gray-600 text-white px-4 py-2 rounded hover:bg-gray-700 flex items-center gap-2 text-sm"
                         >
-                            <FaDownload /> Template
+                            <FaDownload /> {t('Template')}
                         </button>
                         <label className="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700 flex items-center gap-2 cursor-pointer text-sm">
-                            <FaUpload /> Import
+                            <FaUpload /> {t('Import')}
                             <input type="file" accept=".xlsx,.xls" onChange={handleImportExcel} className="hidden" />
                         </label>
                         <button
                             onClick={handleExportToExcel}
                             className="bg-purple-600 text-white px-4 py-2 rounded hover:bg-purple-700 flex items-center gap-2 text-sm"
                         >
-                            <FaDownload /> Export
+                            <FaDownload /> {t('Export')}
                         </button>
                         <button
                             onClick={() => setShowForm(!showForm)}
                             className="bg-blue-600 text-white px-6 py-2 rounded hover:bg-blue-700 flex items-center gap-2"
                         >
-                            {showForm ? <><FaTimes /> Cancel</> : <><FaPlus /> Add New Test</>}
+                            {showForm ? <><FaTimes /> {t('Cancel')}</> : <><FaPlus /> {t('Add New Test')}</>}
                         </button>
                     </div>
                 )}
                 {user?.role === 'receptionist' && (
                     <div className="flex gap-2">
                         <span className="text-gray-500 bg-gray-100 px-3 py-1 rounded text-sm font-medium border border-gray-200">
-                            Read Only Access
+                            {t('Read Only Access')}
                         </span>
                     </div>
                 )}
@@ -473,13 +479,13 @@ _____________________________________
             {showForm && (
                 <div className="bg-white p-6 rounded shadow mb-6">
                     <h3 className="text-xl font-bold mb-4">
-                        {editingTest ? 'Edit Radiology Test' : 'Create New Radiology Test'}
+                        {editingTest ? t('Edit Radiology Test') : t('Create New Radiology Test')}
                     </h3>
                     <form onSubmit={handleSubmit}>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
                             <div>
                                 <label className="block text-gray-700 mb-2 font-semibold">
-                                    Test Name <span className="text-red-500">*</span>
+                                    {t('Test Name')} <span className="text-red-500">*</span>
                                 </label>
                                 <input
                                     type="text"
@@ -487,16 +493,16 @@ _____________________________________
                                     value={formData.name}
                                     onChange={handleInputChange}
                                     className="w-full border p-2 rounded"
-                                    placeholder="e.g., Chest X-Ray (PA & Lateral)"
+                                    placeholder={t('e.g., Chest X-Ray (PA & Lateral)')}
                                     required
                                 />
                             </div>
                         </div>
                         <div className="mb-4">
-                            <label className="block text-gray-700 mb-2 font-semibold">Pricing Configuration</label>
+                            <label className="block text-gray-700 mb-2 font-semibold">{t('Pricing Configuration')}</label>
                             <div className="grid grid-cols-3 md:grid-cols-6 gap-4 bg-gray-50 p-4 rounded border">
                                 <div>
-                                    <label className="block text-xs font-semibold mb-1 text-blue-600">Standard Fee <span className="text-red-500">*</span></label>
+                                    <label className="block text-xs font-semibold mb-1 text-blue-600">{t('Standard Fee')} <span className="text-red-500">*</span></label>
                                     <input
                                         type="number"
                                         name="standardFee"
@@ -510,7 +516,7 @@ _____________________________________
                                     />
                                 </div>
                                 <div>
-                                    <label className="block text-xs font-semibold mb-1 text-purple-600">Corp Retainership</label>
+                                    <label className="block text-xs font-semibold mb-1 text-purple-600">{t('Corp Retainership')}</label>
                                     <input
                                         type="number"
                                         name="retainershipFee"
@@ -523,7 +529,7 @@ _____________________________________
                                     />
                                 </div>
                                 <div>
-                                    <label className="block text-xs font-semibold mb-1 text-pink-600">Fam Retainership</label>
+                                    <label className="block text-xs font-semibold mb-1 text-pink-600">{t('Fam Retainership')}</label>
                                     <input
                                         type="number"
                                         name="familyRetainershipFee"
@@ -536,7 +542,7 @@ _____________________________________
                                     />
                                 </div>
                                 <div>
-                                    <label className="block text-xs font-semibold mb-1 text-green-600">NHIA Fee</label>
+                                    <label className="block text-xs font-semibold mb-1 text-green-600">{t('NHIA Fee')}</label>
                                     <input
                                         type="number"
                                         name="nhiaFee"
@@ -549,7 +555,7 @@ _____________________________________
                                     />
                                 </div>
                                 <div>
-                                    <label className="block text-xs font-semibold mb-1 text-orange-600">KSCHMA Fee</label>
+                                    <label className="block text-xs font-semibold mb-1 text-orange-600">{t('KSCHMA Fee')}</label>
                                     <input
                                         type="number"
                                         name="kschmaFee"
@@ -567,7 +573,7 @@ _____________________________________
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
                             <div>
                                 <label className="block text-gray-700 mb-2 font-semibold">
-                                    Test Code (Optional)
+                                    {t('Test Code (Optional)')}
                                 </label>
                                 <input
                                     type="text"
@@ -575,12 +581,12 @@ _____________________________________
                                     value={formData.code}
                                     onChange={handleInputChange}
                                     className="w-full border p-2 rounded"
-                                    placeholder="e.g., RAD-CXR-001"
+                                    placeholder={t('e.g., RAD-CXR-001')}
                                 />
                             </div>
                             <div>
                                 <label className="block text-gray-700 mb-2 font-semibold">
-                                    Description (Optional)
+                                    {t('Description (Optional)')}
                                 </label>
                                 <input
                                     type="text"
@@ -588,7 +594,7 @@ _____________________________________
                                     value={formData.description}
                                     onChange={handleInputChange}
                                     className="w-full border p-2 rounded"
-                                    placeholder="Brief description of the test"
+                                    placeholder={t('Brief description of the test')}
                                 />
                             </div>
                         </div>
@@ -596,19 +602,19 @@ _____________________________________
                         <div className="mb-4">
                             <div className="flex justify-between items-center mb-2">
                                 <label className="block text-gray-700 font-semibold flex items-center gap-2">
-                                    <FaFileAlt /> Result Template (Optional)
+                                    <FaFileAlt /> {t('Result Template (Optional)')}
                                 </label>
                                 <div className="flex gap-2 flex-wrap">
-                                    <button type="button" onClick={() => insertTemplate('xray_chest')} className="text-xs bg-blue-100 text-blue-700 px-2 py-1 rounded hover:bg-blue-200">Chest X-Ray</button>
-                                    <button type="button" onClick={() => insertTemplate('xray_abdomen')} className="text-xs bg-green-100 text-green-700 px-2 py-1 rounded hover:bg-green-200">Abdomen X-Ray</button>
-                                    <button type="button" onClick={() => insertTemplate('ct_head')} className="text-xs bg-purple-100 text-purple-700 px-2 py-1 rounded hover:bg-purple-200">CT Head</button>
-                                    <button type="button" onClick={() => insertTemplate('ct_chest')} className="text-xs bg-indigo-100 text-indigo-700 px-2 py-1 rounded hover:bg-indigo-200">CT Chest</button>
-                                    <button type="button" onClick={() => insertTemplate('ultrasound_abdomen')} className="text-xs bg-teal-100 text-teal-700 px-2 py-1 rounded hover:bg-teal-200">US Abdomen</button>
-                                    <button type="button" onClick={() => insertTemplate('ultrasound_pelvis')} className="text-xs bg-pink-100 text-pink-700 px-2 py-1 rounded hover:bg-pink-200">US Pelvis</button>
-                                    <button type="button" onClick={() => insertTemplate('mri_brain')} className="text-xs bg-yellow-100 text-yellow-700 px-2 py-1 rounded hover:bg-yellow-200">MRI Brain</button>
-                                    <button type="button" onClick={() => insertTemplate('mammography')} className="text-xs bg-rose-100 text-rose-700 px-2 py-1 rounded hover:bg-rose-200">Mammography</button>
-                                    <button type="button" onClick={() => insertTemplate('xray_spine')} className="text-xs bg-orange-100 text-orange-700 px-2 py-1 rounded hover:bg-orange-200">Spine X-Ray</button>
-                                    <button type="button" onClick={() => insertTemplate('barium_swallow')} className="text-xs bg-cyan-100 text-cyan-700 px-2 py-1 rounded hover:bg-cyan-200">Barium Swallow</button>
+                                    <button type="button" onClick={() => insertTemplate('xray_chest')} className="text-xs bg-blue-100 text-blue-700 px-2 py-1 rounded hover:bg-blue-200">{t('Chest X-Ray')}</button>
+                                    <button type="button" onClick={() => insertTemplate('xray_abdomen')} className="text-xs bg-green-100 text-green-700 px-2 py-1 rounded hover:bg-green-200">{t('Abdomen X-Ray')}</button>
+                                    <button type="button" onClick={() => insertTemplate('ct_head')} className="text-xs bg-purple-100 text-purple-700 px-2 py-1 rounded hover:bg-purple-200">{t('CT Head')}</button>
+                                    <button type="button" onClick={() => insertTemplate('ct_chest')} className="text-xs bg-indigo-100 text-indigo-700 px-2 py-1 rounded hover:bg-indigo-200">{t('CT Chest')}</button>
+                                    <button type="button" onClick={() => insertTemplate('ultrasound_abdomen')} className="text-xs bg-teal-100 text-teal-700 px-2 py-1 rounded hover:bg-teal-200">{t('US Abdomen')}</button>
+                                    <button type="button" onClick={() => insertTemplate('ultrasound_pelvis')} className="text-xs bg-pink-100 text-pink-700 px-2 py-1 rounded hover:bg-pink-200">{t('US Pelvis')}</button>
+                                    <button type="button" onClick={() => insertTemplate('mri_brain')} className="text-xs bg-yellow-100 text-yellow-700 px-2 py-1 rounded hover:bg-yellow-200">{t('MRI Brain')}</button>
+                                    <button type="button" onClick={() => insertTemplate('mammography')} className="text-xs bg-rose-100 text-rose-700 px-2 py-1 rounded hover:bg-rose-200">{t('Mammography')}</button>
+                                    <button type="button" onClick={() => insertTemplate('xray_spine')} className="text-xs bg-orange-100 text-orange-700 px-2 py-1 rounded hover:bg-orange-200">{t('Spine X-Ray')}</button>
+                                    <button type="button" onClick={() => insertTemplate('barium_swallow')} className="text-xs bg-cyan-100 text-cyan-700 px-2 py-1 rounded hover:bg-cyan-200">{t('Barium Swallow')}</button>
                                 </div>
                             </div>
                             <textarea
@@ -617,23 +623,10 @@ _____________________________________
                                 onChange={handleInputChange}
                                 className="w-full border p-3 rounded font-mono text-sm"
                                 rows="12"
-                                placeholder="Design how the result form will look. Use _____ for blank fields that radiologists will fill in.
-
-Example:
-CHEST X-RAY
-
-TECHNIQUE:
-- PA and Lateral views obtained
-
-FINDINGS:
-- Heart Size: _____ (Normal/Enlarged)
-- Lung Fields: _____ (Clear/Infiltrates)
-
-IMPRESSION:
-_____________________________________"
+                                placeholder={t('Design how the result form will look. Use _____ for blank fields that radiologists will fill in.\n\nExample:\nCHEST X-RAY\n\nTECHNIQUE:\n- PA and Lateral views obtained\n\nFINDINGS:\n- Heart Size: _____ (Normal/Enlarged)\n- Lung Fields: _____ (Clear/Infiltrates)\n\nIMPRESSION:\n_____________________________________')}
                             ></textarea>
                             <p className="text-xs text-gray-500 mt-1">
-                                This template will be pre-filled when radiologists enter results for this test.
+                                {t('This template will be pre-filled when radiologists enter results for this test.')}
                             </p>
                         </div>
 
@@ -642,14 +635,14 @@ _____________________________________"
                                 type="submit"
                                 className="bg-green-600 text-white px-6 py-2 rounded hover:bg-green-700 flex items-center gap-2"
                             >
-                                <FaSave /> {editingTest ? 'Update Test' : 'Create Test'}
+                                <FaSave /> {editingTest ? t('Update Test') : t('Create Test')}
                             </button>
                             <button
                                 type="button"
                                 onClick={resetForm}
                                 className="bg-gray-400 text-white px-6 py-2 rounded hover:bg-gray-500"
                             >
-                                Cancel
+                                {t('Cancel')}
                             </button>
                         </div>
                     </form>
@@ -663,24 +656,26 @@ _____________________________________"
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                     className="w-full border p-2 rounded"
-                    placeholder="Search test by name or code..."
+                    placeholder={t('Search test by name or code...')}
                 />
             </div>
 
             <div className="bg-white p-6 rounded shadow mb-6">
-                <h3 className="text-xl font-bold mb-4">Active Radiology Tests ({activeTests.length})</h3>
+                <h3 className="text-xl font-bold mb-4">
+                    {language === 'fr' ? `Examens de radiologie actifs (${activeTests.length})` : `Active Radiology Tests (${activeTests.length})`}
+                </h3>
                 {activeTests.length === 0 ? (
-                    <p className="text-gray-500">No active radiology tests. Create one to get started.</p>
+                    <p className="text-gray-500">{t('No active radiology tests. Create one to get started.')}</p>
                 ) : (
                     <div className="overflow-x-auto">
                         <table className="w-full">
                             <thead className="bg-gray-50">
                                 <tr>
-                                    <th className="text-left p-3 font-semibold">Test Name</th>
-                                    <th className="text-left p-3 font-semibold">Code</th>
-                                    <th className="text-left p-3 font-semibold">Price</th>
-                                    <th className="text-left p-3 font-semibold">Template</th>
-                                    <th className="text-left p-3 font-semibold">Actions</th>
+                                    <th className="text-left p-3 font-semibold">{t('Test Name')}</th>
+                                    <th className="text-left p-3 font-semibold">{t('Code')}</th>
+                                    <th className="text-left p-3 font-semibold">{t('Price')}</th>
+                                    <th className="text-left p-3 font-semibold">{t('Template')}</th>
+                                    <th className="text-left p-3 font-semibold">{t('Actions')}</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -698,38 +693,38 @@ _____________________________________"
                                         <td className="p-3">
                                             <div className="text-sm">
                                                 <div className="flex justify-between gap-2 border-b border-gray-100 pb-1 mb-1">
-                                                    <span className="text-gray-500">Standard:</span>
+                                                    <span className="text-gray-500">{t('Standard:')}</span>
                                                     <span className="font-semibold text-gray-800">₦{(test.standardFee || test.basePrice || 0).toLocaleString()}</span>
                                                 </div>
                                                 {(test.standardFee > 0 || test.retainershipFee > 0 || test.familyRetainershipFee > 0 || test.nhiaFee > 0 || test.kschmaFee > 0) && (
                                                     <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
                                                         {test.standardFee > 0 && (
                                                             <div className="flex justify-between gap-1">
-                                                                <span className="text-blue-600">Std:</span>
+                                                                <span className="text-blue-600">{t('Std:')}</span>
                                                                 <span>₦{test.standardFee.toLocaleString()}</span>
                                                             </div>
                                                         )}
                                                         {test.retainershipFee > 0 && (
                                                             <div className="flex justify-between gap-1">
-                                                                <span className="text-purple-600">Corp:</span>
+                                                                <span className="text-purple-600">{t('Corp:')}</span>
                                                                 <span>₦{test.retainershipFee.toLocaleString()}</span>
                                                             </div>
                                                         )}
                                                         {test.familyRetainershipFee > 0 && (
                                                             <div className="flex justify-between gap-1">
-                                                                <span className="text-pink-600">Fam:</span>
+                                                                <span className="text-pink-600">{t('Fam:')}</span>
                                                                 <span>₦{test.familyRetainershipFee.toLocaleString()}</span>
                                                             </div>
                                                         )}
                                                         {test.nhiaFee > 0 && (
                                                             <div className="flex justify-between gap-1">
-                                                                <span className="text-green-600">NHIA:</span>
+                                                                <span className="text-green-600">{t('NHIA:')}</span>
                                                                 <span>₦{test.nhiaFee.toLocaleString()}</span>
                                                             </div>
                                                         )}
                                                         {test.kschmaFee > 0 && (
                                                             <div className="flex justify-between gap-1">
-                                                                <span className="text-orange-600">KSC:</span>
+                                                                <span className="text-orange-600">{t('KSC:')}</span>
                                                                 <span>₦{test.kschmaFee.toLocaleString()}</span>
                                                             </div>
                                                         )}
@@ -740,11 +735,11 @@ _____________________________________"
                                         <td className="p-3">
                                             {test.resultTemplate ? (
                                                 <span className="text-xs bg-blue-100 text-blue-700 px-2 py-1 rounded">
-                                                    ✓ Template Set
+                                                    {t('✓ Template Set')}
                                                 </span>
                                             ) : (
                                                 <span className="text-xs bg-gray-100 text-gray-600 px-2 py-1 rounded">
-                                                    No Template
+                                                    {t('No Template')}
                                                 </span>
                                             )}
                                         </td>
@@ -756,17 +751,17 @@ _____________________________________"
                                                             onClick={() => handleEdit(test)}
                                                             className="text-blue-600 hover:text-blue-800 flex items-center gap-1 text-sm"
                                                         >
-                                                            <FaEdit /> Edit
+                                                            <FaEdit /> {t('Edit')}
                                                         </button>
                                                         <button
                                                             onClick={() => handleDeactivate(test._id)}
                                                             className="text-red-600 hover:text-red-800 text-sm"
                                                         >
-                                                            Deactivate
+                                                            {t('Deactivate')}
                                                         </button>
                                                     </>
                                                 ) : (
-                                                    <span className="text-gray-400 text-xs italic">No actions available</span>
+                                                    <span className="text-gray-400 text-xs italic">{t('No actions available')}</span>
                                                 )}
                                             </div>
                                         </td>
@@ -782,7 +777,7 @@ _____________________________________"
             {inactiveTests.length > 0 && (
                 <div className="bg-gray-50 p-6 rounded shadow">
                     <h3 className="text-xl font-bold mb-4 text-gray-600">
-                        Inactive Radiology Tests ({inactiveTests.length})
+                        {language === 'fr' ? `Examens de radiologie inactifs (${inactiveTests.length})` : `Inactive Radiology Tests (${inactiveTests.length})`}
                     </h3>
                     <div className="space-y-2">
                         {inactiveTests.map(test => (
@@ -793,14 +788,14 @@ _____________________________________"
                                 </div>
                                 <div className="flex items-center gap-3">
                                     <span className="text-xs bg-red-100 text-red-700 px-3 py-1 rounded">
-                                        Inactive
+                                        {t('Inactive')}
                                     </span>
                                     {(user?.role === 'admin' || user?.role === 'super_admin') && (
                                         <button
                                             onClick={() => handleActivate(test._id)}
                                             className="text-green-600 hover:text-green-800 text-sm font-semibold"
                                         >
-                                            Activate
+                                            {t('Activate')}
                                         </button>
                                     )}
                                 </div>

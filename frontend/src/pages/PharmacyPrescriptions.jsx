@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom';
 import axios from 'axios';
 import AuthContext from '../context/AuthContext';
 import { AppContext } from '../context/AppContext';
+import { useLanguage } from '../context/LanguageContext';
 import Layout from '../components/Layout';
 import { FaPills, FaSearch, FaCheckCircle, FaSave, FaBoxOpen, FaPrint, FaChevronDown, FaChevronRight, FaClock, FaHistory, FaPrescriptionBottleAlt } from 'react-icons/fa';
 import { toast } from 'react-toastify';
@@ -22,7 +23,41 @@ const PharmacyPrescriptions = () => {
     const [expandedDates, setExpandedDates] = useState({});
     const { user } = useContext(AuthContext);
     const { backendUrl } = useContext(AppContext);
+    const { language, t } = useLanguage();
     const location = useLocation();
+
+    const dateLocale = language === 'fr' ? 'fr-FR' : 'en-GB';
+
+    const formatPrescriptionStatus = (status) => {
+        if (!status) return '';
+        const map = {
+            dispensed: t('Dispensed'),
+            pending: t('Pending'),
+            partially_dispensed: t('Partially Dispensed'),
+            cancelled: t('Cancelled')
+        };
+        return map[status.toLowerCase()] || status;
+    };
+
+    const formatProvider = (provider) => {
+        if (!provider) return '';
+        const map = {
+            'Standard': t('Standard'),
+            'Retainership': t('Retainership'),
+            'Corporate Retainership': t('Corporate Retainership'),
+            'Family Retainership': t('Family Retainership')
+        };
+        return map[provider] || provider;
+    };
+
+    const formatEncounterStatus = (status) => {
+        if (!status) return '';
+        const map = {
+            awaiting_services: t('Awaiting Services'),
+            in_ward: t('In Ward')
+        };
+        return map[status] || status.replace('_', ' ').toUpperCase();
+    };
 
     const [userStats, setUserStats] = useState({ prescriptionsDispensed: 0, revenueToday: 0 });
     const [editQuantity, setEditQuantity] = useState(1);
@@ -93,7 +128,7 @@ const PharmacyPrescriptions = () => {
             return data;
         } catch (error) {
             console.error(error);
-            toast.error('Error fetching prescriptions');
+            toast.error(t('Error fetching prescriptions'));
         } finally {
             setLoading(false);
         }
@@ -217,7 +252,7 @@ const PharmacyPrescriptions = () => {
     const handlePrintSelected = (prescriptionsToPrint = null) => {
         const items = prescriptionsToPrint || patientPrescriptions.filter(p => selectedForPrint.includes(p._id));
         if (items.length === 0) {
-            toast.warning('Please select at least one prescription to print');
+            toast.warning(t('Please select at least one prescription to print'));
             return;
         }
 
@@ -228,7 +263,7 @@ const PharmacyPrescriptions = () => {
             <!DOCTYPE html>
             <html>
             <head>
-                <title>Prescription - ${selectedPatient.name}</title>
+                <title>${t('Prescription')} - ${selectedPatient.name}</title>
                 <style>
                     body { font-family: Arial, sans-serif; padding: 20px; }
                     .header { text-align: center; border-bottom: 2px solid #000; padding-bottom: 10px; margin-bottom: 20px; }
@@ -251,47 +286,47 @@ const PharmacyPrescriptions = () => {
             <body>
                 <div class="header">
                     ${systemSettings?.hospitalLogo ? `<img src="${systemSettings.hospitalLogo}" style="height: 150px; max-width: 250px; object-fit: contain; margin-bottom: 0;" />` : ''}
-                    <h1 style="margin: 0 0 5px 0;">MEDICAL PRESCRIPTION</h1>
+                    <h1 style="margin: 0 0 5px 0;">${t('MEDICAL PRESCRIPTION')}</h1>
                     <p style="margin: 0 0 5px 0;"><strong>${systemSettings?.reportHeader || 'SUD EMR'}</strong></p>
                     <p style="margin: 0 0 5px 0;">${systemSettings?.address || ''}</p>
                     <p>
-                        ${systemSettings?.phone ? `Phone: ${systemSettings.phone}` : ''}
+                        ${systemSettings?.phone ? `${t('Phone')}: ${systemSettings.phone}` : ''}
                         ${systemSettings?.phone && systemSettings?.email ? ' | ' : ''}
-                        ${systemSettings?.email ? `Email: ${systemSettings.email}` : ''}
+                        ${systemSettings?.email ? `${t('Email')}: ${systemSettings.email}` : ''}
                     </p>
                 </div>
                 
                 <div class="patient-info">
                     <div style="display: flex; justify-content: space-between;">
                         <div>
-                            <p><strong>Patient Name:</strong> ${selectedPatient.name}</p>
-                            <p><strong>MRN:</strong> ${selectedPatient.mrn || 'N/A'}</p>
+                            <p><strong>${t('Patient Name')}:</strong> ${selectedPatient.name}</p>
+                            <p><strong>${t('MRN')}:</strong> ${selectedPatient.mrn || t('N/A')}</p>
                         </div>
                         <div style="text-align: right;">
-                            <p><strong>Date:</strong> ${new Date().toLocaleDateString()}</p>
+                            <p><strong>${t('Date')}:</strong> ${new Date().toLocaleDateString(dateLocale)}</p>
                         </div>
                     </div>
                 </div>
                 
                 <div class="medications">
-                    <h3>Rx (Prescription)</h3>
+                    <h3>${t('Rx (Prescription)')}</h3>
                     <table>
                         <thead>
                             <tr>
-                                <th>Medication</th>
-                                <th>Dosage</th>
-                                <th>Frequency</th>
-                                <th>Duration</th>
-                                <th>Quantity</th>
+                                <th>${t('Medication')}</th>
+                                <th>${t('Dosage')}</th>
+                                <th>${t('Frequency')}</th>
+                                <th>${t('Duration')}</th>
+                                <th>${t('Quantity')}</th>
                             </tr>
                         </thead>
                         <tbody>
                             ${items.map(p => p.medicines.map(med => `
                                 <tr>
-                                    <td>${med.name}${med.buyOutside ? ' <br/><small style="color: #e67e22; font-weight: bold;">(Buy Outside/Record Only)</small>' : ''}</td>
-                                    <td>${med.dosage}</td>
-                                    <td>${med.frequency}</td>
-                                    <td>${(med.duration && !isNaN(med.duration)) ? `${med.duration} days` : med.duration}</td>
+                                    <td>${med.name}${med.buyOutside ? ` <br/><small style="color: #e67e22; font-weight: bold;">(${t('Buy Outside/Record Only')})</small>` : ''}</td>
+                                    <td>${med.dosage === 'As directed' ? t('As directed') : med.dosage}</td>
+                                    <td>${med.frequency === 'As directed' ? t('As directed') : med.frequency}</td>
+                                    <td>${(med.duration && !isNaN(med.duration)) ? `${med.duration} ${t('days')}` : (med.duration === 'As directed' ? t('As directed') : med.duration)}</td>
                                     <td>${med.quantity || 1}</td>
                                 </tr>
                             `).join('')).join('')}
@@ -301,7 +336,7 @@ const PharmacyPrescriptions = () => {
                 
                 ${items.some(p => p.notes) ? `
                     <div style="margin-top: 20px;">
-                        <p><strong>Additional Notes:</strong></p>
+                        <p><strong>${t('Additional Notes')}:</strong></p>
                         <ul>
                             ${items.filter(p => p.notes).map(p => `<li>${p.notes}</li>`).join('')}
                         </ul>
@@ -309,15 +344,15 @@ const PharmacyPrescriptions = () => {
                 ` : ''}
                 
                 <div class="footer">
-                    <p><strong>Prescribing Doctor(s):</strong> ${Array.from(new Set(items.map(p => p.doctor?.name || 'N/A'))).join(', ')}</p>
+                    <p><strong>${t('Prescribing Doctor(s)')}:</strong> ${Array.from(new Set(items.map(p => p.doctor?.name || t('N/A')))).join(', ')}</p>
                     <div class="signature">
-                        Doctor's Signature
+                        ${t("Doctor's Signature")}
                     </div>
                 </div>
                 
                 <div class="no-print" style="margin-top: 20px; text-align: center;">
-                    <button onclick="window.print()" style="padding: 10px 20px; background: #4CAF50; color: white; border: none; cursor: pointer; font-size: 16px;">Print</button>
-                    <button onclick="window.close()" style="padding: 10px 20px; background: #f44336; color: white; border: none; cursor: pointer; font-size: 16px; margin-left: 10px;">Close</button>
+                    <button onclick="window.print()" style="padding: 10px 20px; background: #4CAF50; color: white; border: none; cursor: pointer; font-size: 16px;">${t('Print')}</button>
+                    <button onclick="window.close()" style="padding: 10px 20px; background: #f44336; color: white; border: none; cursor: pointer; font-size: 16px; margin-left: 10px;">${t('Close')}</button>
                 </div>
             </body>
             </html>
@@ -348,12 +383,12 @@ const PharmacyPrescriptions = () => {
         const price = parseFloat(editUnitPrice);
         
         if (isNaN(qty) || qty < 1) {
-            toast.error("Quantity must be at least 1");
+            toast.error(t('Quantity must be at least 1'));
             return;
         }
         
         if (isNaN(price) || price < 0) {
-            toast.error("Unit price must be a valid non-negative number");
+            toast.error(t('Unit price must be a valid non-negative number'));
             return;
         }
 
@@ -368,7 +403,7 @@ const PharmacyPrescriptions = () => {
                 },
                 config
             );
-            toast.success('Charge updated successfully!');
+            toast.success(t('Charge updated successfully!'));
 
             // Refresh prescriptions and keep selected prescription updated
             const refreshed = await fetchPrescriptions();
@@ -380,7 +415,7 @@ const PharmacyPrescriptions = () => {
             }
         } catch (error) {
             console.error(error);
-            toast.error(error.response?.data?.message || 'Error updating charge');
+            toast.error(error.response?.data?.message || t('Error updating charge'));
         } finally {
             setLoading(false);
         }
@@ -393,7 +428,7 @@ const PharmacyPrescriptions = () => {
         for (const med of dispensingMedicines) {
             const available = inventoryAvailability[med.name]?.available || 0;
             if (med.quantityDispensed > available) {
-                toast.error(`Insufficient stock for ${med.name}. Available: ${available}`);
+                toast.error(language === 'fr' ? `Stock insuffisant pour ${med.name}. Disponible : ${available}` : `Insufficient stock for ${med.name}. Available: ${available}`);
                 return;
             }
         }
@@ -407,7 +442,7 @@ const PharmacyPrescriptions = () => {
                 config
             );
 
-            toast.success('Prescription dispensed successfully! Inventory updated.');
+            toast.success(t('Prescription dispensed successfully! Inventory updated.'));
 
             // Show inventory updates
             if (response.data.inventoryUpdates) {
@@ -438,7 +473,9 @@ const PharmacyPrescriptions = () => {
                             { encounterStatus: newStatus },
                             config
                         );
-                        toast.info(`Encounter status updated to: ${newStatus.replace('_', ' ').toUpperCase()}`);
+                        toast.info(language === 'fr'
+                            ? `Statut de la consultation mis à jour : ${formatEncounterStatus(newStatus)}`
+                            : `Encounter status updated to: ${newStatus.replace('_', ' ').toUpperCase()}`);
                     }
                 } catch (statusError) {
                     console.error('Error updating encounter status:', statusError);
@@ -453,7 +490,7 @@ const PharmacyPrescriptions = () => {
             fetchPrescriptions();
         } catch (error) {
             console.error(error);
-            const errorMsg = error.response?.data?.message || 'Error dispensing prescription';
+            const errorMsg = error.response?.data?.message || t('Error dispensing prescription');
             toast.error(errorMsg);
 
             if (error.response?.data?.insufficientStock) {
@@ -462,7 +499,9 @@ const PharmacyPrescriptions = () => {
                     if (item.reason.includes('EXPIRED')) {
                         toast.error(item.reason, { autoClose: 5000 });
                     } else {
-                        toast.error(`${item.name}: ${item.reason} (Available: ${item.available || 0})`);
+                        toast.error(language === 'fr'
+                            ? `${item.name} : ${item.reason} (Disponible : ${item.available || 0})`
+                            : `${item.name}: ${item.reason} (Available: ${item.available || 0})`);
                     }
                 });
             }
@@ -481,11 +520,13 @@ const PharmacyPrescriptions = () => {
         );
 
         if (candidates.length === 0) {
-            toast.warning('No eligible prescriptions selected for dispensing. Ensure they are paid and not already dispensed.');
+            toast.warning(t('No eligible prescriptions selected for dispensing. Ensure they are paid and not already dispensed.'));
             return;
         }
 
-        if (!window.confirm(`Are you sure you want to dispense ${candidates.length} eligible prescriptions?`)) return;
+        if (!window.confirm(language === 'fr'
+            ? `Êtes-vous sûr de vouloir délivrer ${candidates.length} prescriptions éligibles ?`
+            : `Are you sure you want to dispense ${candidates.length} eligible prescriptions?`)) return;
 
         try {
             setLoading(true);
@@ -497,10 +538,14 @@ const PharmacyPrescriptions = () => {
             );
 
             if (data.summary.successCount > 0) {
-                toast.success(`Successfully dispensed ${data.summary.successCount} prescriptions!`);
+                toast.success(language === 'fr'
+                    ? `${data.summary.successCount} prescriptions délivrées avec succès !`
+                    : `Successfully dispensed ${data.summary.successCount} prescriptions!`);
             }
             if (data.summary.failedCount > 0) {
-                toast.error(`Failed to dispense ${data.summary.failedCount} prescriptions. Check console for details.`);
+                toast.error(language === 'fr'
+                    ? `Échec de la délivrance de ${data.summary.failedCount} prescriptions. Consultez la console pour plus de détails.`
+                    : `Failed to dispense ${data.summary.failedCount} prescriptions. Check console for details.`);
                 console.log('Bulk Dispense Failures:', data.results.failed);
             }
 
@@ -508,7 +553,7 @@ const PharmacyPrescriptions = () => {
             fetchPrescriptions();
         } catch (error) {
             console.error(error);
-            toast.error(error.response?.data?.message || 'Error during bulk dispense');
+            toast.error(error.response?.data?.message || t('Error during bulk dispense'));
         } finally {
             setLoading(false);
         }
@@ -519,15 +564,15 @@ const PharmacyPrescriptions = () => {
         return medicines.map((med, idx) => (
             <div key={idx} className="mb-1 flex items-center gap-2 flex-wrap text-sm">
                 <span className="font-semibold text-gray-900">{med.name}</span>
-                {(med.strength || med.dosage) && <span className="text-gray-600">- Strength: {med.strength || med.dosage}</span>}
-                {(med.formulation || med.form) && <span className="text-gray-600">Form: {med.formulation || med.form}</span>}
+                {(med.strength || med.dosage) && <span className="text-gray-600">- {t('Strength')}: {med.strength || med.dosage}</span>}
+                {(med.formulation || med.form) && <span className="text-gray-600">{t('Form')}: {med.formulation || med.form}</span>}
                 <span className="text-gray-500">{med.frequency}</span>
-                <span className="text-gray-500">{(med.duration && !isNaN(med.duration)) ? `${med.duration} days` : med.duration}</span>
-                {med.dosageText && <span className="text-purple-700 font-medium bg-purple-50 px-1.5 py-0.5 rounded border border-purple-100 text-xs">Dosage: {med.dosageText}</span>}
-                {med.note && <span className="text-blue-600 italic bg-blue-50 px-1.5 py-0.5 rounded border border-blue-100 text-xs">Note: {med.note}</span>}
+                <span className="text-gray-500">{(med.duration && !isNaN(med.duration)) ? `${med.duration} ${t('days')}` : med.duration}</span>
+                {med.dosageText && <span className="text-purple-700 font-medium bg-purple-50 px-1.5 py-0.5 rounded border border-purple-100 text-xs">{t('Dosage')}: {med.dosageText}</span>}
+                {med.note && <span className="text-blue-600 italic bg-blue-50 px-1.5 py-0.5 rounded border border-blue-100 text-xs">{t('Note')}: {med.note}</span>}
                 {med.buyOutside && (
                     <span className="text-[10px] bg-orange-100 text-orange-700 px-1.5 py-0.5 rounded border border-orange-200 font-bold">
-                        BUY OUTSIDE
+                        {t('BUY OUTSIDE')}
                     </span>
                 )}
             </div>
@@ -609,19 +654,19 @@ const PharmacyPrescriptions = () => {
         <Layout>
             {loading && <LoadingOverlay />}
             <h2 className="text-2xl font-bold mb-6 flex items-center gap-2">
-                <FaPills className="text-green-600" /> Pharmacy Dashboard
+                <FaPills className="text-green-600" /> {t('Pharmacy Dashboard')}
             </h2>
 
 
             {/* Search */}
             <div className="bg-white p-6 rounded shadow mb-6">
                 <h3 className="text-xl font-bold mb-4 flex items-center gap-2">
-                    <FaSearch /> Search Patient
+                    <FaSearch /> {t('Search Patient')}
                 </h3>
                 <div className="flex gap-2">
                     <input
                         type="text"
-                        placeholder="Search by patient name, MRN or Phone..."
+                        placeholder={t('Search by patient name, MRN or Phone...')}
                         className="flex-1 border p-3 rounded"
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
@@ -631,7 +676,7 @@ const PharmacyPrescriptions = () => {
                         onClick={handleSearch}
                         className="bg-blue-600 text-white px-6 py-3 rounded hover:bg-blue-700"
                     >
-                        Search
+                        {t('Search')}
                     </button>
                 </div>
             </div>
@@ -639,9 +684,9 @@ const PharmacyPrescriptions = () => {
             {/* Patients List */}
             {!selectedPatient && (
                 <div className="bg-white p-6 rounded shadow mb-6">
-                    <h3 className="text-xl font-bold mb-4">Patients</h3>
+                    <h3 className="text-xl font-bold mb-4">{t('Patients')}</h3>
                     {patients.length === 0 ? (
-                        <p className="text-gray-500">No patients found</p>
+                        <p className="text-gray-500">{t('No patients found')}</p>
                     ) : (
                         <div className="space-y-2">
                             {patients.map(patient => (
@@ -651,7 +696,7 @@ const PharmacyPrescriptions = () => {
                                     onClick={() => handleSelectPatient(patient)}
                                 >
                                     <p className="font-bold text-lg">{patient.name}</p>
-                                    <p className="text-gray-600">MRN: {patient.mrn}</p>
+                                    <p className="text-gray-600">{t('MRN')}: {patient.mrn}</p>
                                 </div>
                             ))}
                         </div>
@@ -664,14 +709,14 @@ const PharmacyPrescriptions = () => {
                 <div className="bg-white p-6 rounded shadow mb-6">
                     <div className="flex justify-between items-center mb-4">
                         <h3 className="text-xl font-bold">
-                            Prescriptions for {selectedPatient.name}
+                            {language === 'fr' ? `Prescriptions de ${selectedPatient.name}` : `Prescriptions for ${selectedPatient.name}`}
                         </h3>
                         <div className="flex gap-2">
                             <button
                                 onClick={handleSelectAllForPrint}
                                 className="text-sm bg-gray-100 px-3 py-1 rounded hover:bg-gray-200 border"
                             >
-                                {selectedForPrint.length === patientPrescriptions.length ? 'Unselect All' : 'Select All'}
+                                {selectedForPrint.length === patientPrescriptions.length ? t('Unselect All') : t('Select All')}
                             </button>
                             {selectedForPrint.length > 0 && (
                                 <div className="flex gap-2">
@@ -679,20 +724,20 @@ const PharmacyPrescriptions = () => {
                                         onClick={handleBulkDispense}
                                         className="text-sm bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 flex items-center gap-2"
                                     >
-                                        <FaBoxOpen /> Dispense Selected ({selectedForPrint.length})
+                                        <FaBoxOpen /> {language === 'fr' ? `Délivrer la sélection (${selectedForPrint.length})` : `Dispense Selected (${selectedForPrint.length})`}
                                     </button>
                                     <button
                                         onClick={() => handlePrintSelected()}
                                         className="text-sm bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700 flex items-center gap-2"
                                     >
-                                        <FaPrint /> Print Selected ({selectedForPrint.length})
+                                        <FaPrint /> {language === 'fr' ? `Imprimer la sélection (${selectedForPrint.length})` : `Print Selected (${selectedForPrint.length})`}
                                     </button>
                                 </div>
                             )}
                         </div>
                     </div>
                     {patientPrescriptions.length === 0 ? (
-                        <p className="text-gray-500">No prescriptions found for this patient</p>
+                        <p className="text-gray-500">{t('No prescriptions found for this patient')}</p>
                     ) : (
                         <div className="space-y-6">
                             {sortedDates.map(dateKey => (
@@ -704,7 +749,7 @@ const PharmacyPrescriptions = () => {
                                         <div className="h-px bg-gray-200 flex-1 group-hover:bg-green-200"></div>
                                         <div className="flex items-center gap-2 bg-gray-50 px-3 py-1 rounded-full border border-gray-200 shadow-sm">
                                             {expandedDates[dateKey] ? <FaChevronDown className="text-xs" /> : <FaChevronRight className="text-xs" />}
-                                            Encounter on {new Date(dateKey).toLocaleDateString()}
+                                            {language === 'fr' ? `Consultation du ${new Date(dateKey).toLocaleDateString('fr-FR')}` : `Encounter on ${new Date(dateKey).toLocaleDateString('en-GB')}`}
                                         </div>
                                         <div className="h-px bg-gray-200 flex-1 group-hover:bg-green-200"></div>
                                     </h4>
@@ -732,19 +777,19 @@ const PharmacyPrescriptions = () => {
                                                                 <div className="mt-2 flex gap-2">
                                                                     {p.medicines?.some(m => m.buyOutside) ? (
                                                                         <span className="text-xs px-3 py-1 rounded bg-orange-100 text-orange-800 font-bold border border-orange-200">
-                                                                            External / Record Only
+                                                                            {t('External / Record Only')}
                                                                         </span>
                                                                     ) : (
                                                                         <span className={`text-xs px-3 py-1 rounded ${!p.charge ? 'bg-blue-100 text-blue-800' : p.charge.status === 'paid' ? 'bg-green-200 text-green-800' : 'bg-yellow-200 text-yellow-800'}`}>
-                                                                            {!p.charge ? 'Process' : p.charge.status === 'paid' ? 'Paid' : 'Unpaid'}
+                                                                            {!p.charge ? t('Process') : p.charge.status === 'paid' ? t('Paid') : t('Unpaid')}
                                                                         </span>
                                                                     )}
                                                                     <span className={`text-xs px-3 py-1 rounded ${p.status === 'dispensed' ? 'bg-blue-200 text-blue-800' : 'bg-gray-200 text-gray-600'}`}>
-                                                                        {p.status}
+                                                                        {formatPrescriptionStatus(p.status)}
                                                                     </span>
                                                                     {p.pharmacy && (
                                                                         <span className="text-xs px-3 py-1 rounded bg-purple-100 text-purple-800">
-                                                                            Dest: {p.pharmacy.name}
+                                                                            {t('Dest')}: {p.pharmacy.name}
                                                                         </span>
                                                                     )}
                                                                 </div>
@@ -763,7 +808,7 @@ const PharmacyPrescriptions = () => {
                         onClick={() => setSelectedPatient(null)}
                         className="mt-4 text-blue-600 hover:underline"
                     >
-                        ← Back to Patients
+                        {t('← Back to Patients')}
                     </button>
                 </div>
             )}
@@ -774,17 +819,17 @@ const PharmacyPrescriptions = () => {
                     <div className="flex justify-between items-start mb-4">
                         <div>
                             <h3 className="text-xl font-bold">
-                                Prescription for {selectedPatient.name}
+                                {language === 'fr' ? `Prescription de ${selectedPatient.name}` : `Prescription for ${selectedPatient.name}`}
                             </h3>
                             <p className="text-sm text-gray-600">
-                                <span className="font-semibold text-gray-700">Prescribed by:</span> <span className="font-bold text-blue-900">{selectedPrescription.doctor?.name ? (selectedPrescription.doctor.name.toLowerCase().startsWith('dr') ? selectedPrescription.doctor.name : `Dr. ${selectedPrescription.doctor.name}`) : 'Doctor'}</span> | {new Date(selectedPrescription.createdAt).toLocaleString()}
+                                <span className="font-semibold text-gray-700">{t('Prescribed by:')}</span> <span className="font-bold text-blue-900">{selectedPrescription.doctor?.name ? (selectedPrescription.doctor.name.toLowerCase().startsWith('dr') ? selectedPrescription.doctor.name : `Dr. ${selectedPrescription.doctor.name}`) : t('Doctor')}</span> | {new Date(selectedPrescription.createdAt).toLocaleString(dateLocale)}
                             </p>
                         </div>
                         <button
                             onClick={printPrescription}
                             className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 flex items-center gap-2"
                         >
-                            <FaPrint /> Print Prescription
+                            <FaPrint /> {t('Print Prescription')}
                         </button>
                     </div>
 
@@ -792,25 +837,35 @@ const PharmacyPrescriptions = () => {
                     {selectedPrescription.medicines?.some(m => m.buyOutside) ? (
                         <div className="border-2 border-orange-300 bg-orange-50 p-6 rounded mb-6">
                             <h3 className="text-xl font-bold mb-4 flex items-center gap-2 text-orange-800">
-                                <FaBoxOpen /> External / Record Only Prescription
+                                <FaBoxOpen /> {t('External / Record Only Prescription')}
                             </h3>
                             <p className="text-sm text-orange-700 mb-6">
-                                This medication is marked for <strong>External Purchase (Buy Outside)</strong> or was prescribed for <strong>Record Purposes</strong> only.
-                                Do not generate charges or dispense from internal hospital inventory.
-                                Simply print the prescription sheet for the patient.
+                                {language === 'fr' ? (
+                                    <>
+                                        Ce médicament est marqué pour <strong>achat externe (Acheter à l’extérieur)</strong> ou a été prescrit uniquement à des <strong>fins de dossier</strong>.
+                                        Ne générez pas de frais et ne délivrez pas depuis l’inventaire interne de l’hôpital.
+                                        Imprimez simplement l’ordonnance pour le patient.
+                                    </>
+                                ) : (
+                                    <>
+                                        This medication is marked for <strong>External Purchase (Buy Outside)</strong> or was prescribed for <strong>Record Purposes</strong> only.
+                                        Do not generate charges or dispense from internal hospital inventory.
+                                        Simply print the prescription sheet for the patient.
+                                    </>
+                                )}
                             </p>
 
                             <div className="bg-white p-4 rounded border mb-6">
-                                <h4 className="font-bold text-lg mb-3">Medication Details</h4>
+                                <h4 className="font-bold text-lg mb-3">{t('Medication Details')}</h4>
                                 {selectedPrescription.medicines.map((med, idx) => (
                                     <div key={idx} className="p-3 border-b last:border-0">
                                         <p className="font-bold">{med.name}</p>
                                         <div className="text-sm text-gray-600 space-y-0.5 mt-1">
-                                            <p><span className="font-medium">Strength:</span> {med.dosage || 'N/A'}</p>
-                                            <p><span className="font-medium">Frequency:</span> {med.frequency}</p>
-                                            <p><span className="font-medium">Duration:</span> {med.duration}</p>
-                                            <p><span className="font-medium">Dosage:</span> {med.dosageText || 'As directed'}</p>
-                                            <p><span className="font-medium">Note:</span> {med.note || 'None'}</p>
+                                            <p><span className="font-medium">{t('Strength')}:</span> {med.dosage || t('N/A')}</p>
+                                            <p><span className="font-medium">{t('Frequency')}:</span> {med.frequency}</p>
+                                            <p><span className="font-medium">{t('Duration')}:</span> {med.duration}</p>
+                                            <p><span className="font-medium">{t('Dosage')}:</span> {med.dosageText || t('As directed')}</p>
+                                            <p><span className="font-medium">{t('Note')}:</span> {med.note || t('None')}</p>
                                         </div>
                                     </div>
                                 ))}
@@ -820,7 +875,7 @@ const PharmacyPrescriptions = () => {
                                 onClick={printPrescription}
                                 className="w-full bg-orange-600 text-white px-6 py-4 rounded hover:bg-orange-700 font-bold flex items-center justify-center gap-2 text-lg shadow-md transition-all"
                             >
-                                <FaPrint /> Print Prescription Sheet for Patient
+                                <FaPrint /> {t('Print Prescription Sheet for Patient')}
                             </button>
                         </div>
                     ) : (
@@ -830,24 +885,24 @@ const PharmacyPrescriptions = () => {
                             {selectedPrescription.status === 'dispensed' ? (
                                 <div className="border-2 border-green-300 bg-green-50 p-6 rounded mb-6">
                                     <h3 className="text-xl font-bold mb-4 flex items-center gap-2 text-green-800">
-                                        <FaCheckCircle /> Already Dispensed
+                                        <FaCheckCircle /> {t('Already Dispensed')}
                                     </h3>
                                     <p className="text-sm text-gray-700 mb-4">
-                                        This prescription has already been dispensed.
+                                        {t('This prescription has already been dispensed.')}
                                     </p>
                                 </div>
                             ) : !selectedPrescription.charge ? (
                                 // CASE 1: NO CHARGE YET (New Workflow)
                                 <div className="border-2 border-blue-300 bg-blue-50 p-6 rounded mb-6">
                                     <h3 className="text-xl font-bold mb-4 flex items-center gap-2 text-blue-800">
-                                        <FaBoxOpen /> Process Prescription
+                                        <FaBoxOpen /> {t('Process Prescription')}
                                     </h3>
                                     <p className="text-sm text-gray-700 mb-4">
-                                        This prescription needs to be processed. Please verify the quantity and generate a charge.
+                                        {t('This prescription needs to be processed. Please verify the quantity and generate a charge.')}
                                     </p>
 
                                     <div className="bg-white p-4 rounded border mb-4">
-                                        <h4 className="font-bold text-lg mb-3">Medication Details</h4>
+                                        <h4 className="font-bold text-lg mb-3">{t('Medication Details')}</h4>
                                         {dispensingMedicines.map((med, index) => {
                                             const defaultPrice = getMedicineFee(med.name, selectedPrescription?.patient?.provider);
                                             const unitPrice = med.customUnitPrice !== undefined ? med.customUnitPrice : defaultPrice;
@@ -859,10 +914,10 @@ const PharmacyPrescriptions = () => {
                                                     <div className="flex justify-between items-start mb-2">
                                                         <p className="font-bold text-lg text-gray-900">{med.name}</p>
                                                         <div className="text-right">
-                                                            <p className="text-sm font-semibold text-gray-700">Unit Price: ₦{unitPrice.toLocaleString()}</p>
-                                                            <p className="text-sm font-bold text-blue-600">Total: ₦{totalCost.toLocaleString()}</p>
+                                                            <p className="text-sm font-semibold text-gray-700">{t('Unit Price')}: ₦{unitPrice.toLocaleString()}</p>
+                                                            <p className="text-sm font-bold text-blue-600">{t('Total')}: ₦{totalCost.toLocaleString()}</p>
                                                             {selectedPrescription?.patient?.provider !== 'Standard' && (
-                                                                <p className="text-xs font-bold text-green-600">Patient Pays (10%): ₦{patientPortion.toLocaleString()}</p>
+                                                                <p className="text-xs font-bold text-green-600">{t('Patient Pays (10%)')}: ₦{patientPortion.toLocaleString()}</p>
                                                             )}
                                                         </div>
                                                     </div>
@@ -870,20 +925,20 @@ const PharmacyPrescriptions = () => {
                                                     {/* Full Prescription Details Summary */}
                                                     <div className="bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-lg p-3 my-3 text-xs md:text-sm">
                                                         <p className="font-bold text-blue-900 mb-2 text-xs uppercase tracking-wider flex items-center gap-1">
-                                                            📋 Doctor Prescribed Details
+                                                            📋 {t('Doctor Prescribed Details')}
                                                         </p>
                                                         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-gray-800">
-                                                            <div><span className="text-gray-500 font-medium">Prescribed Qty:</span> <span className="font-bold text-blue-800 bg-blue-100 px-1.5 py-0.5 rounded">{med.prescribedQuantity || med.quantityDispensed || 1}</span></div>
-                                                            <div><span className="text-gray-500 font-medium">Frequency:</span> <span className="font-semibold">{med.frequency || 'As directed'}</span></div>
-                                                            <div><span className="text-gray-500 font-medium">Duration:</span> <span className="font-semibold">{(med.duration && !isNaN(med.duration)) ? `${med.duration} days` : (med.duration || 'As directed')}</span></div>
-                                                            <div><span className="text-gray-500 font-medium">Route:</span> <span className="font-semibold">{med.route || 'As directed'}</span></div>
+                                                            <div><span className="text-gray-500 font-medium">{t('Prescribed Qty')}:</span> <span className="font-bold text-blue-800 bg-blue-100 px-1.5 py-0.5 rounded">{med.prescribedQuantity || med.quantityDispensed || 1}</span></div>
+                                                            <div><span className="text-gray-500 font-medium">{t('Frequency')}:</span> <span className="font-semibold">{!med.frequency || med.frequency === 'As directed' ? t('As directed') : med.frequency}</span></div>
+                                                            <div><span className="text-gray-500 font-medium">{t('Duration')}:</span> <span className="font-semibold">{(med.duration && !isNaN(med.duration)) ? `${med.duration} ${t('days')}` : (!med.duration || med.duration === 'As directed' ? t('As directed') : med.duration)}</span></div>
+                                                            <div><span className="text-gray-500 font-medium">{t('Route')}:</span> <span className="font-semibold">{!med.route || med.route === 'As directed' ? t('As directed') : med.route}</span></div>
                                                         </div>
                                                     </div>
 
                                                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-2">
                                                         <div>
                                                             <label className="block text-sm font-semibold text-gray-700 mb-1">
-                                                                Quantity to Charge
+                                                                {t('Quantity to Charge')}
                                                             </label>
                                                             <input
                                                                 type="number"
@@ -896,12 +951,12 @@ const PharmacyPrescriptions = () => {
                                                                 }}
                                                             />
                                                             <p className="text-xs text-gray-600 mt-1">
-                                                                Available Stock: {inventoryAvailability[med.name]?.available || 0}
+                                                                {t('Available Stock')}: {inventoryAvailability[med.name]?.available || 0}
                                                             </p>
                                                         </div>
                                                         <div>
                                                             <label className="block text-sm font-semibold text-gray-700 mb-1">
-                                                                Unit Price (₦)
+                                                                {t('Unit Price (₦)')}
                                                             </label>
                                                             <input
                                                                 type="number"
@@ -916,24 +971,24 @@ const PharmacyPrescriptions = () => {
                                                         </div>
                                                         <div>
                                                             <label className="block text-sm font-semibold text-gray-700 mb-1">
-                                                                Strength
+                                                                {t('Strength')}
                                                             </label>
                                                             <input
                                                                 type="text"
                                                                 className="border p-2 rounded w-full bg-gray-50"
-                                                                value={med.dosage}
+                                                                value={med.dosage === 'As directed' ? t('As directed') : med.dosage}
                                                                 readOnly
                                                             />
                                                         </div>
                                                     </div>
                                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-2">
                                                         <div className="bg-purple-50 border border-purple-100 rounded p-2">
-                                                            <span className="text-xs font-semibold text-purple-700">Dosage: </span>
-                                                            <span className="text-xs text-purple-800">{med.dosageText || 'As directed'}</span>
+                                                            <span className="text-xs font-semibold text-purple-700">{t('Dosage')}: </span>
+                                                            <span className="text-xs text-purple-800">{!med.dosageText || med.dosageText === 'As directed' ? t('As directed') : med.dosageText}</span>
                                                         </div>
                                                         <div className="bg-blue-50 border border-blue-100 rounded p-2">
-                                                            <span className="text-xs font-semibold text-blue-700">Note: </span>
-                                                            <span className="text-xs text-blue-800">{med.note || 'None'}</span>
+                                                            <span className="text-xs font-semibold text-blue-700">{t('Note')}: </span>
+                                                            <span className="text-xs text-blue-800">{med.note || t('None')}</span>
                                                         </div>
                                                     </div>
                                                 </div>
@@ -944,27 +999,27 @@ const PharmacyPrescriptions = () => {
                                     {/* Cost Summary */}
                                     {(dispensingMedicines.length > 1 || selectedPrescription?.patient?.provider !== 'Standard') && (
                                         <div className="bg-gray-50 p-4 rounded border-2 border-gray-200 mb-6">
-                                            <h4 className="font-bold text-lg mb-3 border-bottom pb-2">Cost Summary ({selectedPrescription?.patient?.provider})</h4>
+                                            <h4 className="font-bold text-lg mb-3 border-bottom pb-2">{t('Cost Summary')} ({formatProvider(selectedPrescription?.patient?.provider)})</h4>
                                             <div className="space-y-2">
                                                 <div className="flex justify-between items-center">
-                                                    <span className="text-gray-600">Total Drug Cost:</span>
+                                                    <span className="text-gray-600">{t('Total Drug Cost:')}</span>
                                                     <span className="font-bold text-lg">₦{grandTotals.total.toLocaleString()}</span>
                                                 </div>
                                                 {selectedPrescription?.patient?.provider !== 'Standard' && (
                                                     <>
                                                         <div className="flex justify-between items-center">
-                                                            <span className="text-gray-600">HMO Portion:</span>
+                                                            <span className="text-gray-600">{t('HMO Portion:')}</span>
                                                             <span className="font-semibold text-blue-600">₦{grandTotals.hmoPortion.toLocaleString()}</span>
                                                         </div>
                                                         <div className="flex justify-between items-center border-t pt-2">
-                                                            <span className="font-bold text-gray-800 text-lg">PATIENT TO PAY:</span>
+                                                            <span className="font-bold text-gray-800 text-lg">{t('PATIENT TO PAY:')}</span>
                                                             <span className="font-bold text-2xl text-green-600">₦{grandTotals.patientPortion.toLocaleString()}</span>
                                                         </div>
                                                     </>
                                                 )}
                                                 {selectedPrescription?.patient?.provider === 'Standard' && (
                                                     <div className="flex justify-between items-center border-t pt-2">
-                                                        <span className="font-bold text-gray-800 text-lg">TOTAL TO PAY:</span>
+                                                        <span className="font-bold text-gray-800 text-lg">{t('TOTAL TO PAY:')}</span>
                                                         <span className="font-bold text-2xl text-green-600">₦{grandTotals.total.toLocaleString()}</span>
                                                     </div>
                                                 )}
@@ -984,13 +1039,13 @@ const PharmacyPrescriptions = () => {
                                                 const customPrice = rawPrice !== undefined && rawPrice !== "" ? parseFloat(rawPrice) : undefined;
 
                                                 if (isNaN(qty) || qty < 1) {
-                                                    toast.error("Quantity must be at least 1");
+                                                    toast.error(t('Quantity must be at least 1'));
                                                     setLoading(false);
                                                     return;
                                                 }
                                                 
                                                 if (customPrice !== undefined && (isNaN(customPrice) || customPrice < 0)) {
-                                                    toast.error("Unit price must be a valid non-negative number");
+                                                    toast.error(t('Unit price must be a valid non-negative number'));
                                                     setLoading(false);
                                                     return;
                                                 }
@@ -1000,7 +1055,7 @@ const PharmacyPrescriptions = () => {
                                                     { quantity: qty, unitPrice: customPrice },
                                                     config
                                                 );
-                                                toast.success('Charge generated successfully!');
+                                                toast.success(t('Charge generated successfully!'));
 
                                                 // Refresh
                                                 fetchPrescriptions();
@@ -1008,45 +1063,45 @@ const PharmacyPrescriptions = () => {
                                                 setDispensingMedicines([]);
                                             } catch (error) {
                                                 console.error(error);
-                                                toast.error(error.response?.data?.message || 'Error generating charge');
+                                                toast.error(error.response?.data?.message || t('Error generating charge'));
                                             } finally {
                                                 setLoading(false);
                                             }
                                         }}
                                         className="w-full bg-blue-600 text-white px-6 py-3 rounded hover:bg-blue-700 font-bold flex items-center justify-center gap-2"
                                     >
-                                        <FaSave /> Generate Charge & Process
+                                        <FaSave /> {t('Generate Charge & Process')}
                                     </button>
                                 </div>
                             ) : selectedPrescription.charge.status !== 'paid' ? (
                                 <div className="border-2 border-red-300 bg-red-50 p-6 rounded mb-6 text-gray-800">
                                     <h3 className="text-xl font-bold mb-4 flex items-center gap-2 text-red-800">
-                                        <FaCheckCircle /> Payment Required
+                                        <FaCheckCircle /> {t('Payment Required')}
                                     </h3>
                                     <p className="text-sm text-gray-700 mb-4">
-                                        This prescription has not been paid for yet. Please ask the patient to pay at the cashier before dispensing.
+                                        {t('This prescription has not been paid for yet. Please ask the patient to pay at the cashier before dispensing.')}
                                     </p>
                                     <div className="flex gap-2 items-center mb-6">
-                                        <span className="font-bold text-red-600">Status: Unpaid</span>
+                                        <span className="font-bold text-red-600">{t('Status: Unpaid')}</span>
                                         <button
                                             onClick={fetchPrescriptions}
                                             className="text-blue-600 hover:underline text-sm ml-4"
                                         >
-                                            Refresh Status
+                                            {t('Refresh Status')}
                                         </button>
                                     </div>
 
                                     <div className="border-t border-red-200 pt-4 mt-4">
                                         <h4 className="font-bold text-lg mb-3 flex items-center gap-2 text-gray-800">
-                                            <FaPrescriptionBottleAlt className="text-blue-600" /> Edit Drug Charge Details
+                                            <FaPrescriptionBottleAlt className="text-blue-600" /> {t('Edit Drug Charge Details')}
                                         </h4>
                                         <p className="text-xs text-gray-600 mb-4">
-                                            You can modify the charge quantity or unit price before the patient makes the payment. Portion totals will update automatically.
+                                            {t('You can modify the charge quantity or unit price before the patient makes the payment. Portion totals will update automatically.')}
                                         </p>
                                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
                                             <div>
                                                 <label className="block text-sm font-semibold text-gray-700 mb-1">
-                                                    Quantity to Charge
+                                                    {t('Quantity to Charge')}
                                                 </label>
                                                 <input
                                                     type="number"
@@ -1061,7 +1116,7 @@ const PharmacyPrescriptions = () => {
                                             </div>
                                             <div>
                                                 <label className="block text-sm font-semibold text-gray-700 mb-1 flex justify-between items-center">
-                                                    <span>Unit Price (₦)</span>
+                                                    <span>{t('Unit Price (₦)')}</span>
                                                     {(() => {
                                                         const medName = selectedPrescription.medicines?.[0]?.name;
                                                         const inventoryPrice = medName ? getMedicineFee(medName, selectedPrescription.patient?.provider) : 0;
@@ -1073,10 +1128,10 @@ const PharmacyPrescriptions = () => {
                                                                         onClick={() => setEditUnitPrice(inventoryPrice)}
                                                                         className="text-blue-600 hover:underline font-medium"
                                                                     >
-                                                                        Use Inventory: ₦{inventoryPrice}
+                                                                        {language === 'fr' ? `Utiliser le tarif inventaire : ₦${inventoryPrice}` : `Use Inventory: ₦${inventoryPrice}`}
                                                                     </button>
                                                                 ) : (
-                                                                    <span className="text-green-600 font-medium">✓ Matching Inventory (₦{inventoryPrice})</span>
+                                                                    <span className="text-green-600 font-medium">{language === 'fr' ? `✓ Conforme à l’inventaire (₦${inventoryPrice})` : `✓ Matching Inventory (₦${inventoryPrice})`}</span>
                                                                 )}
                                                             </span>
                                                         ) : null;
@@ -1102,17 +1157,17 @@ const PharmacyPrescriptions = () => {
                                             return (
                                                 <div className="bg-white p-4 rounded border text-sm space-y-2 mb-4">
                                                     <div className="flex justify-between">
-                                                        <span className="text-gray-600 font-medium">New Total Cost:</span>
+                                                        <span className="text-gray-600 font-medium">{t('New Total Cost:')}</span>
                                                         <span className="font-bold text-gray-800">₦{total.toLocaleString()}</span>
                                                     </div>
                                                     {selectedPrescription?.patient?.provider !== 'Standard' && (
                                                         <>
                                                             <div className="flex justify-between text-xs">
-                                                                <span className="text-gray-500 font-medium">HMO Portion:</span>
+                                                                <span className="text-gray-500 font-medium">{t('HMO Portion:')}</span>
                                                                 <span className="font-semibold text-blue-600">₦{hmoPortion.toLocaleString()}</span>
                                                             </div>
                                                             <div className="flex justify-between border-t pt-2">
-                                                                <span className="text-gray-700 font-bold">New Patient Portion:</span>
+                                                                <span className="text-gray-700 font-bold">{t('New Patient Portion:')}</span>
                                                                 <span className="font-bold text-green-600 text-lg">₦{patientPortion.toLocaleString()}</span>
                                                             </div>
                                                         </>
@@ -1125,7 +1180,7 @@ const PharmacyPrescriptions = () => {
                                             onClick={handleUpdateCharge}
                                             className="w-full bg-blue-600 text-white px-4 py-2.5 rounded hover:bg-blue-700 font-bold text-sm flex items-center justify-center gap-2"
                                         >
-                                            <FaSave /> Save Changes to Charge
+                                            <FaSave /> {t('Save Changes to Charge')}
                                         </button>
                                     </div>
                                 </div>
@@ -1133,15 +1188,15 @@ const PharmacyPrescriptions = () => {
                                     <div>
                                         <div className="bg-green-50 p-4 rounded mb-6">
                                             <p className="text-green-700 font-semibold flex items-center gap-2">
-                                                <FaCheckCircle /> Payment Verified - Ready to Dispense
+                                                <FaCheckCircle /> {t('Payment Verified - Ready to Dispense')}
                                             </p>
                                         </div>
 
                                         {/* Editable Dispensing Form */}
                                         <div className="bg-blue-50 p-6 rounded mb-6">
-                                            <h4 className="font-bold text-lg mb-4">Medications to Dispense</h4>
+                                            <h4 className="font-bold text-lg mb-4">{t('Medications to Dispense')}</h4>
                                             <p className="text-sm text-gray-600 mb-4">
-                                                Review and edit quantities/dosages as needed based on doctor's instructions and inventory availability.
+                                                {t("Review and edit quantities/dosages as needed based on doctor's instructions and inventory availability.")}
                                             </p>
 
                                             <div className="space-y-4">
@@ -1151,7 +1206,7 @@ const PharmacyPrescriptions = () => {
                                                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                                             <div>
                                                                 <label className="block text-sm font-semibold text-gray-700 mb-1">
-                                                                    Quantity to Dispense
+                                                                    {t('Quantity to Dispense')}
                                                                 </label>
                                                                 <input
                                                                     type="number"
@@ -1161,75 +1216,75 @@ const PharmacyPrescriptions = () => {
                                                                     onChange={(e) => updateMedicine(index, 'quantityDispensed', parseInt(e.target.value))}
                                                                 />
                                                                 <p className="text-xs text-gray-600 mt-1">
-                                                                    Available: {inventoryAvailability[med.name]?.available || 0}
+                                                                    {t('Available')}: {inventoryAvailability[med.name]?.available || 0}
                                                                     {(inventoryAvailability[med.name]?.available || 0) < med.quantityDispensed && (
-                                                                        <span className="text-red-600 font-bold ml-2">INSUFFICIENT STOCK!</span>
+                                                                        <span className="text-red-600 font-bold ml-2">{t('INSUFFICIENT STOCK!')}</span>
                                                                     )}
                                                                 </p>
                                                             </div>
 
                                                             <div>
                                                                 <label className="block text-sm font-semibold text-gray-700 mb-1">
-                                                                    Strength
+                                                                    {t('Strength')}
                                                                 </label>
                                                                 <input
                                                                     type="text"
                                                                     className="border p-2 rounded w-full bg-gray-50"
                                                                     value={med.dosage}
                                                                     onChange={(e) => updateMedicine(index, 'dosage', e.target.value)}
-                                                                    placeholder="e.g., 500mg"
+                                                                    placeholder={t('e.g., 500mg')}
                                                                 />
                                                             </div>
 
                                                             <div>
                                                                 <label className="block text-sm font-semibold text-gray-700 mb-1">
-                                                                    Frequency
+                                                                    {t('Frequency')}
                                                                 </label>
                                                                 <input
                                                                     type="text"
                                                                     className="border p-2 rounded w-full"
                                                                     value={med.frequency}
                                                                     onChange={(e) => updateMedicine(index, 'frequency', e.target.value)}
-                                                                    placeholder="e.g., Twice daily"
+                                                                    placeholder={t('e.g., Twice daily')}
                                                                 />
                                                             </div>
 
                                                             <div>
                                                                 <label className="block text-sm font-semibold text-gray-700 mb-1">
-                                                                    Duration
+                                                                    {t('Duration')}
                                                                 </label>
                                                                 <input
                                                                     type="text"
                                                                     className="border p-2 rounded w-full"
-                                                                    value={(med.duration && !isNaN(med.duration)) ? `${med.duration} days` : med.duration}
+                                                                    value={(med.duration && !isNaN(med.duration)) ? `${med.duration} ${t('days')}` : med.duration}
                                                                     onChange={(e) => updateMedicine(index, 'duration', e.target.value)}
-                                                                    placeholder="e.g., 7 days"
+                                                                    placeholder={t('e.g., 7 days')}
                                                                 />
                                                             </div>
 
                                                             <div>
                                                                 <label className="block text-sm font-semibold text-gray-700 mb-1">
-                                                                    Dosage
+                                                                    {t('Dosage')}
                                                                 </label>
                                                                 <input
                                                                     type="text"
                                                                     className="border p-2 rounded w-full bg-purple-50"
                                                                     value={med.dosageText || ''}
                                                                     onChange={(e) => updateMedicine(index, 'dosageText', e.target.value)}
-                                                                    placeholder="e.g., 1 tablet twice daily"
+                                                                    placeholder={t('e.g., 1 tablet twice daily')}
                                                                 />
                                                             </div>
 
                                                             <div>
                                                                 <label className="block text-sm font-semibold text-gray-700 mb-1">
-                                                                    Note
+                                                                    {t('Note')}
                                                                 </label>
                                                                 <input
                                                                     type="text"
                                                                     className="border p-2 rounded w-full bg-blue-50"
                                                                     value={med.note || ''}
                                                                     onChange={(e) => updateMedicine(index, 'note', e.target.value)}
-                                                                    placeholder="e.g., Take after meals"
+                                                                    placeholder={t('e.g., Take after meals')}
                                                                 />
                                                             </div>
                                                         </div>
@@ -1239,14 +1294,14 @@ const PharmacyPrescriptions = () => {
                                         </div>
                                     <div className="bg-gradient-to-r from-green-50 to-blue-50 p-6 rounded mb-6">
                                         <h4 className="font-bold text-lg mb-3 flex items-center gap-2">
-                                            <FaBoxOpen className="text-green-600" /> Dispensing Checklist
+                                            <FaBoxOpen className="text-green-600" /> {t('Dispensing Checklist')}
                                         </h4>
                                         <ol className="list-decimal list-inside space-y-2 text-gray-700 text-sm">
-                                            <li>Verify patient identity (Name & MRN)</li>
-                                            <li>Review edited quantities and dosages above</li>
-                                            <li>Counsel patient on proper usage and side effects</li>
-                                            <li>Label medications clearly with patient name and instructions</li>
-                                            <li>Click "Confirm Dispensing" to update inventory automatically</li>
+                                            <li>{t('Verify patient identity (Name & MRN)')}</li>
+                                            <li>{t('Review edited quantities and dosages above')}</li>
+                                            <li>{t('Counsel patient on proper usage and side effects')}</li>
+                                            <li>{t('Label medications clearly with patient name and instructions')}</li>
+                                            <li>{t('Click "Confirm Dispensing" to update inventory automatically')}</li>
                                         </ol>
                                     </div>
 
@@ -1254,10 +1309,10 @@ const PharmacyPrescriptions = () => {
                                         onClick={handleDispenseWithInventory}
                                         className="w-full bg-green-600 text-white px-6 py-3 rounded hover:bg-green-700 font-bold flex items-center justify-center gap-2"
                                     >
-                                        <FaSave /> Confirm Dispensing & Update Inventory
+                                        <FaSave /> {t('Confirm Dispensing & Update Inventory')}
                                     </button>
                                     <p className="text-xs text-gray-600 mt-2 text-center">
-                                        By confirming, inventory will be automatically deducted using FIFO (First Expiry, First Out) logic
+                                        {t('By confirming, inventory will be automatically deducted using FIFO (First Expiry, First Out) logic')}
                                     </p>
                                 </div>
                             )}
@@ -1272,7 +1327,7 @@ const PharmacyPrescriptions = () => {
                         }}
                         className="mt-4 text-blue-600 hover:underline"
                     >
-                        ← Back to Prescriptions
+                        {t('← Back to Prescriptions')}
                     </button>
                 </div>
             )

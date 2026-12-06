@@ -2,6 +2,7 @@ import { useState, useEffect, useContext } from "react";
 import axios from "axios";
 import AuthContext from "../context/AuthContext";
 import { AppContext } from "../context/AppContext";
+import { useLanguage } from "../context/LanguageContext";
 import Layout from "../components/Layout";
 import LoadingOverlay from '../components/loadingOverlay';
 import * as XLSX from "xlsx";
@@ -12,6 +13,7 @@ import { toast } from 'react-toastify';
 const Inventory = () => {
     const { user } = useContext(AuthContext);
     const { backendUrl } = useContext(AppContext);
+    const { language, t } = useLanguage();
 
     // Authorization Check — only main pharmacy pharmacists (or admin/super_admin) can add/edit/import/export
     const isAdminOrMain = user?.role === 'admin' || user?.role === 'super_admin' ||
@@ -200,7 +202,7 @@ const Inventory = () => {
         const wb = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(wb, ws, 'Template');
         XLSX.writeFile(wb, 'DrugInventory_Import_Template.xlsx');
-        toast.success('Template downloaded');
+        toast.success(t('Template downloaded'));
     };
 
     const handleImportExcel = async (e) => {
@@ -217,12 +219,16 @@ const Inventory = () => {
 
             toast.success(data.message);
             if (data.results.failed.length > 0) {
-                toast.warning(`${data.results.failed.length} row(s) failed to import.`);
+                toast.warning(
+                    language === 'fr'
+                        ? `Échec de l’importation de ${data.results.failed.length} ligne(s).`
+                        : `${data.results.failed.length} row(s) failed to import.`
+                );
             }
             fetchInventory();
         } catch (error) {
             console.error(error);
-            toast.error(error.response?.data?.message || 'Error importing inventory');
+            toast.error(error.response?.data?.message || t('Error importing inventory'));
         } finally {
             setLoading(false);
             e.target.value = '';
@@ -245,7 +251,7 @@ const Inventory = () => {
                 'NHIA Fee': item.nhiaFee || 0,
                 'KSCHMA Fee': item.kschmaFee || 0,
                 'Purchasing Price': item.purchasingPrice || 0,
-                'Expiry Date': new Date(item.expiryDate).toLocaleDateString(),
+                'Expiry Date': new Date(item.expiryDate).toLocaleDateString(language === 'fr' ? 'fr-FR' : 'en-GB'),
                 'Supplier': item.supplier || '',
                 'Batch Number': item.batchNumber || '',
                 'Reorder Level': item.reorderLevel || 10
@@ -254,11 +260,11 @@ const Inventory = () => {
             // Add pharmacy information
             if (!selectedPharmacy && item.pharmacies && item.pharmacies.length > 0) {
                 // For aggregated items, show pharmacy breakdown
-                baseData['Pharmacy'] = 'Multiple (See breakdown)';
-                baseData['Pharmacy Breakdown'] = item.pharmacies.map(p => `${p.name}: ${p.quantity}`).join('; ');
+                baseData['Pharmacy'] = t('Multiple (See breakdown)');
+                baseData['Pharmacy Breakdown'] = item.pharmacies.map(p => `${p.name === 'Unknown' ? t('Unknown') : p.name}: ${p.quantity}`).join('; ');
             } else {
                 // For single pharmacy items
-                baseData['Pharmacy'] = item.pharmacy?.name || 'Unknown';
+                baseData['Pharmacy'] = item.pharmacy?.name || t('Unknown');
             }
 
             return baseData;
@@ -269,7 +275,7 @@ const Inventory = () => {
         XLSX.utils.book_append_sheet(wb, ws, "Inventory");
         const buffer = XLSX.write(wb, { bookType: "xlsx", type: "array" });
         saveAs(new Blob([buffer], { type: "application/octet-stream" }), `inventory_${new Date().toISOString().split('T')[0]}.xlsx`);
-        toast.success('Inventory exported successfully');
+        toast.success(t('Inventory exported successfully'));
     };
 
     const handleOpenAddModal = () => {
@@ -364,29 +370,29 @@ const Inventory = () => {
             setShowModal(false);
             fetchInventory();
             fetchAlerts();
-            toast.success(isEditMode ? "Item updated successfully" : "Item added successfully");
+            toast.success(isEditMode ? t("Item updated successfully") : t("Item added successfully"));
         } catch (error) {
-            toast.error("Error saving item");
+            toast.error(t("Error saving item"));
             console.error(error);
         }
     };
 
     const deleteItem = async (id) => {
-        if (!window.confirm("Delete this item?")) return;
+        if (!window.confirm(t("Delete this item?"))) return;
 
         try {
             const config = { headers: { Authorization: `Bearer ${user.token}` } };
             await axios.delete(`${backendUrl}/api/inventory/${id}`, config);
-            toast.success("Item removed");
+            toast.success(t("Item removed"));
             fetchInventory();
         } catch {
-            toast.error("Error deleting item");
+            toast.error(t("Error deleting item"));
         }
     };
 
     const fetchReport = async () => {
         if (!reportDateRange.start || !reportDateRange.end) {
-            toast.warning('Please select both start and end dates');
+            toast.warning(t('Please select both start and end dates'));
             return;
         }
         try {
@@ -402,7 +408,7 @@ const Inventory = () => {
             setReportData(data);
         } catch (error) {
             console.error(error);
-            alert('Error fetching report');
+            alert(t('Error fetching report'));
         } finally {
             setReportLoading(false);
         }
@@ -509,12 +515,25 @@ const Inventory = () => {
         if (user.role === 'pharmacist' && user.assignedPharmacy && !user.assignedPharmacy.isMainPharmacy) {
             const assignedId = user.assignedPharmacy._id || user.assignedPharmacy;
             if (newPharmacyId !== assignedId) {
-                alert('⚠️ Access Denied: You do not have authorization to view this pharmacy inventory. You can only view your assigned pharmacy.');
+                alert(t('⚠️ Access Denied: You do not have authorization to view this pharmacy inventory. You can only view your assigned pharmacy.'));
                 return;
             }
         }
 
         setSelectedPharmacy(newPharmacyId);
+    };
+
+    const getDrugUnitLabel = (unit) => {
+        switch ((unit || '').toLowerCase()) {
+            case 'unit':
+                return t('Unit');
+            case 'sachet':
+                return t('Sachet');
+            case 'packet':
+                return t('Packet');
+            default:
+                return unit;
+        }
     };
 
     // Calculate Summary Stats - unique drug names regardless of batch
@@ -528,16 +547,16 @@ const Inventory = () => {
             {loading && <LoadingOverlay />}
             <div className="flex justify-between items-center mb-6">
                 <div>
-                    <h2 className="text-2xl font-bold">Pharmacy Inventory</h2>
+                    <h2 className="text-2xl font-bold">{t('Pharmacy Inventory')}</h2>
                     <div className="mt-2">
-                        <label className="text-sm text-gray-600 mr-2">Pharmacy:</label>
+                        <label className="text-sm text-gray-600 mr-2">{t('Pharmacy')}:</label>
                         <select
                             value={selectedPharmacy}
                             onChange={handlePharmacyChange}
                             className="border p-2 rounded text-sm"
                             disabled={user?.role === 'pharmacist' && !user?.assignedPharmacy?.isMainPharmacy}
                         >
-                            <option value="">-- All Pharmacies --</option>
+                            <option value="">{t('-- All Pharmacies --')}</option>
                             {pharmacies.map(p => (
                                 <option key={p._id} value={p._id}>
                                     {p.name} {p.isMainPharmacy && '⭐'}
@@ -545,7 +564,7 @@ const Inventory = () => {
                             ))}
                         </select>
                         {user?.role === 'pharmacist' && !user?.assignedPharmacy?.isMainPharmacy && (
-                            <span className="ml-2 text-xs text-gray-500">(Locked to your pharmacy)</span>
+                            <span className="ml-2 text-xs text-gray-500">{t('(Locked to your pharmacy)')}</span>
                         )}
                     </div>
                 </div>
@@ -555,23 +574,23 @@ const Inventory = () => {
                             onClick={handleDownloadTemplate}
                             className="bg-gray-600 text-white px-4 py-2 rounded hover:bg-gray-700 flex items-center gap-2 text-sm"
                         >
-                            <FaDownload /> Template
+                            <FaDownload /> {t('Template')}
                         </button>
                         <label className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 flex items-center gap-2 cursor-pointer text-sm">
-                            <FaUpload /> Import
+                            <FaUpload /> {t('Import')}
                             <input type="file" accept=".xlsx,.xls" onChange={handleImportExcel} className="hidden" />
                         </label>
                         <button
                             onClick={exportExcel}
                             className="bg-purple-600 text-white px-4 py-2 rounded hover:bg-purple-700 flex items-center gap-2 text-sm"
                         >
-                            <FaDownload /> Export
+                            <FaDownload /> {t('Export')}
                         </button>
                         <button
                             onClick={handleOpenAddModal}
                             className="bg-green-600 text-white px-4 py-2 rounded flex items-center gap-2 hover:bg-green-700"
                         >
-                            <FaPlus /> Add Drug
+                            <FaPlus /> {t('Add Drug')}
                         </button>
                     </div>
                 )}
@@ -582,37 +601,79 @@ const Inventory = () => {
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
                     {alerts.summary.lowStockCount > 0 && (
                         <div className="bg-red-50 border-l-4 border-red-500 p-4 rounded shadow">
-                            <p className="text-red-800 font-bold text-lg">{alerts.summary.lowStockCount} Low Stock Items</p>
-                            <p className="text-sm text-red-600 mt-2">Items below reorder level:</p>
+                            <p className="text-red-800 font-bold text-lg">
+                                {language === 'fr'
+                                    ? `${alerts.summary.lowStockCount} articles en stock faible`
+                                    : `${alerts.summary.lowStockCount} Low Stock Items`}
+                            </p>
+                            <p className="text-sm text-red-600 mt-2">{t('Items below reorder level:')}</p>
                             <ul className="text-sm text-red-700 mt-1 max-h-32 overflow-y-auto">
                                 {alerts.lowStock.slice(0, 5).map(item => (
-                                    <li key={item._id}>• {item.name} ({item.quantity} left, reorder at {item.reorderLevel})</li>
+                                    <li key={item._id}>
+                                        {language === 'fr'
+                                            ? `• ${item.name} (${item.quantity} restant(s), seuil à ${item.reorderLevel})`
+                                            : `• ${item.name} (${item.quantity} left, reorder at ${item.reorderLevel})`}
+                                    </li>
                                 ))}
-                                {alerts.lowStock.length > 5 && <li className="font-semibold">...and {alerts.lowStock.length - 5} more</li>}
+                                {alerts.lowStock.length > 5 && (
+                                    <li className="font-semibold">
+                                        {language === 'fr'
+                                            ? `...et ${alerts.lowStock.length - 5} de plus`
+                                            : `...and ${alerts.lowStock.length - 5} more`}
+                                    </li>
+                                )}
                             </ul>
                         </div>
                     )}
                     {alerts.summary.expiringSoonCount > 0 && (
                         <div className="bg-yellow-50 border-l-4 border-yellow-500 p-4 rounded shadow">
-                            <p className="text-yellow-800 font-bold text-lg">{alerts.summary.expiringSoonCount} Expiring Soon</p>
-                            <p className="text-sm text-yellow-600 mt-2">Expires within 30 days:</p>
+                            <p className="text-yellow-800 font-bold text-lg">
+                                {language === 'fr'
+                                    ? `${alerts.summary.expiringSoonCount} bientôt expirés`
+                                    : `${alerts.summary.expiringSoonCount} Expiring Soon`}
+                            </p>
+                            <p className="text-sm text-yellow-600 mt-2">{t('Expires within 30 days:')}</p>
                             <ul className="text-sm text-yellow-700 mt-1 max-h-32 overflow-y-auto">
                                 {alerts.expiringSoon.slice(0, 5).map(item => (
-                                    <li key={item._id}>• {item.name} (Exp: {new Date(item.expiryDate).toLocaleDateString()})</li>
+                                    <li key={item._id}>
+                                        {language === 'fr'
+                                            ? `• ${item.name} (Exp. : ${new Date(item.expiryDate).toLocaleDateString('fr-FR')})`
+                                            : `• ${item.name} (Exp: ${new Date(item.expiryDate).toLocaleDateString('en-GB')})`}
+                                    </li>
                                 ))}
-                                {alerts.expiringSoon.length > 5 && <li className="font-semibold">...and {alerts.expiringSoon.length - 5} more</li>}
+                                {alerts.expiringSoon.length > 5 && (
+                                    <li className="font-semibold">
+                                        {language === 'fr'
+                                            ? `...et ${alerts.expiringSoon.length - 5} de plus`
+                                            : `...and ${alerts.expiringSoon.length - 5} more`}
+                                    </li>
+                                )}
                             </ul>
                         </div>
                     )}
                     {alerts.summary.expiredCount > 0 && (
                         <div className="bg-gray-50 border-l-4 border-gray-500 p-4 rounded shadow">
-                            <p className="text-gray-800 font-bold text-lg">{alerts.summary.expiredCount} Expired Items</p>
-                            <p className="text-sm text-gray-600 mt-2">Remove from inventory:</p>
+                            <p className="text-gray-800 font-bold text-lg">
+                                {language === 'fr'
+                                    ? `${alerts.summary.expiredCount} articles expirés`
+                                    : `${alerts.summary.expiredCount} Expired Items`}
+                            </p>
+                            <p className="text-sm text-gray-600 mt-2">{t('Remove from inventory:')}</p>
                             <ul className="text-sm text-gray-700 mt-1 max-h-32 overflow-y-auto">
                                 {alerts.expired.slice(0, 5).map(item => (
-                                    <li key={item._id}>• {item.name} (Expired: {new Date(item.expiryDate).toLocaleDateString()})</li>
+                                    <li key={item._id}>
+                                        {language === 'fr'
+                                            ? `• ${item.name} (Expiré : ${new Date(item.expiryDate).toLocaleDateString('fr-FR')})`
+                                            : `• ${item.name} (Expired: ${new Date(item.expiryDate).toLocaleDateString('en-GB')})`}
+                                    </li>
                                 ))}
-                                {alerts.expired.length > 5 && <li className="font-semibold">...and {alerts.expired.length - 5} more</li>}
+                                {alerts.expired.length > 5 && (
+                                    <li className="font-semibold">
+                                        {language === 'fr'
+                                            ? `...et ${alerts.expired.length - 5} de plus`
+                                            : `...and ${alerts.expired.length - 5} more`}
+                                    </li>
+                                )}
                             </ul>
                         </div>
                     )}
@@ -623,7 +684,7 @@ const Inventory = () => {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
                 <div className="bg-blue-50 border-l-4 border-blue-500 p-4 rounded shadow flex items-center justify-between">
                     <div>
-                        <p className="text-blue-800 font-bold text-lg">Total Unique Drugs</p>
+                        <p className="text-blue-800 font-bold text-lg">{t('Total Unique Drugs')}</p>
                         <p className="text-3xl font-black text-blue-900 mt-1">{totalUniqueDrugs.toLocaleString()}</p>
                     </div>
                     <div className="text-blue-200">
@@ -632,7 +693,7 @@ const Inventory = () => {
                 </div>
                 <div className="bg-green-50 border-l-4 border-green-500 p-4 rounded shadow flex items-center justify-between">
                     <div>
-                        <p className="text-green-800 font-bold text-lg">Total Items in Stock</p>
+                        <p className="text-green-800 font-bold text-lg">{t('Total Items in Stock')}</p>
                         <p className="text-3xl font-black text-green-900 mt-1">{totalItemsInStock.toLocaleString()}</p>
                     </div>
                     <div className="text-green-200">
@@ -645,7 +706,7 @@ const Inventory = () => {
             <div className="flex flex-col md:flex-row md:items-center gap-4 mb-6">
                 <input
                     type="text"
-                    placeholder="Search drug..."
+                    placeholder={t('Search drug...')}
                     className="border p-2 rounded w-full"
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
@@ -655,17 +716,17 @@ const Inventory = () => {
                     onChange={(e) => setExpiryFilter(e.target.value)}
                     className="border p-2 rounded w-full md:w-40"
                 >
-                    <option value="All">All</option>
-                    <option value="Good">Good</option>
-                    <option value="Expiring Soon">Expiring Soon</option>
-                    <option value="Expired">Expired</option>
+                    <option value="All">{t('All')}</option>
+                    <option value="Good">{t('Good')}</option>
+                    <option value="Expiring Soon">{t('Expiring Soon')}</option>
+                    <option value="Expired">{t('Expired')}</option>
                 </select>
                 {isAdminOrMain && (
                     <button
                         onClick={() => setShowReportModal(true)}
                         className="bg-blue-600 text-white px-4 py-2 rounded flex items-center gap-2 hover:bg-blue-700"
                     >
-                        <FaChartLine /> Profit & Loss
+                        <FaChartLine /> {t('Profit & Loss')}
                     </button>
                 )}
             </div>
@@ -675,15 +736,15 @@ const Inventory = () => {
                 <table className="w-full border-collapse">
                     <thead className="bg-gray-100">
                         <tr>
-                            <th className="p-4 border-b text-left">Name</th>
-                            <th className="p-4 border-b text-left">Batch #</th>
-                            <th className="p-4 border-b">Qty</th>
-                            <th className="p-4 border-b">Unit</th>
-                            <th className="p-4 border-b">Price</th>
-                            <th className="p-4 border-b">Expiry</th>
-                            <th className="p-4 border-b">Status</th>
-                            <th className="p-4 border-b">Pharmacy</th>
-                            <th className="p-4 border-b">Actions</th>
+                            <th className="p-4 border-b text-left">{t('Name')}</th>
+                            <th className="p-4 border-b text-left">{t('Batch #')}</th>
+                            <th className="p-4 border-b">{t('Qty')}</th>
+                            <th className="p-4 border-b">{t('Unit')}</th>
+                            <th className="p-4 border-b">{t('Price')}</th>
+                            <th className="p-4 border-b">{t('Expiry')}</th>
+                            <th className="p-4 border-b">{t('Status')}</th>
+                            <th className="p-4 border-b">{t('Pharmacy')}</th>
+                            <th className="p-4 border-b">{t('Actions')}</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -701,17 +762,19 @@ const Inventory = () => {
                                         const isEarliest = sameDrugBatches[0]?._id === item._id;
                                         return isEarliest ? (
                                             <span className="inline-block mt-1 text-xs bg-amber-100 text-amber-700 border border-amber-300 px-2 py-0.5 rounded-full font-semibold">
-                                                ⚡ Deducting First (FEFO)
+                                                {t('⚡ Deducting First (FEFO)')}
                                             </span>
                                         ) : (
                                             <span className="inline-block mt-1 text-xs bg-blue-50 text-blue-600 border border-blue-200 px-2 py-0.5 rounded-full">
-                                                🔜 Next Batch
+                                                {t('🔜 Next Batch')}
                                             </span>
                                         );
                                     })()}
                                     {!selectedPharmacy && item.batches && item.batches.length > 1 && (
                                         <div className="text-xs text-blue-600 mt-1 font-medium">
-                                            {item.batches.length} batches · Deducting from earliest expiry first
+                                            {language === 'fr'
+                                                ? `${item.batches.length} lots · Déduction par date d’expiration la plus proche`
+                                                : `${item.batches.length} batches · Deducting from earliest expiry first`}
                                         </div>
                                     )}
                                 </td>
@@ -719,15 +782,17 @@ const Inventory = () => {
                                 <td className="p-4 border-b">
                                     {selectedPharmacy ? (
                                         <span className="text-xs font-mono bg-gray-100 px-2 py-1 rounded">
-                                            {item.batchNumber || <span className="text-gray-400 italic">No batch</span>}
+                                            {item.batchNumber || <span className="text-gray-400 italic">{t('No batch')}</span>}
                                         </span>
                                     ) : (
                                         item.batches && item.batches.length > 0 ? (
                                             <div className="space-y-1">
                                                 {item.batches.map((b, idx) => (
                                                     <div key={idx} className="text-xs">
-                                                        <span className="font-mono bg-gray-100 px-1 rounded">{b.batchNumber}</span>
-                                                        <span className="text-gray-500 ml-1">({b.quantity} units)</span>
+                                                        <span className="font-mono bg-gray-100 px-1 rounded">{b.batchNumber === 'N/A' ? t('N/A') : b.batchNumber}</span>
+                                                        <span className="text-gray-500 ml-1">
+                                                            {language === 'fr' ? `(${b.quantity} unités)` : `(${b.quantity} units)`}
+                                                        </span>
                                                     </div>
                                                 ))}
                                             </div>
@@ -739,36 +804,36 @@ const Inventory = () => {
                                     {!selectedPharmacy && item.pharmacies && item.pharmacies.length > 1 && (
                                         <div className="text-xs text-gray-500 mt-1">
                                             {item.pharmacies.map((p, idx) => (
-                                                <div key={idx}>{p.name}: {p.quantity}</div>
+                                                <div key={idx}>{p.name === 'Unknown' ? t('Unknown') : p.name}: {p.quantity}</div>
                                             ))}
                                         </div>
                                     )}
-                                    {item.quantity < item.reorderLevel && <span className="ml-2 text-xs bg-red-600 text-white px-2 py-1 rounded">LOW</span>}
+                                    {item.quantity < item.reorderLevel && <span className="ml-2 text-xs bg-red-600 text-white px-2 py-1 rounded">{t('LOW')}</span>}
                                 </td>
-                                <td className="p-4 border-b capitalize">{item.drugUnit}</td>
+                                <td className="p-4 border-b capitalize">{getDrugUnitLabel(item.drugUnit)}</td>
                                 <td className="p-4 border-b">
                                     <div className="text-sm">
                                         <div className="flex justify-between gap-2 border-b border-gray-100 pb-1 mb-1">
-                                            <span className="text-gray-500">Standard:</span>
+                                            <span className="text-gray-500">{t('Standard')}:</span>
                                             <span className="font-semibold text-gray-800">₦{(item.standardFee || item.price || 0).toLocaleString()}</span>
                                         </div>
                                         {(item.standardFee > 0 || item.retainershipFee > 0 || item.familyRetainershipFee > 0 || item.nhiaFee > 0 || item.kschmaFee > 0) && (
                                             <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
                                                 {item.standardFee > 0 && (
                                                     <div className="flex justify-between gap-1">
-                                                        <span className="text-blue-600">Std:</span>
+                                                        <span className="text-blue-600">{t('Std')}:</span>
                                                         <span>₦{item.standardFee.toLocaleString()}</span>
                                                     </div>
                                                 )}
                                                 {item.retainershipFee > 0 && (
                                                     <div className="flex justify-between gap-1">
-                                                        <span className="text-purple-600">Corp Ret:</span>
+                                                        <span className="text-purple-600">{t('Corp Ret')}:</span>
                                                         <span>₦{item.retainershipFee.toLocaleString()}</span>
                                                     </div>
                                                 )}
                                                 {item.familyRetainershipFee > 0 && (
                                                     <div className="flex justify-between gap-1">
-                                                        <span className="text-pink-600">Fam Ret:</span>
+                                                        <span className="text-pink-600">{t('Fam Ret')}:</span>
                                                         <span>₦{item.familyRetainershipFee.toLocaleString()}</span>
                                                     </div>
                                                 )}
@@ -788,31 +853,31 @@ const Inventory = () => {
                                         )}
                                     </div>
                                 </td>
-                                <td className="p-4 border-b">{new Date(item.expiryDate).toLocaleDateString()}</td>
+                                <td className="p-4 border-b">{new Date(item.expiryDate).toLocaleDateString(language === 'fr' ? 'fr-FR' : 'en-GB')}</td>
                                 <td className="p-4 border-b font-semibold">
-                                    {checkExpiry(item.expiryDate) === "Expired" && <span className="text-red-600">Expired</span>}
-                                    {checkExpiry(item.expiryDate) === "Expiring Soon" && <span className="text-orange-500">Expiring Soon</span>}
-                                    {checkExpiry(item.expiryDate) === "Good" && <span className="text-green-600">Good</span>}
+                                    {checkExpiry(item.expiryDate) === "Expired" && <span className="text-red-600">{t('Expired')}</span>}
+                                    {checkExpiry(item.expiryDate) === "Expiring Soon" && <span className="text-orange-500">{t('Expiring Soon')}</span>}
+                                    {checkExpiry(item.expiryDate) === "Good" && <span className="text-green-600">{t('Good')}</span>}
                                 </td>
                                 <td className="p-4 border-b text-sm italic">
-                                    {item.pharmacy?.name || (item.pharmacies ? item.pharmacies.map(p => p.name).join(', ') : 'Unknown')}
+                                    {item.pharmacy?.name || (item.pharmacies ? item.pharmacies.map(p => p.name === 'Unknown' ? t('Unknown') : p.name).join(', ') : t('Unknown'))}
                                 </td>
                                 <td className="p-4 border-b space-x-2">
                                     {/* Only allow edit/delete for admin or main pharmacy pharmacists */}
                                     {isAdminOrMain ? (
                                         <>
-                                            <button onClick={() => handleReorder(item)} className="text-green-600 hover:text-green-800" title="Reorder / Add Batch">
+                                            <button onClick={() => handleReorder(item)} className="text-green-600 hover:text-green-800" title={t('Reorder / Add Batch')}>
                                                 <FaRedo />
                                             </button>
-                                            <button onClick={() => handleOpenEditModal(item)} className="text-blue-600 hover:text-blue-800" title="Edit Item">
+                                            <button onClick={() => handleOpenEditModal(item)} className="text-blue-600 hover:text-blue-800" title={t('Edit Item')}>
                                                 <FaEdit />
                                             </button>
-                                            <button onClick={() => deleteItem(item._id)} className="text-red-600 hover:text-red-800" title="Delete Item">
+                                            <button onClick={() => deleteItem(item._id)} className="text-red-600 hover:text-red-800" title={t('Delete Item')}>
                                                 <FaTrash />
                                             </button>
                                         </>
                                     ) : (
-                                        <span className="text-xs text-gray-400 italic">View Only</span>
+                                        <span className="text-xs text-gray-400 italic">{t('View Only')}</span>
                                     )}
                                 </td>
                             </tr>
@@ -835,7 +900,7 @@ const Inventory = () => {
                     </div>
                 )}
 
-                {currentItems.length === 0 && <p className="p-4 text-center text-gray-500">No matching items.</p>}
+                {currentItems.length === 0 && <p className="p-4 text-center text-gray-500">{t('No matching items.')}</p>}
             </div>
 
             {/* Add/Edit Modal */}
@@ -843,7 +908,7 @@ const Inventory = () => {
                 <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 overflow-y-auto">
                     <div className="bg-white rounded-lg p-6 w-full max-w-5xl my-8">
                         <div className="flex justify-between items-center mb-4">
-                            <h3 className="text-xl font-bold">{isEditMode ? 'Edit Drug' : 'Add New Drug'}</h3>
+                            <h3 className="text-xl font-bold">{isEditMode ? t('Edit Drug') : t('Add New Drug')}</h3>
                             <button onClick={() => setShowModal(false)} className="text-gray-500 hover:text-gray-700">
                                 <FaTimes size={24} />
                             </button>
@@ -851,7 +916,7 @@ const Inventory = () => {
 
                         <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-5 gap-3">
                             <div className="md:col-span-3">
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Drug Name</label>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">{t('Drug Name')}</label>
                                 <input
                                     className="w-full border p-2 rounded"
                                     value={currentItem.name}
@@ -861,7 +926,7 @@ const Inventory = () => {
                             </div>
 
                             <div className="md:col-span-2">
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Pharmacy Location</label>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">{t('Pharmacy Location')}</label>
                                 <select
                                     className="w-full border p-2 rounded"
                                     value={currentItem.pharmacy}
@@ -869,20 +934,20 @@ const Inventory = () => {
                                     disabled={user.role === 'pharmacist'}
                                     required
                                 >
-                                    <option value="">-- Select Pharmacy --</option>
+                                    <option value="">{t('-- Select Pharmacy --')}</option>
                                     {pharmacies.map(p => (
                                         <option key={p._id} value={p._id}>
-                                            {p.name} {p.isMainPharmacy && '(Main)'}
+                                            {p.name} {p.isMainPharmacy && t('(Main)')}
                                         </option>
                                     ))}
                                 </select>
                             </div>
 
                             <div className="md:col-span-5">
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Pricing Configuration</label>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">{t('Pricing Configuration')}</label>
                                 <div className="grid grid-cols-3 md:grid-cols-6 gap-3 bg-gray-50 p-3 rounded border">
                                     <div>
-                                        <label className="block text-xs font-semibold mb-1 text-blue-600">Standard Fee</label>
+                                        <label className="block text-xs font-semibold mb-1 text-blue-600">{t('Standard Fee')}</label>
                                         <input
                                             type="number"
                                             className="w-full border p-2 rounded text-sm border-blue-200 focus:border-blue-500"
@@ -893,7 +958,7 @@ const Inventory = () => {
                                         />
                                     </div>
                                     <div>
-                                        <label className="block text-xs font-semibold mb-1 text-purple-600">Corp Retainership</label>
+                                        <label className="block text-xs font-semibold mb-1 text-purple-600">{t('Corp Retainership')}</label>
                                         <input
                                             type="number"
                                             className="w-full border p-2 rounded text-sm border-purple-200 focus:border-purple-500"
@@ -903,7 +968,7 @@ const Inventory = () => {
                                         />
                                     </div>
                                     <div>
-                                        <label className="block text-xs font-semibold mb-1 text-pink-600">Fam Retainership</label>
+                                        <label className="block text-xs font-semibold mb-1 text-pink-600">{t('Fam Retainership')}</label>
                                         <input
                                             type="number"
                                             className="w-full border p-2 rounded text-sm border-pink-200 focus:border-pink-500"
@@ -913,7 +978,7 @@ const Inventory = () => {
                                         />
                                     </div>
                                     <div>
-                                        <label className="block text-xs font-semibold mb-1 text-green-600">NHIA Fee</label>
+                                        <label className="block text-xs font-semibold mb-1 text-green-600">{t('NHIA Fee')}</label>
                                         <input
                                             type="number"
                                             className="w-full border p-2 rounded text-sm border-green-200 focus:border-green-500"
@@ -923,7 +988,7 @@ const Inventory = () => {
                                         />
                                     </div>
                                     <div>
-                                        <label className="block text-xs font-semibold mb-1 text-orange-600">KSCHMA Fee</label>
+                                        <label className="block text-xs font-semibold mb-1 text-orange-600">{t('KSCHMA Fee')}</label>
                                         <input
                                             type="number"
                                             className="w-full border p-2 rounded text-sm border-orange-200 focus:border-orange-500"
@@ -933,20 +998,20 @@ const Inventory = () => {
                                         />
                                     </div>
                                     <div>
-                                        <label className="block text-xs font-semibold mb-1 text-gray-600">Purchasing Price</label>
+                                        <label className="block text-xs font-semibold mb-1 text-gray-600">{t('Purchasing Price')}</label>
                                         <input
                                             type="number"
                                             className="w-full border p-2 rounded text-sm"
                                             value={currentItem.purchasingPrice}
                                             onChange={(e) => setCurrentItem({ ...currentItem, purchasingPrice: e.target.value })}
-                                            placeholder="Cost price"
+                                            placeholder={t('Cost price')}
                                         />
                                     </div>
                                 </div>
                             </div>
 
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Quantity</label>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">{t('Quantity')}</label>
                                 <input
                                     type="number"
                                     className="w-full border p-2 rounded"
@@ -957,20 +1022,20 @@ const Inventory = () => {
                             </div>
 
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Drug Unit</label>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">{t('Drug Unit')}</label>
                                 <select
                                     className="w-full border p-2 rounded"
                                     value={currentItem.drugUnit}
                                     onChange={(e) => setCurrentItem({ ...currentItem, drugUnit: e.target.value })}
                                 >
-                                    <option value="unit">Unit</option>
-                                    <option value="sachet">Sachet</option>
-                                    <option value="packet">Packet</option>
+                                    <option value="unit">{t('Unit')}</option>
+                                    <option value="sachet">{t('Sachet')}</option>
+                                    <option value="packet">{t('Packet')}</option>
                                 </select>
                             </div>
 
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Expiry Date</label>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">{t('Expiry Date')}</label>
                                 <input
                                     type="date"
                                     className="w-full border p-2 rounded"
@@ -981,7 +1046,7 @@ const Inventory = () => {
                             </div>
 
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Reorder Level</label>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">{t('Reorder Level')}</label>
                                 <input
                                     type="number"
                                     className="w-full border p-2 rounded"
@@ -991,13 +1056,13 @@ const Inventory = () => {
                             </div>
 
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Route</label>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">{t('Route')}</label>
                                 <select
                                     className="w-full border p-2 rounded"
                                     value={currentItem.route}
                                     onChange={(e) => setCurrentItem({ ...currentItem, route: e.target.value })}
                                 >
-                                    <option value="">-- Select Route --</option>
+                                    <option value="">{t('-- Select Route --')}</option>
                                     {metadata.routes.map(item => (
                                         <option key={item._id} value={item.value}>{item.value}</option>
                                     ))}
@@ -1005,13 +1070,13 @@ const Inventory = () => {
                             </div>
 
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Form</label>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">{t('Form')}</label>
                                 <select
                                     className="w-full border p-2 rounded"
                                     value={currentItem.form}
                                     onChange={(e) => setCurrentItem({ ...currentItem, form: e.target.value })}
                                 >
-                                    <option value="">-- Select Form --</option>
+                                    <option value="">{t('-- Select Form --')}</option>
                                     {metadata.forms.map(item => (
                                         <option key={item._id} value={item.value}>{item.value}</option>
                                     ))}
@@ -1019,13 +1084,13 @@ const Inventory = () => {
                             </div>
 
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Dosage</label>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">{t('Dosage')}</label>
                                 <select
                                     className="w-full border p-2 rounded"
                                     value={currentItem.dosage}
                                     onChange={(e) => setCurrentItem({ ...currentItem, dosage: e.target.value })}
                                 >
-                                    <option value="">-- Select Dosage --</option>
+                                    <option value="">{t('-- Select Dosage --')}</option>
                                     {metadata.dosages.map(item => (
                                         <option key={item._id} value={item.value}>{item.value}</option>
                                     ))}
@@ -1033,13 +1098,13 @@ const Inventory = () => {
                             </div>
 
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Frequency</label>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">{t('Frequency')}</label>
                                 <select
                                     className="w-full border p-2 rounded"
                                     value={currentItem.frequency}
                                     onChange={(e) => setCurrentItem({ ...currentItem, frequency: e.target.value })}
                                 >
-                                    <option value="">-- Select Frequency --</option>
+                                    <option value="">{t('-- Select Frequency --')}</option>
                                     {metadata.frequencies.map(item => (
                                         <option key={item._id} value={item.value}>{item.value}</option>
                                     ))}
@@ -1047,7 +1112,7 @@ const Inventory = () => {
                             </div>
 
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Supplier</label>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">{t('Supplier')}</label>
                                 <input
                                     className="w-full border p-2 rounded"
                                     value={currentItem.supplier}
@@ -1056,7 +1121,7 @@ const Inventory = () => {
                             </div>
 
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Batch Number</label>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">{t('Batch Number')}</label>
                                 <input
                                     className="w-full border p-2 rounded"
                                     value={currentItem.batchNumber}
@@ -1070,13 +1135,13 @@ const Inventory = () => {
                                     onClick={() => setShowModal(false)}
                                     className="px-4 py-2 bg-gray-300 rounded hover:bg-gray-400 text-gray-800"
                                 >
-                                    Cancel
+                                    {t('Cancel')}
                                 </button>
                                 <button
                                     type="submit"
                                     className="px-6 py-2 bg-green-600 text-white rounded hover:bg-green-700 font-bold"
                                 >
-                                    {isEditMode ? 'Update Drug' : 'Add Drug'}
+                                    {isEditMode ? t('Update Drug') : t('Add Drug')}
                                 </button>
                             </div>
                         </form>
@@ -1088,7 +1153,7 @@ const Inventory = () => {
                 <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 overflow-y-auto">
                     <div className="bg-white rounded-lg p-6 w-full max-w-4xl my-8 max-h-[90vh] overflow-y-auto">
                         <div className="flex justify-between items-center mb-4">
-                            <h3 className="text-xl font-bold">Profit & Loss Report</h3>
+                            <h3 className="text-xl font-bold">{t('Profit & Loss Report')}</h3>
                             <button onClick={() => setShowReportModal(false)} className="text-gray-500 hover:text-gray-700">
                                 <FaTimes size={24} />
                             </button>
@@ -1096,7 +1161,7 @@ const Inventory = () => {
 
                         <div className="flex flex-wrap gap-4 items-end mb-6 bg-gray-50 p-4 rounded">
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Start Date</label>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">{t('Start Date')}</label>
                                 <input
                                     type="date"
                                     className="border p-2 rounded"
@@ -1105,7 +1170,7 @@ const Inventory = () => {
                                 />
                             </div>
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">End Date</label>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">{t('End Date')}</label>
                                 <input
                                     type="date"
                                     className="border p-2 rounded"
@@ -1117,13 +1182,13 @@ const Inventory = () => {
                             {/* Pharmacy Selector in Report Modal */}
                             {(user?.role === 'admin' || user?.role === 'super_admin' || (user?.role === 'pharmacist' && user?.assignedPharmacy?.isMainPharmacy)) && (
                                 <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-1">Pharmacy</label>
+                                    <label className="block text-sm font-medium text-gray-700 mb-1">{t('Pharmacy')}</label>
                                     <select
                                         value={selectedPharmacy}
                                         onChange={handlePharmacyChange}
                                         className="border p-2 rounded w-40"
                                     >
-                                        <option value="">All Pharmacies</option>
+                                        <option value="">{t('All Pharmacies')}</option>
                                         {pharmacies.map(p => (
                                             <option key={p._id} value={p._id}>
                                                 {p.name}
@@ -1138,7 +1203,7 @@ const Inventory = () => {
                                 disabled={reportLoading}
                                 className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 disabled:bg-gray-400"
                             >
-                                {reportLoading ? 'Generating...' : 'Generate Report'}
+                                {reportLoading ? t('Generating...') : t('Generate Report')}
                             </button>
 
                             {reportData && (
@@ -1146,7 +1211,7 @@ const Inventory = () => {
                                     onClick={() => window.print()}
                                     className="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700 flex items-center gap-2"
                                 >
-                                    <FaPrint /> Print Report
+                                    <FaPrint /> {t('Print Report')}
                                 </button>
                             )}
                         </div>
@@ -1156,15 +1221,15 @@ const Inventory = () => {
                                 {/* Summary Cards */}
                                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                                     <div className="bg-green-50 p-4 rounded border border-green-200">
-                                        <p className="text-sm text-green-600 font-semibold">Total Revenue</p>
+                                        <p className="text-sm text-green-600 font-semibold">{t('Total Revenue')}</p>
                                         <p className="text-2xl font-bold text-green-800">₦{reportData.summary.totalRevenue.toLocaleString()}</p>
                                     </div>
                                     <div className="bg-red-50 p-4 rounded border border-red-200">
-                                        <p className="text-sm text-red-600 font-semibold">Total Cost (COGS)</p>
+                                        <p className="text-sm text-red-600 font-semibold">{t('Total Cost (COGS)')}</p>
                                         <p className="text-2xl font-bold text-red-800">₦{reportData.summary.totalCost.toLocaleString()}</p>
                                     </div>
                                     <div className={`p-4 rounded border ${reportData.summary.netProfit >= 0 ? 'bg-blue-50 border-blue-200' : 'bg-orange-50 border-orange-200'}`}>
-                                        <p className={`text-sm font-semibold ${reportData.summary.netProfit >= 0 ? 'text-blue-600' : 'text-orange-600'}`}>Net Profit</p>
+                                        <p className={`text-sm font-semibold ${reportData.summary.netProfit >= 0 ? 'text-blue-600' : 'text-orange-600'}`}>{t('Net Profit')}</p>
                                         <p className={`text-2xl font-bold ${reportData.summary.netProfit >= 0 ? 'text-blue-800' : 'text-orange-800'}`}>
                                             ₦{reportData.summary.netProfit.toLocaleString()}
                                         </p>
@@ -1176,20 +1241,20 @@ const Inventory = () => {
                                     <table className="w-full text-sm text-left border">
                                         <thead className="bg-gray-100">
                                             <tr>
-                                                <th className="p-2 border">Date</th>
-                                                <th className="p-2 border">Item</th>
-                                                <th className="p-2 border">Qty</th>
-                                                <th className="p-2 border">Cost Price</th>
-                                                <th className="p-2 border">Selling Price</th>
-                                                <th className="p-2 border">Total Cost</th>
-                                                <th className="p-2 border">Revenue</th>
-                                                <th className="p-2 border">Profit</th>
+                                                <th className="p-2 border">{t('Date')}</th>
+                                                <th className="p-2 border">{t('Item')}</th>
+                                                <th className="p-2 border">{t('Qty')}</th>
+                                                <th className="p-2 border">{t('Cost Price')}</th>
+                                                <th className="p-2 border">{t('Selling Price')}</th>
+                                                <th className="p-2 border">{t('Total Cost')}</th>
+                                                <th className="p-2 border">{t('Revenue')}</th>
+                                                <th className="p-2 border">{t('Profit')}</th>
                                             </tr>
                                         </thead>
                                         <tbody>
                                             {reportData.breakdown.map((item) => (
                                                 <tr key={item._id} className="hover:bg-gray-50 border-b">
-                                                    <td className="p-2 border">{new Date(item.date).toLocaleDateString()}</td>
+                                                    <td className="p-2 border">{new Date(item.date).toLocaleDateString(language === 'fr' ? 'fr-FR' : 'en-GB')}</td>
                                                     <td className="p-2 border font-medium">{item.itemName}</td>
                                                     <td className="p-2 border">{item.quantity}</td>
                                                     <td className="p-2 border">₦{item.costPrice.toLocaleString()}</td>
@@ -1203,7 +1268,7 @@ const Inventory = () => {
                                             ))}
                                             {reportData.breakdown.length === 0 && (
                                                 <tr>
-                                                    <td colSpan="8" className="p-4 text-center text-gray-500">No sales found in this period.</td>
+                                                    <td colSpan="8" className="p-4 text-center text-gray-500">{t('No sales found in this period.')}</td>
                                                 </tr>
                                             )}
                                         </tbody>

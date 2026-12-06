@@ -2,6 +2,7 @@ import { useState, useEffect, useContext } from 'react';
 import axios from 'axios';
 import { AppContext } from '../context/AppContext';
 import AuthContext from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import Layout from '../components/Layout';
 import LoadingOverlay from '../components/loadingOverlay';
 import { FaFileMedicalAlt, FaDownload, FaSearch, FaUserFriends, FaVenusMars, FaChevronDown, FaChevronUp, FaFilter } from 'react-icons/fa';
@@ -24,6 +25,26 @@ const ClinicalReports = () => {
     const [expandedCategories, setExpandedCategories] = useState({});
     const { backendUrl } = useContext(AppContext);
     const { user } = useContext(AuthContext);
+    const { language, t } = useLanguage();
+    const dateLocale = language === 'fr' ? 'fr-FR' : 'en-GB';
+
+    const getReportTypeLabel = (type) => {
+        const labels = {
+            diagnosis: t('Diagnosis'),
+            medication: t('Medication'),
+            lab: t('Lab Result'),
+            radiology: t('Radiology Result')
+        };
+        return labels[type] || type;
+    };
+
+    const getGenderLabel = (g) => {
+        if (!g) return t('N/A');
+        const lower = g.toLowerCase();
+        if (lower === 'male') return t('Male');
+        if (lower === 'female') return t('Female');
+        return g;
+    };
 
     useEffect(() => {
         // Default dates: last 30 days
@@ -44,7 +65,7 @@ const ClinicalReports = () => {
             setExpandedCategories({}); // Reset expanded states on new search
         } catch (error) {
             console.error(error);
-            toast.error('Error fetching clinical report');
+            toast.error(t('Error fetching clinical report'));
         } finally {
             setLoading(false);
         }
@@ -77,35 +98,40 @@ const ClinicalReports = () => {
         reportData.categorizedData.forEach(cat => {
             cat.records.forEach(rec => {
                 worksheetData.push({
-                    'Hospital': hospitalName,
-                    'Category': cat.category,
-                    'Date': new Date(rec.date).toLocaleDateString(),
-                    'Patient Name': rec.patient?.name || 'N/A',
-                    'MRN': rec.patient?.mrn || 'N/A',
-                    'Gender': rec.patient?.gender || 'N/A',
-                    'Age': rec.patient?.age || 'N/A',
-                    'Details': rec.details,
-                    'Doctor': rec.doctor?.name || 'N/A'
+                    [t('Hospital')]: hospitalName,
+                    [t('Category')]: cat.category,
+                    [t('Date')]: new Date(rec.date).toLocaleDateString(dateLocale),
+                    [t('Patient Name')]: rec.patient?.name || t('N/A'),
+                    [t('MRN')]: rec.patient?.mrn || t('N/A'),
+                    [t('Gender')]: rec.patient?.gender ? getGenderLabel(rec.patient.gender) : t('N/A'),
+                    [t('Age')]: rec.patient?.age || t('N/A'),
+                    [t('Details')]: rec.details,
+                    [t('Doctor')]: rec.doctor?.name || t('N/A')
                 });
             });
         });
 
         const worksheet = XLSX.utils.json_to_sheet(worksheetData);
         const workbook = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(workbook, worksheet, 'Categorized Clinical Report');
+        XLSX.utils.book_append_sheet(workbook, worksheet, t('Categorized Clinical Report'));
 
         const excelBuffer = XLSX.write(workbook, { bookType: 'xlsx', type: 'array' });
         const data = new Blob([excelBuffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-        saveAs(data, `${hospitalName}_Clinical_Report_${reportType}_${startDate}.xlsx`);
-        toast.success('Report exported successfully!');
+        saveAs(
+            data,
+            language === 'fr'
+                ? `${hospitalName}_Rapport_Clinique_${reportType}_${startDate}.xlsx`
+                : `${hospitalName}_Clinical_Report_${reportType}_${startDate}.xlsx`
+        );
+        toast.success(t('Report exported successfully!'));
     };
 
     if (user?.role !== 'admin' && user?.role !== 'super_admin' && user?.role !== 'readonly_admin') {
         return (
             <Layout>
                 <div className="bg-red-50 border border-red-200 p-6 rounded">
-                    <h2 className="text-xl font-bold text-red-800">Access Denied</h2>
-                    <p className="text-red-600">You do not have permission to access clinical reports.</p>
+                    <h2 className="text-xl font-bold text-red-800">{t('Access Denied')}</h2>
+                    <p className="text-red-600">{t('You do not have permission to access clinical reports.')}</p>
                 </div>
             </Layout>
         );
@@ -117,73 +143,77 @@ const ClinicalReports = () => {
                 {/* Header */}
                 <div className="bg-gradient-to-r from-blue-700 to-indigo-800 text-white p-6 rounded-lg shadow-lg">
                     <h1 className="text-3xl font-bold mb-2 flex items-center gap-3">
-                        <FaFileMedicalAlt /> Clinical Reports
+                        <FaFileMedicalAlt /> {t('Clinical Reports')}
                     </h1>
-                    <p className="text-blue-100">Categorize and analyze patient clinical statistics</p>
+                    <p className="text-blue-100">{t('Categorize and analyze patient clinical statistics')}</p>
                 </div>
 
                 {/* Search Form */}
                 <div className="bg-white p-6 rounded-lg shadow border-t-4 border-blue-600">
                     <form onSubmit={handleSearch} className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-4">
                         <div>
-                            <label className="block text-sm font-semibold mb-1 text-gray-700">Report On</label>
+                            <label className="block text-sm font-semibold mb-1 text-gray-700">{t('Report On')}</label>
                             <select
                                 className="w-full border p-2 rounded bg-gray-50 focus:ring-2 focus:ring-blue-500 font-bold"
                                 value={reportType}
                                 onChange={(e) => setReportType(e.target.value)}
                             >
-                                <option value="diagnosis">Diagnosis</option>
-                                <option value="medication">Medication</option>
-                                <option value="lab">Lab Result</option>
-                                <option value="radiology">Radiology Result</option>
+                                <option value="diagnosis">{t('Diagnosis')}</option>
+                                <option value="medication">{t('Medication')}</option>
+                                <option value="lab">{t('Lab Result')}</option>
+                                <option value="radiology">{t('Radiology Result')}</option>
                             </select>
                         </div>
                         <div className="lg:col-span-2">
-                            <label className="block text-sm font-semibold mb-1 text-gray-700">Filter Term (Optional)</label>
+                            <label className="block text-sm font-semibold mb-1 text-gray-700">{t('Filter Term (Optional)')}</label>
                             <div className="relative">
                                 <FaSearch className="absolute left-3 top-3 text-gray-400" />
                                 <input
                                     type="text"
                                     className="w-full border p-2 pl-9 rounded focus:ring-2 focus:ring-blue-500"
-                                    placeholder={`Filter by ${reportType} name or code...`}
+                                    placeholder={
+                                        language === 'fr'
+                                            ? `Filtrer par nom ou code (${getReportTypeLabel(reportType).toLowerCase()})...`
+                                            : `Filter by ${reportType} name or code...`
+                                    }
                                     value={searchTerm}
                                     onChange={(e) => setSearchTerm(e.target.value)}
                                 />
                             </div>
                         </div>
                         <div>
-                            <label className="block text-sm font-semibold mb-1 text-gray-700">Gender</label>
+                            <label className="block text-sm font-semibold mb-1 text-gray-700">{t('Gender')}</label>
                             <select
                                 className="w-full border p-2 rounded"
                                 value={gender}
                                 onChange={(e) => setGender(e.target.value)}
                             >
-                                <option value="All">All Genders</option>
-                                <option value="male">Male</option>
-                                <option value="female">Female</option>
+                                <option value="All">{t('All Genders')}</option>
+                                <option value="male">{t('Male')}</option>
+                                <option value="female">{t('Female')}</option>
                             </select>
                         </div>
                         <div>
-                            <label className="block text-sm font-semibold mb-1 text-gray-700">Age Range</label>
+                            <label className="block text-sm font-semibold mb-1 text-gray-700">{t('Age Range')}</label>
                             <div className="flex gap-2">
                                 <input
                                     type="number"
                                     className="w-1/2 border p-2 rounded"
-                                    placeholder="Min"
+                                    placeholder={t('Min')}
                                     value={minAge}
                                     onChange={(e) => setMinAge(e.target.value)}
                                 />
                                 <input
                                     type="number"
                                     className="w-1/2 border p-2 rounded"
-                                    placeholder="Max"
+                                    placeholder={t('Max')}
                                     value={maxAge}
                                     onChange={(e) => setMaxAge(e.target.value)}
                                 />
                             </div>
                         </div>
                         <div>
-                            <label className="block text-sm font-semibold mb-1 text-gray-700">Start Date</label>
+                            <label className="block text-sm font-semibold mb-1 text-gray-700">{t('Start Date')}</label>
                             <input
                                 type="date"
                                 className="w-full border p-2 rounded"
@@ -192,7 +222,7 @@ const ClinicalReports = () => {
                             />
                         </div>
                         <div>
-                            <label className="block text-sm font-semibold mb-1 text-gray-700">End Date</label>
+                            <label className="block text-sm font-semibold mb-1 text-gray-700">{t('End Date')}</label>
                             <input
                                 type="date"
                                 className="w-full border p-2 rounded"
@@ -205,7 +235,7 @@ const ClinicalReports = () => {
                                 type="submit"
                                 className="bg-blue-600 text-white px-8 py-2 rounded font-bold hover:bg-blue-700 transition shadow-sm flex items-center gap-2"
                             >
-                                <FaFilter /> Generate Report
+                                <FaFilter /> {t('Generate Report')}
                             </button>
                             <button
                                 type="button"
@@ -213,7 +243,7 @@ const ClinicalReports = () => {
                                 disabled={!reportData}
                                 className="bg-green-600 text-white px-8 py-2 rounded font-bold hover:bg-green-700 disabled:bg-gray-400 transition shadow-sm flex items-center gap-2"
                             >
-                                <FaDownload /> Export Excel
+                                <FaDownload /> {t('Export Excel')}
                             </button>
                         </div>
                     </form>
@@ -230,7 +260,7 @@ const ClinicalReports = () => {
                                     <FaUserFriends size={24} />
                                 </div>
                                 <div>
-                                    <p className="text-sm font-semibold text-gray-500">Total Records Found</p>
+                                    <p className="text-sm font-semibold text-gray-500">{t('Total Records Found')}</p>
                                     <p className="text-2xl font-bold">{reportData.summary.totalVisits}</p>
                                 </div>
                             </div>
@@ -239,7 +269,7 @@ const ClinicalReports = () => {
                                     <FaUserFriends size={24} />
                                 </div>
                                 <div>
-                                    <p className="text-sm font-semibold text-gray-500">Unique Patients</p>
+                                    <p className="text-sm font-semibold text-gray-500">{t('Unique Patients')}</p>
                                     <p className="text-2xl font-bold">{reportData.summary.totalPatients}</p>
                                 </div>
                             </div>
@@ -249,7 +279,7 @@ const ClinicalReports = () => {
                                 </div>
                                 <div>
                                     <p className="text-sm font-semibold text-gray-500">
-                                        {gender === 'All' ? 'Male / Female' : `${gender === 'male' ? 'Male' : 'Female'} Patients`}
+                                        {gender === 'All' ? t('Male / Female') : (gender === 'male' ? t('Male Patients') : t('Female Patients'))}
                                     </p>
                                     <div className="text-2xl font-bold">
                                         {gender === 'All' ? (
@@ -271,7 +301,13 @@ const ClinicalReports = () => {
                         {/* Categorized Results */}
                         <div className="space-y-4">
                             <h2 className="text-xl font-bold text-gray-800 flex items-center gap-2">
-                                <span className="capitalize">{reportType}</span> Categorization
+                                {language === 'fr' ? (
+                                    <span>{`Catégorisation par ${getReportTypeLabel(reportType).toLowerCase()}`}</span>
+                                ) : (
+                                    <>
+                                        <span className="capitalize">{reportType}</span> Categorization
+                                    </>
+                                )}
                             </h2>
                             {reportData.categorizedData.length > 0 ? (
                                 reportData.categorizedData.map((cat, index) => (
@@ -283,7 +319,7 @@ const ClinicalReports = () => {
                                             <div className="flex items-center gap-3 text-left">
                                                 <span className="font-bold text-gray-700 text-lg uppercase tracking-tight">{cat.category}</span>
                                                 <span className="bg-blue-600 text-white text-xs px-3 py-1 rounded-full font-bold">
-                                                    {cat.count} {cat.count === 1 ? 'Record' : 'Records'}
+                                                    {cat.count} {cat.count === 1 ? t('Record') : t('Records')}
                                                 </span>
                                             </div>
                                             {expandedCategories[cat.category] ? <FaChevronUp /> : <FaChevronDown />}
@@ -294,29 +330,29 @@ const ClinicalReports = () => {
                                                 <table className="w-full text-sm text-left">
                                                     <thead className="bg-gray-50 font-bold text-gray-600 text-xs uppercase">
                                                         <tr>
-                                                            <th className="px-6 py-3">Date</th>
-                                                            <th className="px-6 py-3">Patient</th>
-                                                            <th className="px-6 py-3">Demographics</th>
-                                                            <th className="px-6 py-3">Details / Results</th>
-                                                            <th className="px-6 py-3">Prescribing / Ordering Doctor</th>
+                                                            <th className="px-6 py-3">{t('Date')}</th>
+                                                            <th className="px-6 py-3">{t('Patient')}</th>
+                                                            <th className="px-6 py-3">{t('Demographics')}</th>
+                                                            <th className="px-6 py-3">{t('Details / Results')}</th>
+                                                            <th className="px-6 py-3">{t('Prescribing / Ordering Doctor')}</th>
                                                         </tr>
                                                     </thead>
                                                     <tbody className="divide-y divide-gray-200">
                                                         {cat.records.map((rec, rIdx) => (
                                                             <tr key={rIdx} className="hover:bg-blue-50 transition">
                                                                 <td className="px-6 py-4 whitespace-nowrap">
-                                                                    {new Date(rec.date).toLocaleDateString()}
+                                                                    {new Date(rec.date).toLocaleDateString(dateLocale)}
                                                                 </td>
                                                                 <td className="px-6 py-4">
                                                                     <div className="font-bold text-blue-800 uppercase text-xs">{rec.patient?.name}</div>
-                                                                    <div className="text-xs text-gray-500 font-mono">ID: {rec.patient?.mrn}</div>
+                                                                    <div className="text-xs text-gray-500 font-mono">{t('ID')}: {rec.patient?.mrn}</div>
                                                                 </td>
                                                                 <td className="px-6 py-4">
                                                                     <div className="flex items-center gap-2">
                                                                         <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${rec.patient?.gender?.toLowerCase() === 'male' ? 'bg-blue-100 text-blue-700' : 'bg-pink-100 text-pink-700'}`}>
-                                                                            {rec.patient?.gender}
+                                                                            {getGenderLabel(rec.patient?.gender)}
                                                                         </span>
-                                                                        <span className="text-gray-700 font-semibold">{rec.patient?.age} Yrs</span>
+                                                                        <span className="text-gray-700 font-semibold">{rec.patient?.age} {t('Yrs')}</span>
                                                                     </div>
                                                                 </td>
                                                                 <td className="px-6 py-4 text-gray-700">
@@ -330,10 +366,10 @@ const ClinicalReports = () => {
                                                                                             <table className="w-full text-[10px]">
                                                                                                 <thead className="bg-gray-50 border-b">
                                                                                                     <tr className="text-gray-500 uppercase font-bold">
-                                                                                                        <th className="px-2 py-1 text-left">Param</th>
-                                                                                                        <th className="px-2 py-1 text-left">Val</th>
-                                                                                                        <th className="px-2 py-1 text-left">Normal</th>
-                                                                                                        <th className="px-2 py-1 text-center">St</th>
+                                                                                                        <th className="px-2 py-1 text-left">{t('Param')}</th>
+                                                                                                        <th className="px-2 py-1 text-left">{t('Val')}</th>
+                                                                                                        <th className="px-2 py-1 text-left">{t('Normal')}</th>
+                                                                                                        <th className="px-2 py-1 text-center">{t('St')}</th>
                                                                                                     </tr>
                                                                                                 </thead>
                                                                                                 <tbody className="divide-y">
@@ -348,7 +384,7 @@ const ClinicalReports = () => {
                                                                                                                 <td className="px-2 py-1 text-center">
                                                                                                                     {param.value && !param.name.toLowerCase().trim().includes('blood group') && !param.name.toLowerCase().trim().includes('genotype') && (
                                                                                                                         <span className="font-black text-[8px]">
-                                                                                                                            {status === 'low' ? 'L' : status === 'high' ? 'H' : ''}
+                                                                                                                            {status === 'low' ? (language === 'fr' ? 'B' : 'L') : status === 'high' ? 'H' : ''}
                                                                                                                         </span>
                                                                                                                     )}
                                                                                                                 </td>
@@ -370,7 +406,7 @@ const ClinicalReports = () => {
                                                                     )}
                                                                 </td>
                                                                 <td className="px-6 py-4 font-semibold text-gray-700">
-                                                                    {rec.doctor?.name || 'SYSTEM ADMIN'}
+                                                                    {rec.doctor?.name || t('SYSTEM ADMIN')}
                                                                 </td>
                                                             </tr>
                                                         ))}
@@ -382,7 +418,7 @@ const ClinicalReports = () => {
                                 ))
                             ) : (
                                 <div className="p-16 text-center bg-gray-50 rounded-lg text-gray-500 border-2 border-dashed">
-                                    No records found matching your filters.
+                                    {t('No records found matching your filters.')}
                                 </div>
                             )}
                         </div>
@@ -390,8 +426,8 @@ const ClinicalReports = () => {
                 ) : (
                     <div className="bg-white p-20 rounded-lg shadow text-center border-2 border-dashed border-gray-200">
                         <FaFileMedicalAlt className="text-8xl text-gray-100 mx-auto mb-6" />
-                        <h2 className="text-2xl font-bold text-gray-400 uppercase tracking-widest">Clinical Intelligence</h2>
-                        <p className="text-gray-400 mt-2">Select an entity from the list above and specify date range to start analysis</p>
+                        <h2 className="text-2xl font-bold text-gray-400 uppercase tracking-widest">{t('Clinical Intelligence')}</h2>
+                        <p className="text-gray-400 mt-2">{t('Select an entity from the list above and specify date range to start analysis')}</p>
                     </div>
                 )}
             </div>

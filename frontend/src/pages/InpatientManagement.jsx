@@ -3,6 +3,7 @@ import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
 import AuthContext from '../context/AuthContext';
 import { AppContext } from '../context/AppContext';
+import { useLanguage } from '../context/LanguageContext';
 import Layout from '../components/Layout';
 import { FaUserMd, FaSearch, FaBed, FaUserInjured, FaHospital } from 'react-icons/fa';
 import { toast } from 'react-toastify';
@@ -19,7 +20,33 @@ const InpatientManagement = () => {
 
     const { user } = useContext(AuthContext);
     const { backendUrl } = useContext(AppContext);
+    const { language, t } = useLanguage();
+    const locale = language === 'fr' ? 'fr-FR' : 'en-GB';
     const navigate = useNavigate();
+
+    const formatGender = (gender) => {
+        const g = (gender || '').toLowerCase();
+        if (g === 'male') return t('Male');
+        if (g === 'female') return t('Female');
+        if (g === 'other') return t('Other');
+        return gender || t('N/A');
+    };
+
+    const formatEncounterStatus = (status) => {
+        const raw = (status || 'admitted').toLowerCase();
+        const map = {
+            admitted: t('Admitted'),
+            in_ward: t('In Ward'),
+            'in ward': t('In Ward'),
+            discharged: t('Discharged'),
+            pending_admission: t('Pending Admission'),
+            under_observation: t('Under Observation'),
+            active: t('Active'),
+            triaged: t('Triaged'),
+            in_consultation: t('In Consultation'),
+        };
+        return map[raw] || raw.replace(/_/g, ' ');
+    };
 
     useEffect(() => {
         if (user) {
@@ -96,7 +123,7 @@ const InpatientManagement = () => {
             setFilteredInpatients(filtered);
         } catch (error) {
             console.error('Error fetching inpatients:', error);
-            toast.error('Error fetching inpatient list');
+            toast.error(t('Error fetching inpatient list'));
         } finally {
             setLoading(false);
         }
@@ -150,12 +177,12 @@ const InpatientManagement = () => {
             <div className="mb-6 flex justify-between items-center">
                 <div>
                     <h2 className="text-2xl font-bold text-gray-800 flex items-center gap-2">
-                        <FaBed className="text-green-600" /> Inpatient Management
+                        <FaBed className="text-green-600" /> {t('Inpatient Management')}
                     </h2>
-                    <p className="text-gray-600">View and manage currently admitted patients</p>
+                    <p className="text-gray-600">{t('View and manage currently admitted patients')}</p>
                 </div>
                 <div className="bg-green-100 text-green-800 px-4 py-2 rounded-full font-bold flex items-center gap-2">
-                    <FaUserInjured /> {filteredInpatients.length} Admitted Patients
+                    <FaUserInjured /> {language === 'fr' ? `${filteredInpatients.length} patient${filteredInpatients.length > 1 ? 's' : ''} hospitalisé${filteredInpatients.length > 1 ? 's' : ''}` : `${filteredInpatients.length} Admitted Patients`}
                 </div>
             </div>
 
@@ -165,7 +192,7 @@ const InpatientManagement = () => {
                     <FaSearch className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
                     <input
                         type="text"
-                        placeholder="Search by Name or MRN..."
+                        placeholder={t('Search by Name or MRN...')}
                         className="w-full border p-3 pl-10 rounded-lg focus:ring-2 focus:ring-green-500 outline-none transition"
                         value={searchTerm}
                         onChange={handleSearch}
@@ -177,7 +204,7 @@ const InpatientManagement = () => {
                         value={selectedWard}
                         onChange={handleWardFilter}
                     >
-                        <option value="all">All Wards</option>
+                        <option value="all">{t('All Wards')}</option>
                         {wards.map(ward => (
                             <option key={ward._id} value={ward._id}>{ward.name}</option>
                         ))}
@@ -190,12 +217,12 @@ const InpatientManagement = () => {
                 {filteredInpatients.length === 0 ? (
                     <div className="col-span-full bg-gray-50 border-2 border-dashed border-gray-200 p-12 rounded-xl text-center">
                         <FaHospital className="text-6xl text-gray-300 mx-auto mb-4" />
-                        <p className="text-gray-500 text-xl font-medium">No inpatients found matching your search.</p>
+                        <p className="text-gray-500 text-xl font-medium">{t('No inpatients found matching your search.')}</p>
                         <button
                             onClick={fetchInpatients}
                             className="mt-4 text-green-600 font-bold hover:underline"
                         >
-                            Refresh List
+                            {t('Refresh List')}
                         </button>
                     </div>
                 ) : (
@@ -210,11 +237,11 @@ const InpatientManagement = () => {
                                     <div>
                                         <h3 className="font-bold text-lg truncate">{visit.patient.name}</h3>
                                         <p className="text-green-100 text-xs uppercase tracking-wider font-semibold">
-                                            MRN: {visit.patient.mrn || 'N/A'}
+                                            {t('MRN')}: {visit.patient.mrn || t('N/A')}
                                         </p>
                                     </div>
                                     <div className="bg-white/20 px-2 py-1 rounded text-xs">
-                                        {visit.patient.gender} | {formatAge(visit.patient.age)}
+                                        {formatGender(visit.patient.gender)} | {formatAge(visit.patient.age, language)}
                                     </div>
                                 </div>
                             </div>
@@ -224,9 +251,9 @@ const InpatientManagement = () => {
                                         <FaHospital size={14} />
                                     </div>
                                     <div>
-                                        <p className="text-xs text-gray-500 uppercase font-bold">Ward / Bed</p>
+                                        <p className="text-xs text-gray-500 uppercase font-bold">{t('Ward / Bed')}</p>
                                         <p className="font-semibold text-sm">
-                                            {visit.ward?.name || 'Unassigned'} - Bed {visit.bed || 'N/A'}
+                                            {visit.ward?.name || t('Unassigned')} - {t('Bed')} {visit.bed || t('N/A')}
                                         </p>
                                     </div>
                                 </div>
@@ -235,16 +262,20 @@ const InpatientManagement = () => {
                                         <FaUserMd size={14} />
                                     </div>
                                     <div>
-                                        <p className="text-xs text-gray-500 uppercase font-bold">Consulting Doctor</p>
+                                        <p className="text-xs text-gray-500 uppercase font-bold">{t('Consulting Doctor')}</p>
                                         <p className="font-semibold text-sm">
-                                            {visit.consultingPhysician?.name ? ` ${visit.consultingPhysician.name}` : 'Not assigned'}
+                                            {visit.consultingPhysician?.name ? ` ${visit.consultingPhysician.name}` : t('Not assigned')}
                                         </p>
                                     </div>
                                 </div>
                                 <div className="pt-3 border-t border-gray-50 flex justify-between items-center text-xs text-gray-500">
-                                    <span>Admitted: {new Date(visit.admissionDate || visit.createdAt).toLocaleDateString()}</span>
+                                    <span>
+                                        {language === 'fr'
+                                            ? `Admis le : ${new Date(visit.admissionDate || visit.createdAt).toLocaleDateString(locale)}`
+                                            : `Admitted: ${new Date(visit.admissionDate || visit.createdAt).toLocaleDateString(locale)}`}
+                                    </span>
                                     <span className={`px-2 py-1 rounded font-bold uppercase ${visit.encounterStatus === 'in_ward' ? 'bg-green-100 text-green-700' : 'bg-blue-100 text-blue-700'}`}>
-                                        {(visit.encounterStatus || 'admitted').replace(/_/g, ' ')}
+                                        {formatEncounterStatus(visit.encounterStatus)}
                                     </span>
                                 </div>
                             </div>

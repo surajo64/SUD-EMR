@@ -7,10 +7,12 @@ import Layout from '../components/Layout';
 import AdminDashboard from './AdminDashboard';
 import { FaUserMd, FaPrescription, FaVials, FaCreditCard, FaUserNurse, FaCalendarDay, FaUserCheck, FaNotesMedical, FaClock, FaCalendarAlt, FaFlask, FaMicroscope, FaHistory, FaBriefcaseMedical, FaChartBar, FaFileInvoiceDollar, FaReceipt, FaCheckCircle, FaXRay, FaHospitalUser, FaFileMedicalAlt } from 'react-icons/fa';
 import { formatCompactNumber, formatCurrency } from '../utils/formatters';
+import { useLanguage } from '../context/LanguageContext';
 
 const Dashboard = () => {
     const { user } = useContext(AuthContext);
     const { backendUrl } = useContext(AppContext);
+    const { language, t } = useLanguage();
     const navigate = useNavigate();
     const [stats, setStats] = useState({});
     const [loading, setLoading] = useState(true);
@@ -39,37 +41,70 @@ const Dashboard = () => {
         return <AdminDashboard />;
     }
 
-    const StatCard = ({ title, value, icon: Icon, color, subtitle, trend }) => (
-        <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 hover:shadow-xl transition-all duration-500 group overflow-hidden relative border-b-4" style={{ borderBottomColor: `var(--tw-color-${color}-500)` }}>
-            <div className={`absolute top-0 right-0 w-32 h-32 -mr-12 -mt-12 rounded-full opacity-[0.03] group-hover:opacity-[0.08] group-hover:scale-110 transition-all duration-700 bg-current`}></div>
-            <div className="flex items-center justify-between relative z-10">
-                <div className="flex-1">
-                    <p className="text-gray-400 text-[10px] font-black uppercase tracking-[0.2em] mb-1">{title}</p>
-                    <h3 className="text-3xl font-black text-gray-800 tracking-tighter leading-none mb-1">
-                        {typeof value === 'number' && (
-                            title.toLowerCase().includes('revenue') ||
-                            title.toLowerCase().includes('collected') ||
-                            title.toLowerCase().includes('sales') ||
-                            title.toLowerCase().includes('income') ||
-                            title.toLowerCase().includes('cash')
-                        )
-                            ? formatCurrency(value)
-                            : (typeof value === 'number' ? formatCompactNumber(value) : (value || 0))}
-                    </h3>
-                    {subtitle && (
-                        <div className="flex items-center gap-1.5 pt-1">
-                            <span className={`text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-${color}-50 text-${color}-600 border border-${color}-100`}>
-                                {subtitle}
-                            </span>
-                        </div>
-                    )}
-                </div>
-                <div className={`p-4 rounded-2xl bg-${color}-50 text-${color}-600 group-hover:bg-${color}-600 group-hover:text-white transition-all duration-500 shadow-sm border border-${color}-100/50`}>
-                    <Icon size={28} />
+    const getRoleLabel = (role) => {
+        const roleMap = {
+            doctor: language === 'fr' ? 'Médecin' : 'Doctor',
+            nurse: language === 'fr' ? 'Infirmier' : 'Nurse',
+            pharmacist: language === 'fr' ? 'Pharmacien' : 'Pharmacist',
+            receptionist: language === 'fr' ? 'Réceptionniste' : 'Receptionist',
+            cashier: language === 'fr' ? 'Caissier' : 'Cashier',
+            lab_technician: language === 'fr' ? 'Technicien de laboratoire' : 'Lab Technician',
+            radiologist: language === 'fr' ? 'Radiologue' : 'Radiologist',
+            claims_officer: language === 'fr' ? 'Gestionnaire des réclamations' : 'Claims Officer',
+            claim_officer: language === 'fr' ? 'Gestionnaire des réclamations' : 'Claims Officer',
+            admin: language === 'fr' ? 'Administrateur' : 'Admin',
+            super_admin: language === 'fr' ? 'Super administrateur' : 'Super Admin',
+            readonly_admin: language === 'fr' ? 'Administrateur en lecture seule' : 'Readonly Admin',
+        };
+        if (roleMap[role]) return roleMap[role];
+        const fallback = role ? role.charAt(0).toUpperCase() + role.slice(1).replace(/_/g, ' ') : '';
+        return t(fallback);
+    };
+
+    const roleLabel = getRoleLabel(user.role);
+    const formattedDate = new Date().toLocaleDateString(
+        language === 'fr' ? 'fr-FR' : 'en-GB',
+        { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }
+    );
+    const displayDate = formattedDate.charAt(0).toUpperCase() + formattedDate.slice(1);
+
+    const StatCard = ({ title, value, icon: Icon, color, subtitle, trend, isCurrency }) => {
+        const shouldFormatCurrency = isCurrency ?? (
+            typeof value === 'number' && (
+                title.toLowerCase().includes('revenue') ||
+                title.toLowerCase().includes('collected') ||
+                title.toLowerCase().includes('sales') ||
+                title.toLowerCase().includes('income') ||
+                title.toLowerCase().includes('cash')
+            )
+        );
+
+        return (
+            <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 hover:shadow-xl transition-all duration-500 group overflow-hidden relative border-b-4" style={{ borderBottomColor: `var(--tw-color-${color}-500)` }}>
+                <div className={`absolute top-0 right-0 w-32 h-32 -mr-12 -mt-12 rounded-full opacity-[0.03] group-hover:opacity-[0.08] group-hover:scale-110 transition-all duration-700 bg-current`}></div>
+                <div className="flex items-center justify-between relative z-10">
+                    <div className="flex-1">
+                        <p className="text-gray-400 text-[10px] font-black uppercase tracking-[0.2em] mb-1">{t(title)}</p>
+                        <h3 className="text-3xl font-black text-gray-800 tracking-tighter leading-none mb-1">
+                            {typeof value === 'number' && shouldFormatCurrency
+                                ? formatCurrency(value)
+                                : (typeof value === 'number' ? formatCompactNumber(value) : (value || 0))}
+                        </h3>
+                        {subtitle && (
+                            <div className="flex items-center gap-1.5 pt-1">
+                                <span className={`text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-${color}-50 text-${color}-600 border border-${color}-100`}>
+                                    {t(subtitle)}
+                                </span>
+                            </div>
+                        )}
+                    </div>
+                    <div className={`p-4 rounded-2xl bg-${color}-50 text-${color}-600 group-hover:bg-${color}-600 group-hover:text-white transition-all duration-500 shadow-sm border border-${color}-100/50`}>
+                        <Icon size={28} />
+                    </div>
                 </div>
             </div>
-        </div>
-    );
+        );
+    };
 
     return (
         <Layout>
@@ -78,16 +113,21 @@ const Dashboard = () => {
                     <div className="absolute top-0 left-0 w-64 h-64 bg-white opacity-5 rounded-full -ml-32 -mt-32"></div>
                     <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
                         <div>
-                            <h2 className="text-3xl font-bold mb-1 tracking-tight">Welcome, {user.name || 'User'}!</h2>
+                            <h2 className="text-3xl font-bold mb-1 tracking-tight">
+                                {language === 'fr'
+                                    ? `Bienvenue, ${user.name || t('User')} !`
+                                    : `Welcome, ${user.name || 'User'}!`}
+                            </h2>
                             <p className="opacity-90 flex items-center gap-2">
-                                <FaCalendarDay className="opacity-70" /> {new Date().toLocaleDateString('en-GB', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
+                                <FaCalendarDay className="opacity-70" /> {displayDate}
                             </p>
                             <p className="mt-2 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/20 text-sm font-medium backdrop-blur-sm border border-white/20">
-                                <span className="w-2 h-2 rounded-full bg-yellow-400 animate-pulse"></span> {user.role.charAt(0).toUpperCase() + user.role.slice(1).replace('_', ' ')} Access
+                                <span className="w-2 h-2 rounded-full bg-yellow-400 animate-pulse"></span>
+                                {language === 'fr' ? `Accès ${roleLabel}` : `${roleLabel} Access`}
                             </p>
                         </div>
                         <div className="hidden md:block text-right">
-                            <p className="text-green-100 text-sm font-medium mb-1">Your ID</p>
+                            <p className="text-green-100 text-sm font-medium mb-1">{t('Your ID')}</p>
                             <p className="text-xl font-mono text-white tracking-widest">{user._id.slice(-6).toUpperCase()}</p>
                         </div>
                     </div>
@@ -168,14 +208,14 @@ const Dashboard = () => {
                 {/* Navigation Section */}
                 <div>
                     <h3 className="text-lg font-bold text-gray-800 mb-4 flex items-center gap-2">
-                        <span className="w-1 h-6 bg-green-500 rounded-full"></span> Quick Access & Navigation
+                        <span className="w-1 h-6 bg-green-500 rounded-full"></span> {t('Quick Access & Navigation')}
                     </h3>
                     <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-6">
                         {/* My Profile - Standard for all */}
                         <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100 hover:border-green-300 group transition-all duration-300">
-                            <h3 className="text-lg font-bold mb-2 group-hover:text-green-600 transition-colors">My Profile</h3>
+                            <h3 className="text-lg font-bold mb-2 group-hover:text-green-600 transition-colors">{t('My Profile')}</h3>
                             <p className="text-gray-500 text-sm mb-4 truncate">{user.email}</p>
-                            <span className="inline-block px-3 py-1 rounded bg-gray-100 text-gray-600 text-xs font-bold uppercase">{user.role}</span>
+                            <span className="inline-block px-3 py-1 rounded bg-gray-100 text-gray-600 text-xs font-bold uppercase">{roleLabel}</span>
                         </div>
 
                         {/* Role Specific Actions */}
@@ -185,15 +225,15 @@ const Dashboard = () => {
                                     <div className="w-12 h-12 bg-blue-50 text-blue-600 rounded-lg flex items-center justify-center mb-4 group-hover:bg-blue-600 group-hover:text-white transition">
                                         <FaUserCheck size={20} />
                                     </div>
-                                    <h3 className="text-lg font-bold mb-2">Patients</h3>
-                                    <p className="text-gray-500 text-sm">Clinical list & prescriptions.</p>
+                                    <h3 className="text-lg font-bold mb-2">{t('Patients')}</h3>
+                                    <p className="text-gray-500 text-sm">{t('Clinical list & prescriptions.')}</p>
                                 </div>
                                 <div onClick={() => navigate('/appointments')} className="bg-white p-6 rounded-xl shadow-sm border border-gray-100 cursor-pointer hover:shadow-lg hover:border-blue-400 transition group">
                                     <div className="w-12 h-12 bg-blue-50 text-blue-600 rounded-lg flex items-center justify-center mb-4 group-hover:bg-blue-600 group-hover:text-white transition">
                                         <FaCalendarAlt size={20} />
                                     </div>
-                                    <h3 className="text-lg font-bold mb-2">Appointments</h3>
-                                    <p className="text-gray-500 text-sm">View scheduled visits.</p>
+                                    <h3 className="text-lg font-bold mb-2">{t('Appointments')}</h3>
+                                    <p className="text-gray-500 text-sm">{t('View scheduled visits.')}</p>
                                 </div>
                             </>
                         )}
@@ -204,15 +244,15 @@ const Dashboard = () => {
                                     <div className="w-12 h-12 bg-green-50 text-green-600 rounded-lg flex items-center justify-center mb-4 group-hover:bg-green-600 group-hover:text-white transition">
                                         <FaPrescription size={20} />
                                     </div>
-                                    <h3 className="text-lg font-bold mb-2 text-green-700">Prescriptions</h3>
-                                    <p className="text-gray-500 text-sm">Dispense medicines.</p>
+                                    <h3 className="text-lg font-bold mb-2 text-green-700">{t('Prescriptions')}</h3>
+                                    <p className="text-gray-500 text-sm">{t('Dispense medicines.')}</p>
                                 </div>
                                 <div onClick={() => navigate('/pharmacy/inventory')} className="bg-white p-6 rounded-xl shadow-sm border border-gray-100 cursor-pointer hover:shadow-lg hover:border-green-400 transition group">
                                     <div className="w-12 h-12 bg-green-50 text-green-600 rounded-lg flex items-center justify-center mb-4 group-hover:bg-green-600 group-hover:text-white transition">
                                         <FaFlask size={20} />
                                     </div>
-                                    <h3 className="text-lg font-bold mb-2 text-green-700">Inventory</h3>
-                                    <p className="text-gray-500 text-sm">Manage medicine stock.</p>
+                                    <h3 className="text-lg font-bold mb-2 text-green-700">{t('Inventory')}</h3>
+                                    <p className="text-gray-500 text-sm">{t('Manage medicine stock.')}</p>
                                 </div>
                             </>
                         )}
@@ -223,15 +263,15 @@ const Dashboard = () => {
                                     <div className="w-12 h-12 bg-green-50 text-green-600 rounded-lg flex items-center justify-center mb-4 group-hover:bg-green-600 group-hover:text-white transition">
                                         <FaUserCheck size={20} />
                                     </div>
-                                    <h3 className="text-lg font-bold mb-2 text-green-700">Front Desk</h3>
-                                    <p className="text-gray-500 text-sm">Register & check-in patients.</p>
+                                    <h3 className="text-lg font-bold mb-2 text-green-700">{t('Front Desk')}</h3>
+                                    <p className="text-gray-500 text-sm">{t('Register & check-in patients.')}</p>
                                 </div>
                                 <div onClick={() => navigate('/front-desk/investigation-results')} className="bg-white p-6 rounded-xl shadow-sm border border-gray-100 cursor-pointer hover:shadow-lg hover:border-emerald-400 transition group">
                                     <div className="w-12 h-12 bg-emerald-50 text-emerald-600 rounded-lg flex items-center justify-center mb-4 group-hover:bg-emerald-600 group-hover:text-white transition">
                                         <FaFileMedicalAlt size={20} />
                                     </div>
-                                    <h3 className="text-lg font-bold mb-2 text-emerald-700">Investigation Results</h3>
-                                    <p className="text-gray-500 text-sm">Search and print completed lab & radiology results.</p>
+                                    <h3 className="text-lg font-bold mb-2 text-emerald-700">{t('Investigation Results')}</h3>
+                                    <p className="text-gray-500 text-sm">{t('Search and print completed lab & radiology results.')}</p>
                                 </div>
                             </>
                         )}
@@ -241,8 +281,8 @@ const Dashboard = () => {
                                 <div className="w-12 h-12 bg-pink-50 text-pink-600 rounded-lg flex items-center justify-center mb-4 group-hover:bg-pink-600 group-hover:text-white transition">
                                     <FaUserNurse size={20} />
                                 </div>
-                                <h3 className="text-lg font-bold mb-2 text-pink-700">Triage Station</h3>
-                                <p className="text-gray-500 text-sm">Record patient vitals.</p>
+                                <h3 className="text-lg font-bold mb-2 text-pink-700">{t('Triage Station')}</h3>
+                                <p className="text-gray-500 text-sm">{t('Record patient vitals.')}</p>
                             </div>
                         )}
 
@@ -251,8 +291,8 @@ const Dashboard = () => {
                                 <div className="w-12 h-12 bg-yellow-50 text-yellow-600 rounded-lg flex items-center justify-center mb-4 group-hover:bg-yellow-600 group-hover:text-white transition">
                                     <FaCreditCard size={20} />
                                 </div>
-                                <h3 className="text-lg font-bold mb-2 text-yellow-700">Cashier POS</h3>
-                                <p className="text-gray-500 text-sm">Collect payments.</p>
+                                <h3 className="text-lg font-bold mb-2 text-yellow-700">{t('Cashier POS')}</h3>
+                                <p className="text-gray-500 text-sm">{t('Collect payments.')}</p>
                             </div>
                         )}
 
@@ -261,8 +301,8 @@ const Dashboard = () => {
                                 <div className="w-12 h-12 bg-purple-50 text-purple-600 rounded-lg flex items-center justify-center mb-4 group-hover:bg-purple-600 group-hover:text-white transition">
                                     <FaFlask size={20} />
                                 </div>
-                                <h3 className="text-lg font-bold mb-2 text-purple-700">Lab Dashboard</h3>
-                                <p className="text-gray-500 text-sm">View & update lab orders.</p>
+                                <h3 className="text-lg font-bold mb-2 text-purple-700">{t('Lab Dashboard')}</h3>
+                                <p className="text-gray-500 text-sm">{t('View & update lab orders.')}</p>
                             </div>
                         )}
 
@@ -271,8 +311,8 @@ const Dashboard = () => {
                                 <div className="w-12 h-12 bg-indigo-50 text-indigo-600 rounded-lg flex items-center justify-center mb-4 group-hover:bg-indigo-600 group-hover:text-white transition">
                                     <FaMicroscope size={20} />
                                 </div>
-                                <h3 className="text-lg font-bold mb-2 text-indigo-700">Radiology</h3>
-                                <p className="text-gray-500 text-sm">View & update radiology orders.</p>
+                                <h3 className="text-lg font-bold mb-2 text-indigo-700">{t('Radiology')}</h3>
+                                <p className="text-gray-500 text-sm">{t('View & update radiology orders.')}</p>
                             </div>
                         )}
 
@@ -282,15 +322,15 @@ const Dashboard = () => {
                                     <div className="w-12 h-12 bg-blue-50 text-blue-600 rounded-lg flex items-center justify-center mb-4 group-hover:bg-blue-600 group-hover:text-white transition">
                                         <FaFileInvoiceDollar size={20} />
                                     </div>
-                                    <h3 className="text-lg font-bold mb-2 text-blue-700">HMO Claims</h3>
-                                    <p className="text-gray-500 text-sm">Review, generate & process HMO claims.</p>
+                                    <h3 className="text-lg font-bold mb-2 text-blue-700">{t('HMO Claims')}</h3>
+                                    <p className="text-gray-500 text-sm">{t('Review, generate & process HMO claims.')}</p>
                                 </div>
                                 <div onClick={() => navigate('/admin/visit-report')} className="bg-white p-6 rounded-xl shadow-sm border border-gray-100 cursor-pointer hover:shadow-lg hover:border-green-400 transition group">
                                     <div className="w-12 h-12 bg-green-50 text-green-600 rounded-lg flex items-center justify-center mb-4 group-hover:bg-green-600 group-hover:text-white transition">
                                         <FaHospitalUser size={20} />
                                     </div>
-                                    <h3 className="text-lg font-bold mb-2 text-green-700">Visit Reports</h3>
-                                    <p className="text-gray-500 text-sm">View and export patient visit summaries.</p>
+                                    <h3 className="text-lg font-bold mb-2 text-green-700">{t('Visit Reports')}</h3>
+                                    <p className="text-gray-500 text-sm">{t('View and export patient visit summaries.')}</p>
                                 </div>
                             </>
                         )}
@@ -301,22 +341,22 @@ const Dashboard = () => {
                                     <div className="w-12 h-12 bg-green-50 text-green-600 rounded-lg flex items-center justify-center mb-4 group-hover:bg-green-600 group-hover:text-white transition">
                                         <FaChartBar size={20} />
                                     </div>
-                                    <h3 className="text-lg font-bold mb-2 text-green-700">Admin Dashboard</h3>
-                                    <p className="text-gray-500 text-sm">System Overview & Analytics.</p>
+                                    <h3 className="text-lg font-bold mb-2 text-green-700">{t('Admin Dashboard')}</h3>
+                                    <p className="text-gray-500 text-sm">{t('System Overview & Analytics.')}</p>
                                 </div>
                                 <div onClick={() => navigate('/nurse/triage')} className="bg-white p-6 rounded-xl shadow-sm border border-gray-100 cursor-pointer hover:shadow-lg hover:border-pink-400 transition group">
                                     <div className="w-12 h-12 bg-pink-50 text-pink-600 rounded-lg flex items-center justify-center mb-4 group-hover:bg-pink-600 group-hover:text-white transition">
                                         <FaUserNurse size={20} />
                                     </div>
-                                    <h3 className="text-lg font-bold mb-2 text-pink-700">Triage Station</h3>
-                                    <p className="text-gray-500 text-sm">Record patient vitals.</p>
+                                    <h3 className="text-lg font-bold mb-2 text-pink-700">{t('Triage Station')}</h3>
+                                    <p className="text-gray-500 text-sm">{t('Record patient vitals.')}</p>
                                 </div>
                                 <div onClick={() => navigate('/pharmacy/prescriptions')} className="bg-white p-6 rounded-xl shadow-sm border border-gray-100 cursor-pointer hover:shadow-lg hover:border-green-400 transition group">
                                     <div className="w-12 h-12 bg-green-50 text-green-600 rounded-lg flex items-center justify-center mb-4 group-hover:bg-green-600 group-hover:text-white transition">
                                         <FaPrescription size={20} />
                                     </div>
-                                    <h3 className="text-lg font-bold mb-2 text-green-700">Pending Prescriptions</h3>
-                                    <p className="text-gray-500 text-sm">Dispense medicines.</p>
+                                    <h3 className="text-lg font-bold mb-2 text-green-700">{t('Pending Prescriptions')}</h3>
+                                    <p className="text-gray-500 text-sm">{t('Dispense medicines.')}</p>
                                 </div>
                             </>
                         )}

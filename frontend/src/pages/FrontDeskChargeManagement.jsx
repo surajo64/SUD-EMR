@@ -2,6 +2,7 @@ import { useState, useEffect, useContext } from 'react';
 import axios from 'axios';
 import { AppContext } from '../context/AppContext';
 import AuthContext from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import Layout from '../components/Layout';
 import { FaDollarSign, FaPlus, FaEdit, FaSave, FaTimes, FaDownload, FaUpload } from 'react-icons/fa';
 import { toast } from 'react-toastify';
@@ -10,6 +11,7 @@ import * as XLSX from 'xlsx';
 const FrontDeskChargeManagement = () => {
     const { backendUrl } = useContext(AppContext);
     const { user } = useContext(AuthContext);
+    const { language, t } = useLanguage();
     const [charges, setCharges] = useState([]);
     const [showForm, setShowForm] = useState(false);
     const [editingCharge, setEditingCharge] = useState(null);
@@ -40,7 +42,7 @@ const FrontDeskChargeManagement = () => {
             setCharges(data);
         } catch (error) {
             console.error(error);
-            toast.error('Error fetching charges');
+            toast.error(t('Error fetching charges'));
         }
     };
 
@@ -56,7 +58,7 @@ const FrontDeskChargeManagement = () => {
         e.preventDefault();
 
         if (!formData.name || !formData.type || formData.standardFee === '') {
-            toast.error('Please fill in all required fields');
+            toast.error(t('Please fill in all required fields'));
             return;
         }
 
@@ -82,17 +84,17 @@ const FrontDeskChargeManagement = () => {
                     payload,
                     config
                 );
-                toast.success('Charge updated successfully!');
+                toast.success(t('Charge updated successfully!'));
             } else {
                 await axios.post(`${backendUrl}/api/charges`, payload, config);
-                toast.success('Charge created successfully!');
+                toast.success(t('Charge created successfully!'));
             }
 
             resetForm();
             fetchCharges();
         } catch (error) {
             console.error(error);
-            toast.error(error.response?.data?.message || 'Error saving charge');
+            toast.error(error.response?.data?.message || t('Error saving charge'));
         }
     };
 
@@ -115,30 +117,30 @@ const FrontDeskChargeManagement = () => {
     };
 
     const handleDeactivate = async (chargeId) => {
-        if (!window.confirm('Are you sure you want to deactivate this charge?')) return;
+        if (!window.confirm(t('Are you sure you want to deactivate this charge?'))) return;
 
         try {
             const config = { headers: { Authorization: `Bearer ${user.token}` } };
             await axios.delete(`${backendUrl}/api/charges/${chargeId}`, config);
-            toast.success('Charge deactivated');
+            toast.success(t('Charge deactivated'));
             fetchCharges();
         } catch (error) {
             console.error(error);
-            toast.error('Error deactivating charge');
+            toast.error(t('Error deactivating charge'));
         }
     };
 
     const handleActivate = async (chargeId) => {
-        if (!window.confirm('Are you sure you want to activate this charge?')) return;
+        if (!window.confirm(t('Are you sure you want to activate this charge?'))) return;
 
         try {
             const config = { headers: { Authorization: `Bearer ${user.token}` } };
             await axios.put(`${backendUrl}/api/charges/${chargeId}`, { active: true }, config);
-            toast.success('Charge activated');
+            toast.success(t('Charge activated'));
             fetchCharges();
         } catch (error) {
             console.error(error);
-            toast.error('Error activating charge');
+            toast.error(t('Error activating charge'));
         }
     };
 
@@ -175,7 +177,7 @@ const FrontDeskChargeManagement = () => {
         const wb = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(wb, ws, 'Template');
         XLSX.writeFile(wb, 'FrontDeskCharges_Import_Template.xlsx');
-        toast.success('Template downloaded');
+        toast.success(t('Template downloaded'));
     };
 
     const handleExportToExcel = () => {
@@ -194,7 +196,7 @@ const FrontDeskChargeManagement = () => {
         const wb = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(wb, ws, 'Charges');
         XLSX.writeFile(wb, `FrontDeskCharges_${new Date().toISOString().split('T')[0]}.xlsx`);
-        toast.success('Charges exported successfully');
+        toast.success(t('Charges exported successfully'));
     };
 
     const handleImportExcel = async (e) => {
@@ -207,28 +209,32 @@ const FrontDeskChargeManagement = () => {
             const { data } = await axios.post(`${backendUrl}/api/charges/import-excel?type=consultation&department=Front+Desk`, formData, config);
             toast.success(data.message);
             if (data.results.failed.length > 0) {
-                toast.warning(`${data.results.failed.length} row(s) failed to import.`);
+                toast.warning(
+                    language === 'fr'
+                        ? `${data.results.failed.length} ligne(s) n’ont pas pu être importées.`
+                        : `${data.results.failed.length} row(s) failed to import.`
+                );
             }
             fetchCharges();
         } catch (error) {
-            toast.error(error.response?.data?.message || 'Error importing charges');
+            toast.error(error.response?.data?.message || t('Error importing charges'));
         } finally {
             e.target.value = '';
         }
     };
 
     const chargeTypeLabels = {
-        consultation: 'Consultation',
-        card: 'Hospital Card',
-        lab: 'Lab Investigation',
-        family: 'Family File Registration',
-        retainership: 'Retainership Registration',
-        radiology: 'Radiology Investigation',
-        drugs: 'Drug Purchase',
-        nursing: 'Nursing Service',
-        labour: 'Labour Fee',
-        theatre: 'Theatre Fee',
-        other: 'Other'
+        consultation: t('Consultation'),
+        card: t('Hospital Card'),
+        lab: t('Lab Investigation'),
+        family: t('Family File Registration'),
+        retainership: t('Retainership Registration'),
+        radiology: t('Radiology Investigation'),
+        drugs: t('Drug Purchase'),
+        nursing: t('Nursing Service'),
+        labour: t('Labour Fee'),
+        theatre: t('Theatre Fee'),
+        other: t('Other')
     };
 
     const activeCharges = charges
@@ -263,35 +269,35 @@ const FrontDeskChargeManagement = () => {
             <div className="mb-6 flex justify-between items-center">
                 <div>
                     <h2 className="text-2xl font-bold text-gray-800 flex items-center gap-2">
-                        <FaDollarSign className="text-green-600" /> Front Desk Charge Management
+                        <FaDollarSign className="text-green-600" /> {t('Front Desk Charge Management')}
                     </h2>
-                    <p className="text-gray-600 text-sm">Manage charges available for encounter creation at the front desk</p>
+                    <p className="text-gray-600 text-sm">{t('Manage charges available for encounter creation at the front desk')}</p>
                 </div>
                 {(user?.role === 'admin' || user?.role === 'super_admin' || user?.role === 'readonly_admin' || user?.role === 'receptionist') && (
                     <div className="flex gap-2 flex-wrap">
                         {user?.role !== 'readonly_admin' && user?.role !== 'receptionist' && (
                             <>
                                 <button onClick={handleDownloadTemplate} className="bg-gray-600 text-white px-4 py-2 rounded hover:bg-gray-700 flex items-center gap-2 text-sm">
-                                    <FaDownload /> Template
+                                    <FaDownload /> {t('Template')}
                                 </button>
                                 <label className="bg-green-500 text-white px-4 py-2 rounded hover:bg-green-600 flex items-center gap-2 cursor-pointer text-sm">
-                                    <FaUpload /> Import
+                                    <FaUpload /> {t('Import')}
                                     <input type="file" accept=".xlsx,.xls" onChange={handleImportExcel} className="hidden" />
                                 </label>
                             </>
                         )}
                         <button onClick={handleExportToExcel} className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 flex items-center gap-2 text-sm">
-                            <FaDownload /> Export
+                            <FaDownload /> {t('Export')}
                         </button>
                         {user?.role !== 'readonly_admin' && user?.role !== 'receptionist' && (
                             <button onClick={() => setShowForm(!showForm)} className="bg-green-600 text-white px-6 py-2 rounded hover:bg-green-700 flex items-center gap-2">
-                                {showForm ? <><FaTimes /> Cancel</> : <><FaPlus /> Add New Charge</>}
+                                {showForm ? <><FaTimes /> {t('Cancel')}</> : <><FaPlus /> {t('Add New Charge')}</>}
                             </button>
                         )}
                         {(user?.role === 'readonly_admin' || user?.role === 'receptionist') && (
                             <div className="flex gap-2">
                                 <span className="text-gray-500 bg-gray-100 px-3 py-1 rounded text-sm font-medium border border-gray-200">
-                                    Read Only Access
+                                    {t('Read Only Access')}
                                 </span>
                             </div>
                         )}
@@ -303,13 +309,13 @@ const FrontDeskChargeManagement = () => {
             {showForm && (
                 <div className="bg-white p-6 rounded shadow mb-6">
                     <h3 className="text-xl font-bold mb-4">
-                        {editingCharge ? 'Edit Charge' : 'Create New Charge'}
+                        {editingCharge ? t('Edit Charge') : t('Create New Charge')}
                     </h3>
                     <form onSubmit={handleSubmit}>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
                             <div>
                                 <label className="block text-gray-700 mb-2 font-semibold">
-                                    Charge Name <span className="text-red-500">*</span>
+                                    {t('Charge Name')} <span className="text-red-500">*</span>
                                 </label>
                                 <input
                                     type="text"
@@ -317,13 +323,13 @@ const FrontDeskChargeManagement = () => {
                                     value={formData.name}
                                     onChange={handleInputChange}
                                     className="w-full border p-2 rounded"
-                                    placeholder="e.g., Consultation Fee, Patient Card"
+                                    placeholder={t('e.g., Consultation Fee, Patient Card')}
                                     required
                                 />
                             </div>
                             <div>
                                 <label className="block text-gray-700 mb-2 font-semibold">
-                                    Charge Type <span className="text-red-500">*</span>
+                                    {t('Charge Type')} <span className="text-red-500">*</span>
                                 </label>
                                 <select
                                     name="type"
@@ -332,16 +338,16 @@ const FrontDeskChargeManagement = () => {
                                     className="w-full border p-2 rounded"
                                     required
                                 >
-                                    <option value="consultation">Consultation</option>
-                                    <option value="lab">Lab Investigation</option>
-                                    <option value="radiology">Radiology Investigation</option>
-                                    <option value="drugs">Drug Purchase</option>
-                                    <option value="nursing">Nursing Service</option>
-                                    <option value="family">Family File Registration</option>
-                                    <option value="retainership">Retainership Registration</option>
-                                    <option value="labour">Labour Fee</option>
-                                    <option value="theatre">Theatre Fee</option>
-                                    <option value="other">Other</option>
+                                    <option value="consultation">{t('Consultation')}</option>
+                                    <option value="lab">{t('Lab Investigation')}</option>
+                                    <option value="radiology">{t('Radiology Investigation')}</option>
+                                    <option value="drugs">{t('Drug Purchase')}</option>
+                                    <option value="nursing">{t('Nursing Service')}</option>
+                                    <option value="family">{t('Family File Registration')}</option>
+                                    <option value="retainership">{t('Retainership Registration')}</option>
+                                    <option value="labour">{t('Labour Fee')}</option>
+                                    <option value="theatre">{t('Theatre Fee')}</option>
+                                    <option value="other">{t('Other')}</option>
                                 </select>
                             </div>
                         </div>
@@ -349,7 +355,7 @@ const FrontDeskChargeManagement = () => {
                         <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mb-4">
                             <div>
                                 <label className="block text-gray-700 mb-2 font-semibold">
-                                    Standard Fee <span className="text-red-500">*</span>
+                                    {t('Standard Fee')} <span className="text-red-500">*</span>
                                 </label>
                                 <input
                                     type="number"
@@ -365,7 +371,7 @@ const FrontDeskChargeManagement = () => {
                             </div>
                             <div>
                                 <label className="block text-gray-700 mb-2 font-semibold">
-                                    Corp Retainership Fee
+                                    {t('Corp Retainership Fee')}
                                 </label>
                                 <input
                                     type="number"
@@ -380,7 +386,7 @@ const FrontDeskChargeManagement = () => {
                             </div>
                             <div>
                                 <label className="block text-gray-700 mb-2 font-semibold">
-                                    Fam Retainership Fee
+                                    {t('Fam Retainership Fee')}
                                 </label>
                                 <input
                                     type="number"
@@ -395,7 +401,7 @@ const FrontDeskChargeManagement = () => {
                             </div>
                             <div>
                                 <label className="block text-gray-700 mb-2 font-semibold">
-                                    NHIA Fee
+                                    {t('NHIA Fee')}
                                 </label>
                                 <input
                                     type="number"
@@ -410,7 +416,7 @@ const FrontDeskChargeManagement = () => {
                             </div>
                             <div>
                                 <label className="block text-gray-700 mb-2 font-semibold">
-                                    KSCHMA Fee
+                                    {t('KSCHMA Fee')}
                                 </label>
                                 <input
                                     type="number"
@@ -428,7 +434,7 @@ const FrontDeskChargeManagement = () => {
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
                             <div>
                                 <label className="block text-gray-700 mb-2 font-semibold">
-                                    Department
+                                    {t('Department')}
                                 </label>
                                 <input
                                     type="text"
@@ -436,7 +442,7 @@ const FrontDeskChargeManagement = () => {
                                     value={formData.department}
                                     onChange={handleInputChange}
                                     className="w-full border p-2 rounded"
-                                    placeholder="e.g., General, Emergency"
+                                    placeholder={t('e.g., General, Emergency')}
                                 />
                             </div>
                         </div>
@@ -444,7 +450,7 @@ const FrontDeskChargeManagement = () => {
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
                             <div>
                                 <label className="block text-gray-700 mb-2 font-semibold">
-                                    Charge Code (Optional)
+                                    {t('Charge Code (Optional)')}
                                 </label>
                                 <input
                                     type="text"
@@ -452,12 +458,12 @@ const FrontDeskChargeManagement = () => {
                                     value={formData.code}
                                     onChange={handleInputChange}
                                     className="w-full border p-2 rounded"
-                                    placeholder="e.g., CHG-CONS-001"
+                                    placeholder={t('e.g., CHG-CONS-001')}
                                 />
                             </div>
                             <div>
                                 <label className="block text-gray-700 mb-2 font-semibold">
-                                    Description (Optional)
+                                    {t('Description (Optional)')}
                                 </label>
                                 <input
                                     type="text"
@@ -465,7 +471,7 @@ const FrontDeskChargeManagement = () => {
                                     value={formData.description}
                                     onChange={handleInputChange}
                                     className="w-full border p-2 rounded"
-                                    placeholder="Brief description"
+                                    placeholder={t('Brief description')}
                                 />
                             </div>
                         </div>
@@ -475,14 +481,14 @@ const FrontDeskChargeManagement = () => {
                                 type="submit"
                                 className="bg-green-600 text-white px-6 py-2 rounded hover:bg-green-700 flex items-center gap-2"
                             >
-                                <FaSave /> {editingCharge ? 'Update Charge' : 'Create Charge'}
+                                <FaSave /> {editingCharge ? t('Update Charge') : t('Create Charge')}
                             </button>
                             <button
                                 type="button"
                                 onClick={resetForm}
                                 className="bg-gray-400 text-white px-6 py-2 rounded hover:bg-gray-500"
                             >
-                                Cancel
+                                {t('Cancel')}
                             </button>
                         </div>
                     </form>
@@ -496,32 +502,34 @@ const FrontDeskChargeManagement = () => {
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                     className="flex-1 border p-2 rounded"
-                    placeholder="Search charges by name, code, or type..."
+                    placeholder={t('Search charges by name, code, or type...')}
                 />
                 <select
                     value={filterType}
                     onChange={(e) => setFilterType(e.target.value)}
                     className="border p-2 rounded text-sm"
                 >
-                    <option value="all">All Types</option>
-                    <option value="consultation">Consultation</option>
-                    <option value="lab">Lab</option>
-                    <option value="radiology">Radiology</option>
-                    <option value="drugs">Drugs</option>
-                    <option value="nursing">Nursing</option>
-                    <option value="family">Family File</option>
-                    <option value="retainership">Retainership</option>
-                    <option value="labour">Labour Fee</option>
-                    <option value="theatre">Theatre Fee</option>
-                    <option value="other">Other</option>
+                    <option value="all">{t('All Types')}</option>
+                    <option value="consultation">{t('Consultation')}</option>
+                    <option value="lab">{t('Lab')}</option>
+                    <option value="radiology">{t('Radiology')}</option>
+                    <option value="drugs">{t('Drugs')}</option>
+                    <option value="nursing">{t('Nursing')}</option>
+                    <option value="family">{t('Family File')}</option>
+                    <option value="retainership">{t('Retainership')}</option>
+                    <option value="labour">{t('Labour Fee')}</option>
+                    <option value="theatre">{t('Theatre Fee')}</option>
+                    <option value="other">{t('Other')}</option>
                 </select>
             </div>
 
             {/* Active Charges List - Grouped by Type */}
             <div className="bg-white p-6 rounded shadow mb-6">
-                <h3 className="text-xl font-bold mb-4">Active Charges ({activeCharges.length})</h3>
+                <h3 className="text-xl font-bold mb-4">
+                    {language === 'fr' ? `Frais actifs (${activeCharges.length})` : `Active Charges (${activeCharges.length})`}
+                </h3>
                 {activeCharges.length === 0 ? (
-                    <p className="text-gray-500">No active charges. Create one to get started.</p>
+                    <p className="text-gray-500">{t('No active charges. Create one to get started.')}</p>
                 ) : (
                     <div className="space-y-6">
                         {Object.keys(chargesByType).sort().map(type => (
@@ -533,11 +541,11 @@ const FrontDeskChargeManagement = () => {
                                     <table className="w-full">
                                         <thead className="bg-gray-50">
                                             <tr>
-                                                <th className="text-left p-3 font-semibold">Charge Name</th>
-                                                <th className="text-left p-3 font-semibold">Code</th>
-                                                <th className="text-left p-3 font-semibold">Price</th>
-                                                <th className="text-left p-3 font-semibold">Department</th>
-                                                <th className="text-left p-3 font-semibold">Actions</th>
+                                                <th className="text-left p-3 font-semibold">{t('Charge Name')}</th>
+                                                <th className="text-left p-3 font-semibold">{t('Code')}</th>
+                                                <th className="text-left p-3 font-semibold">{t('Price')}</th>
+                                                <th className="text-left p-3 font-semibold">{t('Department')}</th>
+                                                <th className="text-left p-3 font-semibold">{t('Actions')}</th>
                                             </tr>
                                         </thead>
                                         <tbody>
@@ -554,14 +562,14 @@ const FrontDeskChargeManagement = () => {
                                                     </td>
                                                     <td className="p-3">
                                                         <div className="text-sm">
-                                                            <p><span className="font-semibold">Std:</span> ₦{(charge.standardFee || charge.basePrice || 0).toLocaleString()}</p>
+                                                            <p><span className="font-semibold">{t('Std:')}</span> ₦{(charge.standardFee || charge.basePrice || 0).toLocaleString()}</p>
                                                             <p className="text-xs text-gray-500">
-                                                                Corp Ret: ₦{(charge.retainershipFee || 0).toLocaleString()} |
-                                                                Fam Ret: ₦{(charge.familyRetainershipFee || 0).toLocaleString()}
+                                                                {t('Corp Ret:')} ₦{(charge.retainershipFee || 0).toLocaleString()} |{' '}
+                                                                {t('Fam Ret:')} ₦{(charge.familyRetainershipFee || 0).toLocaleString()}
                                                             </p>
                                                             <p className="text-xs text-gray-500">
-                                                                NHIA: ₦{(charge.nhiaFee || 0).toLocaleString()} |
-                                                                KSCHMA: ₦{(charge.kschmaFee || 0).toLocaleString()}
+                                                                {t('NHIA:')} ₦{(charge.nhiaFee || 0).toLocaleString()} |{' '}
+                                                                {t('KSCHMA:')} ₦{(charge.kschmaFee || 0).toLocaleString()}
                                                             </p>
                                                         </div>
                                                     </td>
@@ -572,16 +580,16 @@ const FrontDeskChargeManagement = () => {
                                                         <div className="flex gap-2">
                                                             {(user?.role === 'admin' || user?.role === 'super_admin') && (
                                                                 <button onClick={() => handleEdit(charge)} className="text-blue-600 hover:text-blue-800 flex items-center gap-1 text-sm">
-                                                                    <FaEdit /> Edit
+                                                                    <FaEdit /> {t('Edit')}
                                                                 </button>
                                                             )}
                                                             {user?.role !== 'readonly_admin' && (
                                                                 <button onClick={() => handleDeactivate(charge._id)} className="text-red-600 hover:text-red-800 text-sm">
-                                                                    Deactivate
+                                                                    {t('Deactivate')}
                                                                 </button>
                                                             )}
                                                             {user?.role === 'readonly_admin' && (
-                                                                <span className="text-gray-400 text-xs font-semibold">Read Only</span>
+                                                                <span className="text-gray-400 text-xs font-semibold">{t('Read Only')}</span>
                                                             )}
                                                         </div>
                                                     </td>
@@ -600,7 +608,7 @@ const FrontDeskChargeManagement = () => {
             {inactiveCharges.length > 0 && (
                 <div className="bg-gray-50 p-6 rounded shadow">
                     <h3 className="text-xl font-bold mb-4 text-gray-600">
-                        Inactive Charges ({inactiveCharges.length})
+                        {language === 'fr' ? `Frais inactifs (${inactiveCharges.length})` : `Inactive Charges (${inactiveCharges.length})`}
                     </h3>
                     <div className="space-y-2">
                         {inactiveCharges.map(charge => (
@@ -613,14 +621,14 @@ const FrontDeskChargeManagement = () => {
                                 </div>
                                 <div className="flex items-center gap-3">
                                     <span className="text-xs bg-red-100 text-red-700 px-3 py-1 rounded">
-                                        Inactive
+                                        {t('Inactive')}
                                     </span>
                                     {user?.role !== 'readonly_admin' && (
                                         <button
                                             onClick={() => handleActivate(charge._id)}
                                             className="text-green-600 hover:text-green-800 text-sm font-semibold"
                                         >
-                                            Activate
+                                            {t('Activate')}
                                         </button>
                                     )}
                                 </div>

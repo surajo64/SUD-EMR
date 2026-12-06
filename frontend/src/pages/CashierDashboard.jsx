@@ -8,9 +8,87 @@ import { toast } from 'react-toastify';
 import LoadingOverlay from '../components/loadingOverlay';
 import { formatAge } from '../utils/patientUtils';
 import { formatCompactNumber, formatCurrency } from '../utils/formatters';
+import { useLanguage } from '../context/LanguageContext';
 
 const CashierDashboard = () => {
+    const { language, t } = useLanguage();
+    const dateLocale = language === 'fr' ? 'fr-FR' : 'en-GB';
     const [loading, setLoading] = useState(false);
+
+    const getPaymentMethodLabel = (method) => {
+        const normalized = String(method || '').toLowerCase();
+        const map = {
+            cash: t('Cash'),
+            card: t('Card/POS'),
+            pos: t('Card/POS'),
+            insurance: t('Insurance'),
+            deposit: t('Patient Deposit'),
+            retainership: t('Retainership'),
+            transfer: t('Bank Transfer'),
+            bank_transfer: t('Bank Transfer'),
+        };
+        return map[normalized] || method;
+    };
+
+    const formatEncounterStatus = (status) => {
+        if (!status) return t('N/A');
+        const normalized = String(status).toLowerCase();
+        const map = {
+            registered: t('Registered'),
+            triaged: t('Triaged'),
+            waiting: t('Waiting'),
+            with_doctor: t('With Doctor'),
+            in_consultation: t('In Consultation'),
+            in_progress: t('In Progress'),
+            awaiting_payment: t('Awaiting Payment'),
+            pending: t('Pending'),
+            completed: t('Completed'),
+            discharged: t('Discharged'),
+            admitted: t('Admitted'),
+            cancelled: t('Cancelled'),
+            scheduled: t('Scheduled'),
+        };
+        return map[normalized] || status.replace(/_/g, ' ');
+    };
+
+    const formatEncounterType = (type) => {
+        if (!type) return t('N/A');
+        const map = {
+            Outpatient: t('Outpatient'),
+            'Outpatient Consultation': t('Outpatient Consultation'),
+            'Follow-up': t('Follow-up'),
+            'ANC Visit': t('ANC Visit'),
+            'Ophthalmology Visit': t('Ophthalmology Visit'),
+            Emergency: t('Emergency'),
+            Inpatient: t('Inpatient'),
+            'External Pharmacy': t('External Pharmacy'),
+            Consultation: t('Consultation'),
+            Lab: t('Lab'),
+            Radiology: t('Radiology'),
+        };
+        return map[type] || type;
+    };
+
+    const formatProvider = (provider) => {
+        if (!provider) return t('N/A');
+        const map = {
+            Standard: t('Standard'),
+            Retainership: t('Retainership'),
+            'Corporate Retainership': t('Corporate Retainership'),
+            'Family Retainership': t('Family Retainership'),
+            'State Scheme': t('State Insurance'),
+        };
+        return map[provider] || provider;
+    };
+
+    const formatGender = (gender) => {
+        if (!gender) return t('N/A');
+        const normalized = String(gender).toLowerCase();
+        if (normalized === 'male') return t('Male');
+        if (normalized === 'female') return t('Female');
+        if (normalized === 'other') return t('Other');
+        return gender;
+    };
 
 
     // Patient Billing State
@@ -126,7 +204,7 @@ const CashierDashboard = () => {
             setReceipts(data);
         } catch (error) {
             console.error(error);
-            toast.error('Error fetching receipts');
+            toast.error(t('Error fetching receipts'));
         } finally {
             setLoading(false);
         }
@@ -152,7 +230,7 @@ const CashierDashboard = () => {
             setPatients(data);
         } catch (error) {
             console.error(error);
-            toast.error('Error searching patients');
+            toast.error(t('Error searching patients'));
         } finally {
             setLoading(false);
         }
@@ -214,7 +292,7 @@ const CashierDashboard = () => {
             setEncounterPendingCharges(pendingChargesMap);
         } catch (error) {
             console.error(error);
-            toast.error('Error fetching encounters');
+            toast.error(t('Error fetching encounters'));
         } finally {
             setLoading(false);
         }
@@ -231,7 +309,7 @@ const CashierDashboard = () => {
             setEncounterCharges(data);
         } catch (error) {
             console.error(error);
-            toast.error('Error fetching charges');
+            toast.error(t('Error fetching charges'));
         } finally {
             setLoading(false);
         }
@@ -246,12 +324,12 @@ const CashierDashboard = () => {
     };
 
     const handleDeleteCharge = async (chargeId) => {
-        if (!window.confirm('Are you sure you want to delete this charge? This action cannot be undone.')) return;
+        if (!window.confirm(t('Are you sure you want to delete this charge? This action cannot be undone.'))) return;
         try {
             setLoading(true);
             const config = { headers: { Authorization: `Bearer ${user.token}` } };
             await axios.delete(`${backendUrl}/api/encounter-charges/${chargeId}`, config);
-            toast.success('Charge deleted successfully');
+            toast.success(t('Charge deleted successfully'));
             // Refresh encounter charges
             await handleSelectEncounter(selectedEncounter);
             // Refresh pending badges for this patient
@@ -263,7 +341,7 @@ const CashierDashboard = () => {
             fetchTodaysOutstanding();
         } catch (error) {
             console.error(error);
-            toast.error(error.response?.data?.message || 'Error deleting charge');
+            toast.error(error.response?.data?.message || t('Error deleting charge'));
         } finally {
             setLoading(false);
         }
@@ -271,7 +349,7 @@ const CashierDashboard = () => {
 
     const handleCollectPayment = async () => {
         if (selectedCharges.length === 0) {
-            toast.error('Please select charges to pay');
+            toast.error(t('Please select charges to pay'));
             return;
         }
 
@@ -287,7 +365,11 @@ const CashierDashboard = () => {
                 },
                 config
             );
-            toast.success(`Payment collected! Receipt #${response.data.receiptNumber}`);
+            toast.success(
+                language === 'fr'
+                    ? `Paiement encaissé ! Reçu n°${response.data.receiptNumber}`
+                    : `Payment collected! Receipt #${response.data.receiptNumber}`
+            );
             handlePrintReceipt(response.data);
 
             handleSelectEncounter(selectedEncounter);
@@ -296,7 +378,7 @@ const CashierDashboard = () => {
             fetchTodaysOutstanding();
         } catch (error) {
             console.error(error);
-            toast.error(error.response?.data?.message || 'Error collecting payment');
+            toast.error(error.response?.data?.message || t('Error collecting payment'));
         } finally {
             setLoading(false);
         }
@@ -305,38 +387,39 @@ const CashierDashboard = () => {
     const handlePrintReceipt = (receipt) => {
         const printWindow = window.open('', '', 'width=600,height=600');
         if (!printWindow) {
-            toast.error('Browser blocked the popup. Please allow popups for this site to print receipts.');
+            toast.error(t('Browser blocked the popup. Please allow popups for this site to print receipts.'));
             return;
         }
 
         const isFamily = !!receipt.familyFile;
         const isHmo = !!receipt.hmo;
+        const notAvailable = t('N/A');
 
-        let name = 'N/A';
-        let idLabel = 'ID';
-        let idVal = 'N/A';
-        let itemLabel = 'Service';
+        let name = notAvailable;
+        let idLabel = t('ID');
+        let idVal = notAvailable;
+        let itemLabel = t('Service');
 
         if (isFamily) {
-            name = receipt.familyFile?.familyName || 'N/A';
-            idLabel = 'File #';
-            idVal = receipt.familyFile?.fileNumber || 'N/A';
-            itemLabel = 'Family Registration Fee';
+            name = receipt.familyFile?.familyName || notAvailable;
+            idLabel = t('File #');
+            idVal = receipt.familyFile?.fileNumber || notAvailable;
+            itemLabel = t('Family Registration Fee');
         } else if (isHmo) {
-            name = receipt.hmo?.name || 'N/A';
-            idLabel = 'Code';
-            idVal = receipt.hmo?.code || 'N/A';
-            itemLabel = 'Retainership Registration Fee';
+            name = receipt.hmo?.name || notAvailable;
+            idLabel = t('Code');
+            idVal = receipt.hmo?.code || notAvailable;
+            itemLabel = t('Retainership Registration Fee');
         } else {
-            name = receipt.patient?.name || 'N/A';
-            idLabel = 'MRN';
-            idVal = receipt.patient?.mrn || 'N/A';
+            name = receipt.patient?.name || notAvailable;
+            idLabel = t('MRN');
+            idVal = receipt.patient?.mrn || notAvailable;
         }
 
         printWindow.document.write(`
             <html>
                 <head>
-                    <title>Receipt ${receipt.receiptNumber}</title>
+                    <title>${language === 'fr' ? `Reçu ${receipt.receiptNumber}` : `Receipt ${receipt.receiptNumber}`}</title>
                     <style>
                         body { font-family: 'Courier New', monospace; padding: 20px; max-width: 400px; margin: 0 auto; }
                         .header { text-align: center; margin-bottom: 20px; border-bottom: 2px dashed #000; padding-bottom: 10px; }
@@ -354,24 +437,24 @@ const CashierDashboard = () => {
                         <h2 style="margin: 0 0 5px 0;">${systemSettings?.reportHeader || 'SUD EMR'}</h2>
                         <p style="margin: 5px 0; font-size: 12px;">${systemSettings?.address || ''}</p>
                         <p style="margin: 2px 0; font-size: 12px;">
-                            ${systemSettings?.phone ? `Phone: ${systemSettings.phone}` : ''}
+                            ${systemSettings?.phone ? `${t('Phone')}: ${systemSettings.phone}` : ''}
                             ${systemSettings?.phone && systemSettings?.email ? ' | ' : ''}
-                            ${systemSettings?.email ? `Email: ${systemSettings.email}` : ''}
+                            ${systemSettings?.email ? `${t('Email')}: ${systemSettings.email}` : ''}
                         </p>
-                        <h3>PAYMENT RECEIPT</h3>
+                        <h3>${t('PAYMENT RECEIPT')}</h3>
                     </div>
-                    <div class="info-row"><span>Receipt #:</span> <strong>${receipt.receiptNumber}</strong></div>
-                    <div class="info-row"><span>Date:</span> <span>${new Date(receipt.paymentDate).toLocaleString()}</span></div>
-                    <div class="info-row"><span>${isFamily ? 'Family' : (isHmo ? 'Entity' : 'Patient')}:</span> <strong>${name}</strong></div>
+                    <div class="info-row"><span>${t('Receipt #')}:</span> <strong>${receipt.receiptNumber}</strong></div>
+                    <div class="info-row"><span>${t('Date')}:</span> <span>${new Date(receipt.paymentDate).toLocaleString(dateLocale)}</span></div>
+                    <div class="info-row"><span>${isFamily ? t('Family') : (isHmo ? t('Entity') : t('Patient'))}:</span> <strong>${name}</strong></div>
                     <div class="info-row"><span>${idLabel}:</span> <span>${idVal}</span></div>
-                    <div class="info-row"><span>Cashier:</span> <strong>${receipt.cashier?.name || 'Unknown'}</strong></div>
-                    <div class="info-row"><span>Method:</span> <span style="text-transform: uppercase;">${receipt.paymentMethod}</span></div>
+                    <div class="info-row"><span>${t('Cashier')}:</span> <strong>${receipt.cashier?.name || t('Unknown')}</strong></div>
+                    <div class="info-row"><span>${t('Method')}:</span> <span style="text-transform: uppercase;">${getPaymentMethodLabel(receipt.paymentMethod)}</span></div>
 
                     <table class="items-table">
                         <thead>
                             <tr>
-                                <th>Item / Service</th>
-                                <th style="text-align: right;">Amount</th>
+                                <th>${t('Item / Service')}</th>
+                                <th style="text-align: right;">${t('Amount')}</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -383,14 +466,14 @@ const CashierDashboard = () => {
                             ` : (receipt.charges?.map(c => `
                                 <tr>
                                     <td>
-                                        ${c.itemName || c.charge?.name || c.itemType || 'Service'} 
+                                        ${c.itemName || c.charge?.name || c.itemType || t('Service')} 
                                         ${c.quantity > 1 ? `(x${c.quantity})` : ''}
                                     </td>
                                     <td style="text-align: right;">₦${c.totalAmount.toFixed(2)}</td>
                                 </tr>
                             `).join('') || `
                                 <tr>
-                                    <td>${receipt.receiptNumber?.startsWith('DEP-') ? 'Patient Deposit' : (receipt.receiptNumber?.startsWith('RFD-') ? 'Deposit Refund' : 'Payment on Account')}</td>
+                                    <td>${receipt.receiptNumber?.startsWith('DEP-') ? t('Patient Deposit') : (receipt.receiptNumber?.startsWith('RFD-') ? t('Deposit Refund') : t('Payment on Account'))}</td>
                                     <td style="text-align: right;">
                                         ${receipt.amountPaid < 0 ? `-₦${Math.abs(receipt.amountPaid).toFixed(2)}` : `₦${receipt.amountPaid.toFixed(2)}`}
                                     </td>
@@ -400,13 +483,13 @@ const CashierDashboard = () => {
                     </table>
 
                     <div class="total-row">
-                        <span>TOTAL PAID:</span>
+                        <span>${t('TOTAL PAID:')}</span>
                         <span>₦${receipt.amountPaid.toFixed(2)}</span>
                     </div>
 
                     <div class="footer">
-                        <p>Thank you for your payment!</p>
-                        <p>Please retain this receipt for your records.</p>
+                        <p>${t('Thank you for your payment!')}</p>
+                        <p>${t('Please retain this receipt for your records.')}</p>
                     </div>
                 </body>
             </html>
@@ -426,7 +509,7 @@ const CashierDashboard = () => {
             setFamilyFiles(data);
         } catch (error) {
             console.error(error);
-            toast.error('Error searching family files');
+            toast.error(t('Error searching family files'));
         } finally {
             setLoading(false);
         }
@@ -446,7 +529,11 @@ const CashierDashboard = () => {
                 },
                 config
             );
-            toast.success(`Payment collected for ${selectedFamilyFile.familyName}!`);
+            toast.success(
+                language === 'fr'
+                    ? `Paiement encaissé pour ${selectedFamilyFile.familyName} !`
+                    : `Payment collected for ${selectedFamilyFile.familyName}!`
+            );
             handlePrintReceipt(data);
             setSelectedFamilyFile(null);
             setFamilyFiles([]);
@@ -455,7 +542,7 @@ const CashierDashboard = () => {
             fetchSummary();
         } catch (error) {
             console.error(error);
-            toast.error(error.response?.data?.message || 'Error collecting payment');
+            toast.error(error.response?.data?.message || t('Error collecting payment'));
         } finally {
             setLoading(false);
         }
@@ -489,7 +576,7 @@ const CashierDashboard = () => {
             setRetainerships(enriched);
         } catch (error) {
             console.error(error);
-            toast.error('Error searching retainerships');
+            toast.error(t('Error searching retainerships'));
         } finally {
             setLoading(false);
         }
@@ -509,7 +596,11 @@ const CashierDashboard = () => {
                 },
                 config
             );
-            toast.success(`Payment collected for ${selectedRetainership.name}!`);
+            toast.success(
+                language === 'fr'
+                    ? `Paiement encaissé pour ${selectedRetainership.name} !`
+                    : `Payment collected for ${selectedRetainership.name}!`
+            );
             handlePrintReceipt(data);
             setSelectedRetainership(null);
             setRetainerships([]);
@@ -518,7 +609,7 @@ const CashierDashboard = () => {
             fetchSummary();
         } catch (error) {
             console.error(error);
-            toast.error(error.response?.data?.message || 'Error collecting payment');
+            toast.error(error.response?.data?.message || t('Error collecting payment'));
         } finally {
             setLoading(false);
         }
@@ -545,7 +636,7 @@ const CashierDashboard = () => {
                     }}
                     className={`px-6 py-2 font-bold whitespace-nowrap ${activeTab === 'patient' ? 'border-b-4 border-blue-600 text-blue-600' : 'text-gray-500 hover:text-gray-700'}`}
                 >
-                    Patient Billing
+                    {t('Patient Billing')}
                 </button>
                 <button
                     onClick={() => {
@@ -554,7 +645,7 @@ const CashierDashboard = () => {
                     }}
                     className={`px-6 py-2 font-bold whitespace-nowrap ${activeTab === 'family' ? 'border-b-4 border-blue-600 text-blue-600' : 'text-gray-500 hover:text-gray-700'}`}
                 >
-                    Family File Registration
+                    {t('Family File Registration')}
                 </button>
                 <button
                     onClick={() => {
@@ -563,19 +654,19 @@ const CashierDashboard = () => {
                     }}
                     className={`px-6 py-2 font-bold whitespace-nowrap ${activeTab === 'retainership' ? 'border-b-4 border-blue-600 text-blue-600' : 'text-gray-500 hover:text-gray-700'}`}
                 >
-                    Retainership Registration
+                    {t('Retainership Registration')}
                 </button>
             </div>
 
             {activeTab === 'patient' && (
                 <div className="bg-white p-6 rounded shadow mb-6 animate-fadeIn">
                     <h3 className="text-xl font-bold mb-4 flex items-center gap-2">
-                        <FaSearch /> Find Patient & Encounter
+                        <FaSearch /> {t('Find Patient & Encounter')}
                     </h3>
                     <div className="flex gap-2 mb-4">
                         <input
                             type="text"
-                            placeholder="Search by Name, MRN or Phone Number..."
+                            placeholder={t('Search by Name, MRN or Phone Number...')}
                             className="flex-1 border p-2 rounded"
                             value={searchTerm}
                             onChange={(e) => {
@@ -591,7 +682,7 @@ const CashierDashboard = () => {
                             onClick={searchPatients}
                             className="bg-blue-600 text-white px-6 py-2 rounded hover:bg-blue-700"
                         >
-                            Search
+                            {t('Search')}
                         </button>
                     </div>
 
@@ -599,7 +690,9 @@ const CashierDashboard = () => {
                     {hasSearched && !selectedPatient && (
                         <div className="space-y-2 mb-4">
                             <div className="flex justify-between items-center">
-                                <p className="font-semibold text-gray-700">Search Results ({patients.length}):</p>
+                                <p className="font-semibold text-gray-700">
+                                    {language === 'fr' ? `Résultats de recherche (${patients.length}) :` : `Search Results (${patients.length}):`}
+                                </p>
                                 <button
                                     onClick={() => {
                                         setSearchTerm('');
@@ -608,7 +701,7 @@ const CashierDashboard = () => {
                                     }}
                                     className="text-xs text-blue-600 hover:underline font-semibold"
                                 >
-                                    ← Back to Today's List
+                                    {t("← Back to Today's List")}
                                 </button>
                             </div>
                             {patients.length > 0 ? (
@@ -619,12 +712,12 @@ const CashierDashboard = () => {
                                         className="p-3 border rounded hover:bg-gray-50 cursor-pointer"
                                     >
                                         <p className="font-semibold">{patient.name}</p>
-                                        <p className="text-sm text-gray-600">MRN: {patient.mrn} | Age: {formatAge(patient.age)} | {patient.gender}</p>
+                                        <p className="text-sm text-gray-600">{t('MRN')}: {patient.mrn} | {t('Age')}: {formatAge(patient.age, language)} | {formatGender(patient.gender)}</p>
                                     </div>
                                 ))
                             ) : (
                                 <div className="p-4 bg-gray-50 rounded text-center text-gray-500">
-                                    No patients found matching "{searchTerm}".
+                                    {language === 'fr' ? `Aucun patient trouvé pour « ${searchTerm} ».` : `No patients found matching "${searchTerm}".`}
                                 </div>
                             )}
                         </div>
@@ -635,7 +728,7 @@ const CashierDashboard = () => {
                         <div className="mt-4">
                             <div className="flex justify-between items-center mb-3">
                                 <h4 className="font-bold text-gray-800 flex items-center gap-2">
-                                    <FaClock className="text-amber-600" /> Today's Active Encounters with Outstanding Fees
+                                    <FaClock className="text-amber-600" /> {t("Today's Active Encounters with Outstanding Fees")}
                                     <span className="bg-amber-100 text-amber-800 text-xs px-2 py-0.5 rounded-full font-semibold">
                                         {todaysOutstanding.length}
                                     </span>
@@ -643,17 +736,17 @@ const CashierDashboard = () => {
                                 <button
                                     onClick={fetchTodaysOutstanding}
                                     className="text-xs text-blue-600 hover:text-blue-800 flex items-center gap-1 font-semibold border px-2 py-1 rounded bg-white hover:bg-gray-50"
-                                    title="Refresh list"
+                                    title={t('Refresh list')}
                                 >
-                                    <FaSync className={loadingOutstanding ? 'animate-spin' : ''} /> Refresh
+                                    <FaSync className={loadingOutstanding ? 'animate-spin' : ''} /> {t('Refresh')}
                                 </button>
                             </div>
 
                             {loadingOutstanding ? (
-                                <div className="p-6 text-center text-gray-500">Loading today's active encounters...</div>
+                                <div className="p-6 text-center text-gray-500">{t("Loading today's active encounters...")}</div>
                             ) : todaysOutstanding.length === 0 ? (
                                 <div className="p-6 bg-green-50 text-green-700 rounded text-center border border-green-200 font-medium">
-                                    ✓ No active encounters with outstanding fees found for today.
+                                    {t('✓ No active encounters with outstanding fees found for today.')}
                                 </div>
                             ) : (
                                 <div className="space-y-2">
@@ -672,19 +765,21 @@ const CashierDashboard = () => {
                                                         </span>
                                                         {visit.patient?.provider && visit.patient.provider !== 'Standard' && (
                                                             <span className="text-[10px] bg-purple-100 text-purple-800 font-semibold px-2 py-0.5 rounded-full">
-                                                                {visit.patient.provider}
+                                                                {formatProvider(visit.patient.provider)}
                                                             </span>
                                                         )}
                                                     </div>
                                                     <p className="text-xs text-gray-600 mt-1 flex items-center gap-3">
-                                                        <span><strong className="text-gray-700">Encounter:</strong> {visit.type}</span>
-                                                        <span><strong className="text-gray-700">Time:</strong> {new Date(visit.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
-                                                        <span><strong className="text-gray-700">Status:</strong> <span className="capitalize">{visit.encounterStatus?.replace(/_/g, ' ')}</span></span>
+                                                        <span><strong className="text-gray-700">{t('Encounter')}:</strong> {formatEncounterType(visit.type)}</span>
+                                                        <span><strong className="text-gray-700">{t('Time')}:</strong> {new Date(visit.createdAt).toLocaleTimeString(dateLocale, { hour: '2-digit', minute: '2-digit' })}</span>
+                                                        <span><strong className="text-gray-700">{t('Status')}:</strong> <span className="capitalize">{formatEncounterStatus(visit.encounterStatus)}</span></span>
                                                     </p>
                                                 </div>
                                                 <div className="text-right">
                                                     <span className="bg-red-600 text-white text-xs font-bold px-2 py-1 rounded-full inline-block mb-1">
-                                                        {pendingCount} Pending {pendingCount === 1 ? 'Charge' : 'Charges'}
+                                                        {language === 'fr'
+                                                            ? `${pendingCount} frais en attente`
+                                                            : `${pendingCount} Pending ${pendingCount === 1 ? 'Charge' : 'Charges'}`}
                                                     </span>
                                                     <p className="text-sm font-bold text-red-700">
                                                         ₦{totalPendingAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
@@ -706,7 +801,7 @@ const CashierDashboard = () => {
                                 <div className="flex justify-between items-start">
                                     <div>
                                         <p className="font-bold text-lg">{selectedPatient.name}</p>
-                                        <p className="text-sm text-gray-600">MRN: {selectedPatient.mrn}</p>
+                                        <p className="text-sm text-gray-600">{t('MRN')}: {selectedPatient.mrn}</p>
                                         <button
                                             onClick={() => {
                                                 setSelectedPatient(null);
@@ -715,12 +810,12 @@ const CashierDashboard = () => {
                                             }}
                                             className="text-blue-600 text-sm mt-2 hover:underline"
                                         >
-                                            ← Change Patient
+                                            {t('← Change Patient')}
                                         </button>
                                         {selectedPatient.depositBalance !== undefined && selectedPatient.depositBalance !== 0 && (
                                             <div className={`mt-2 p-2 rounded border ${selectedPatient.depositBalance < 0 ? 'bg-red-100 border-red-200' : 'bg-green-100 border-green-200'}`}>
                                                 <p className={`text-xs font-bold uppercase ${selectedPatient.depositBalance < 0 ? 'text-red-800' : 'text-green-800'}`}>
-                                                    {selectedPatient.depositBalance < 0 ? 'Wallet Balance (Negative)' : 'Available Deposit'}
+                                                    {selectedPatient.depositBalance < 0 ? t('Wallet Balance (Negative)') : t('Available Deposit')}
                                                 </p>
                                                 <p className={`text-lg font-black ${selectedPatient.depositBalance < 0 ? 'text-red-900' : 'text-green-900'}`}>
                                                     ₦{selectedPatient.depositBalance.toLocaleString()}
@@ -729,17 +824,17 @@ const CashierDashboard = () => {
                                         )}
                                     </div>
                                     <div className="w-1/3">
-                                        <label className="block text-gray-700 text-sm font-semibold mb-1">Payment Method</label>
+                                        <label className="block text-gray-700 text-sm font-semibold mb-1">{t('Payment Method')}</label>
                                         <select
                                             value={paymentMethod}
                                             onChange={(e) => setPaymentMethod(e.target.value)}
                                             className="w-full border p-2 rounded text-sm bg-white"
                                         >
-                                            <option value="cash">Cash</option>
-                                            <option value="card">Card/POS</option>
-                                            <option value="insurance">Insurance</option>
-                                            <option value="deposit">Patient Deposit</option>
-                                            <option value="retainership">Retainership</option>
+                                            <option value="cash">{t('Cash')}</option>
+                                            <option value="card">{t('Card/POS')}</option>
+                                            <option value="insurance">{t('Insurance')}</option>
+                                            <option value="deposit">{t('Patient Deposit')}</option>
+                                            <option value="retainership">{t('Retainership')}</option>
                                         </select>
                                     </div>
                                 </div>
@@ -747,7 +842,7 @@ const CashierDashboard = () => {
 
                             {encounters.length > 0 && !selectedEncounter && (
                                 <div>
-                                    <p className="font-semibold mb-2">Select Encounter:</p>
+                                    <p className="font-semibold mb-2">{t('Select Encounter:')}</p>
                                     <div className="space-y-2">
                                         {encounters.map(encounter => {
                                             const hasPendingCharges = encounterPendingCharges[encounter._id];
@@ -760,7 +855,7 @@ const CashierDashboard = () => {
                                                     {hasPendingCharges && (
                                                         <div className="absolute top-2 right-2 flex flex-col items-end gap-1">
                                                             <span className="bg-red-600 text-white text-xs font-bold px-2 py-1 rounded-full animate-pulse">
-                                                                {hasPendingCharges.count} Pending
+                                                                {language === 'fr' ? `${hasPendingCharges.count} en attente` : `${hasPendingCharges.count} Pending`}
                                                             </span>
                                                             <span className="bg-red-100 text-red-800 text-xs font-semibold px-2 py-1 rounded">
                                                                 ₦{hasPendingCharges.total.toFixed(2)}
@@ -768,11 +863,11 @@ const CashierDashboard = () => {
                                                         </div>
                                                     )}
                                                     <p className="font-semibold">
-                                                        {new Date(encounter.createdAt).toLocaleDateString()} - {encounter.type}
+                                                        {new Date(encounter.createdAt).toLocaleDateString(dateLocale)} - {formatEncounterType(encounter.type)}
                                                     </p>
                                                     <p className="text-sm text-gray-600">
-                                                        Status: {encounter.encounterStatus} |
-                                                        Payment: {encounter.paymentValidated ? '✓ Paid' : '✗ Pending'}
+                                                        {t('Status')}: {formatEncounterStatus(encounter.encounterStatus)} |{' '}
+                                                        {t('Payment')}: {encounter.paymentValidated ? t('✓ Paid') : t('✗ Pending')}
                                                     </p>
                                                 </div>
                                             );
@@ -787,8 +882,8 @@ const CashierDashboard = () => {
                     {selectedEncounter && (
                         <div className="mt-4">
                             <div className="bg-green-50 p-4 rounded mb-4">
-                                <p className="font-bold">Encounter: {new Date(selectedEncounter.createdAt).toLocaleDateString()}</p>
-                                <p className="text-sm text-gray-600">Type: {selectedEncounter.type}</p>
+                                <p className="font-bold">{t('Encounter')}: {new Date(selectedEncounter.createdAt).toLocaleDateString(dateLocale)}</p>
+                                <p className="text-sm text-gray-600">{t('Type')}: {formatEncounterType(selectedEncounter.type)}</p>
                                 <button
                                     onClick={() => {
                                         setSelectedEncounter(null);
@@ -797,7 +892,7 @@ const CashierDashboard = () => {
                                     }}
                                     className="text-green-600 text-sm mt-2 hover:underline"
                                 >
-                                    ← Change Encounter
+                                    {t('← Change Encounter')}
                                 </button>
                             </div>
 
@@ -824,14 +919,14 @@ const CashierDashboard = () => {
                                                 className="w-4 h-4 cursor-pointer"
                                             />
                                             <label htmlFor="selectAllPending" className="font-semibold text-gray-800 cursor-pointer select-none">
-                                                Select All Charges
+                                                {t('Select All Charges')}
                                             </label>
                                         </div>
                                         <button
                                             onClick={() => handleSelectEncounter(selectedEncounter)}
                                             className="text-blue-600 hover:text-blue-800 text-xs font-semibold flex items-center gap-1.5 bg-white border px-3 py-1.5 rounded shadow-sm hover:shadow transition-all"
                                         >
-                                            <FaSync className={loading ? 'animate-spin' : ''} /> Refresh Charges
+                                            <FaSync className={loading ? 'animate-spin' : ''} /> {t('Refresh Charges')}
                                         </button>
                                     </div>
                                     <div className="space-y-2 mb-4">
@@ -848,8 +943,8 @@ const CashierDashboard = () => {
                                                         className="w-4 h-4"
                                                     />
                                                     <div>
-                                                        <p className="font-semibold">{charge.itemName || charge.charge?.name || charge.itemType || 'Service'}</p>
-                                                        <p className="text-sm text-gray-600">Qty: {charge.quantity}</p>
+                                                        <p className="font-semibold">{charge.itemName || charge.charge?.name || charge.itemType || t('Service')}</p>
+                                                        <p className="text-sm text-gray-600">{t('Qty')}: {charge.quantity}</p>
                                                     </div>
                                                 </div>
                                                 <div className="flex items-center gap-3">
@@ -865,7 +960,7 @@ const CashierDashboard = () => {
                                             disabled={selectedCharges.length === 0}
                                             className="w-full bg-green-600 text-white py-3 rounded font-bold hover:bg-green-700 disabled:bg-gray-400 flex items-center justify-center gap-2"
                                         >
-                                            <FaCheckCircle /> Collect Payment (₦{totalSelectedAmount.toFixed(2)})
+                                            <FaCheckCircle /> {language === 'fr' ? `Encaisser le paiement (₦${totalSelectedAmount.toFixed(2)})` : `Collect Payment (₦${totalSelectedAmount.toFixed(2)})`}
                                         </button>
                                     )}
                                 </div>
@@ -878,12 +973,12 @@ const CashierDashboard = () => {
             {activeTab === 'family' && (
                 <div className="bg-white p-6 rounded shadow mb-6 animate-fadeIn">
                     <h3 className="text-xl font-bold mb-4 flex items-center gap-2">
-                        <FaSearch /> Find Family File
+                        <FaSearch /> {t('Find Family File')}
                     </h3>
                     <div className="flex gap-2 mb-4">
                         <input
                             type="text"
-                            placeholder="Search by Family Name or File Number..."
+                            placeholder={t('Search by Family Name or File Number...')}
                             className="flex-1 border p-2 rounded"
                             value={familySearchTerm}
                             onChange={(e) => setFamilySearchTerm(e.target.value)}
@@ -893,14 +988,14 @@ const CashierDashboard = () => {
                             onClick={searchFamilyFiles}
                             className="bg-blue-600 text-white px-6 py-2 rounded hover:bg-blue-700"
                         >
-                            Search
+                            {t('Search')}
                         </button>
                     </div>
 
                     {/* Family File Results */}
                     {familyFiles.length > 0 && !selectedFamilyFile && (
                         <div className="space-y-2">
-                            <p className="font-semibold text-gray-700">Search Results:</p>
+                            <p className="font-semibold text-gray-700">{t('Search Results:')}</p>
                             {familyFiles.map(file => (
                                 <div
                                     key={file._id}
@@ -909,12 +1004,12 @@ const CashierDashboard = () => {
                                 >
                                     <div>
                                         <p className="font-bold">{file.familyName}</p>
-                                        <p className="text-sm text-gray-600">File #: {file.fileNumber} | Type: {file.type}</p>
+                                        <p className="text-sm text-gray-600">{t('File #')}: {file.fileNumber} | {t('Type')}: {file.type}</p>
                                     </div>
                                     <div className="text-right">
                                         <p className="font-bold text-blue-600">₦{file.registrationCharge.toLocaleString()}</p>
                                         <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${file.paymentStatus === 'paid' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
-                                            {file.paymentStatus === 'paid' ? 'Paid' : 'Unpaid'}
+                                            {file.paymentStatus === 'paid' ? t('Paid') : t('Unpaid')}
                                         </span>
                                     </div>
                                 </div>
@@ -929,11 +1024,11 @@ const CashierDashboard = () => {
                                 <div className="flex justify-between items-start">
                                     <div>
                                         <p className="font-bold text-lg">{selectedFamilyFile.familyName}</p>
-                                        <p className="text-sm text-gray-600">File Number: {selectedFamilyFile.fileNumber}</p>
-                                        <button onClick={() => { setSelectedFamilyFile(null); setFamilyFiles([]); }} className="text-blue-600 text-sm mt-2 hover:underline">← Change Family File</button>
+                                        <p className="text-sm text-gray-600">{t('File Number')}: {selectedFamilyFile.fileNumber}</p>
+                                        <button onClick={() => { setSelectedFamilyFile(null); setFamilyFiles([]); }} className="text-blue-600 text-sm mt-2 hover:underline">{t('← Change Family File')}</button>
                                     </div>
                                     <div className="text-right">
-                                        <p className="text-sm text-gray-500 uppercase font-bold">Registration Fee</p>
+                                        <p className="text-sm text-gray-500 uppercase font-bold">{t('Registration Fee')}</p>
                                         <p className="text-2xl font-bold text-green-700">₦{selectedFamilyFile.registrationCharge.toLocaleString()}</p>
                                     </div>
                                 </div>
@@ -941,25 +1036,25 @@ const CashierDashboard = () => {
 
                             {selectedFamilyFile.paymentStatus === 'pending' ? (
                                 <div className="bg-gray-50 p-6 rounded border border-dashed border-gray-300">
-                                    <h4 className="font-bold mb-4 flex items-center gap-2"><FaDollarSign className="text-green-600" /> Collect Registration Payment</h4>
+                                    <h4 className="font-bold mb-4 flex items-center gap-2"><FaDollarSign className="text-green-600" /> {t('Collect Registration Payment')}</h4>
                                     <div className="mb-6 max-w-sm">
-                                        <label className="block text-gray-700 text-sm font-semibold mb-1">Payment Method</label>
+                                        <label className="block text-gray-700 text-sm font-semibold mb-1">{t('Payment Method')}</label>
                                         <select value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value)} className="w-full border p-2 rounded text-sm bg-white">
-                                            <option value="cash">Cash</option>
-                                            <option value="card">Card/POS</option>
+                                            <option value="cash">{t('Cash')}</option>
+                                            <option value="card">{t('Card/POS')}</option>
                                         </select>
                                     </div>
                                     {user.role !== 'readonly_admin' && (
                                         <button onClick={handleCollectFamilyPayment} className="w-full bg-green-600 text-white py-4 rounded-lg font-bold text-lg hover:bg-green-700 shadow-lg flex items-center justify-center gap-3">
-                                            <FaCheckCircle size={24} /> Collect & Print Receipt (₦{selectedFamilyFile.registrationCharge.toLocaleString()})
+                                            <FaCheckCircle size={24} /> {language === 'fr' ? `Encaisser et imprimer le reçu (₦${selectedFamilyFile.registrationCharge.toLocaleString()})` : `Collect & Print Receipt (₦${selectedFamilyFile.registrationCharge.toLocaleString()})`}
                                         </button>
                                     )}
                                 </div>
                             ) : (
                                 <div className="bg-green-50 p-10 rounded-lg border border-green-200 text-center">
                                     <FaCheckCircle className="text-green-500 text-5xl mx-auto mb-4" />
-                                    <h4 className="text-2xl font-bold text-green-800">Registration Already Paid</h4>
-                                    <p className="text-green-600 mt-2">This family file has been successfully registered and paid for.</p>
+                                    <h4 className="text-2xl font-bold text-green-800">{t('Registration Already Paid')}</h4>
+                                    <p className="text-green-600 mt-2">{t('This family file has been successfully registered and paid for.')}</p>
                                 </div>
                             )}
                         </div>
@@ -970,12 +1065,12 @@ const CashierDashboard = () => {
             {activeTab === 'retainership' && (
                 <div className="bg-white p-6 rounded shadow mb-6 animate-fadeIn">
                     <h3 className="text-xl font-bold mb-4 flex items-center gap-2">
-                        <FaSearch /> Find Retainership Entity
+                        <FaSearch /> {t('Find Retainership Entity')}
                     </h3>
                     <div className="flex gap-2 mb-4">
                         <input
                             type="text"
-                            placeholder="Search by Entity Name or Code..."
+                            placeholder={t('Search by Entity Name or Code...')}
                             className="flex-1 border p-2 rounded"
                             value={retainershipSearchTerm}
                             onChange={(e) => setRetainershipSearchTerm(e.target.value)}
@@ -985,14 +1080,14 @@ const CashierDashboard = () => {
                             onClick={searchRetainerships}
                             className="bg-blue-600 text-white px-6 py-2 rounded hover:bg-blue-700"
                         >
-                            Search
+                            {t('Search')}
                         </button>
                     </div>
 
                     {/* Retainership Results */}
                     {retainerships.length > 0 && !selectedRetainership && (
                         <div className="space-y-2">
-                            <p className="font-semibold text-gray-700">Search Results:</p>
+                            <p className="font-semibold text-gray-700">{t('Search Results:')}</p>
                             {retainerships.map(hmo => (
                                 <div
                                     key={hmo._id}
@@ -1001,12 +1096,12 @@ const CashierDashboard = () => {
                                 >
                                     <div>
                                         <p className="font-bold">{hmo.name}</p>
-                                        <p className="text-sm text-gray-600">Code: {hmo.code} | Type: {hmo.retainershipType || 'N/A'}</p>
+                                        <p className="text-sm text-gray-600">{t('Code')}: {hmo.code} | {t('Type')}: {hmo.retainershipType || t('N/A')}</p>
                                     </div>
                                     <div className="text-right">
                                         <p className="font-bold text-blue-600">₦{(hmo.registrationCharge || 0).toLocaleString()}</p>
                                         <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${hmo.paymentStatus === 'paid' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
-                                            {hmo.paymentStatus === 'paid' ? 'Paid' : 'Unpaid'}
+                                            {hmo.paymentStatus === 'paid' ? t('Paid') : t('Unpaid')}
                                         </span>
                                     </div>
                                 </div>
@@ -1021,12 +1116,12 @@ const CashierDashboard = () => {
                                 <div className="flex justify-between items-start">
                                     <div>
                                         <p className="font-bold text-lg text-purple-900">{selectedRetainership.name}</p>
-                                        <p className="text-sm text-gray-600">Entity Code: {selectedRetainership.code}</p>
-                                        <p className="text-sm text-gray-600">Type: {selectedRetainership.retainershipType}</p>
-                                        <button onClick={() => { setSelectedRetainership(null); setRetainerships([]); }} className="text-purple-600 text-sm mt-2 hover:underline">← Change Entity</button>
+                                        <p className="text-sm text-gray-600">{t('Entity Code')}: {selectedRetainership.code}</p>
+                                        <p className="text-sm text-gray-600">{t('Type')}: {selectedRetainership.retainershipType}</p>
+                                        <button onClick={() => { setSelectedRetainership(null); setRetainerships([]); }} className="text-purple-600 text-sm mt-2 hover:underline">{t('← Change Entity')}</button>
                                     </div>
                                     <div className="text-right">
-                                        <p className="text-sm text-gray-500 uppercase font-bold">Registration Fee</p>
+                                        <p className="text-sm text-gray-500 uppercase font-bold">{t('Registration Fee')}</p>
                                         <p className="text-2xl font-bold text-purple-700">₦{(selectedRetainership.registrationCharge || 0).toLocaleString()}</p>
                                     </div>
                                 </div>
@@ -1034,35 +1129,35 @@ const CashierDashboard = () => {
 
                             {selectedRetainership.paymentStatus !== 'paid' ? (
                                 <div className="bg-gray-50 p-6 rounded border border-dashed border-gray-300">
-                                    <h4 className="font-bold mb-4 flex items-center gap-2"><FaDollarSign className="text-green-600" /> Collect Retainership Payment</h4>
+                                    <h4 className="font-bold mb-4 flex items-center gap-2"><FaDollarSign className="text-green-600" /> {t('Collect Retainership Payment')}</h4>
                                     <div className="mb-6 max-w-sm">
-                                        <label className="block text-gray-700 text-sm font-semibold mb-1 mr-2 text-purple-700 font-bold">HMO Balance:</label>
+                                        <label className="block text-gray-700 text-sm font-semibold mb-1 mr-2 text-purple-700 font-bold">{t('HMO Balance:')}</label>
                                         <span className={`text-xl font-bold ${selectedRetainership.balance >= (selectedRetainership.registrationCharge || 0) ? 'text-green-600' : 'text-red-600'}`}>
                                             ₦{(selectedRetainership.balance || 0).toLocaleString()}
                                         </span>
                                     </div>
                                     <div className="mb-6 max-w-sm">
-                                        <label className="block text-gray-700 text-sm font-semibold mb-1">Payment Method</label>
+                                        <label className="block text-gray-700 text-sm font-semibold mb-1">{t('Payment Method')}</label>
                                         <select value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value)} className="w-full border p-2 rounded text-sm bg-white">
-                                            <option value="deposit">Deduct from Deposit</option>
-                                            <option value="cash">Cash</option>
-                                            <option value="card">Card/POS</option>
+                                            <option value="deposit">{t('Deduct from Deposit')}</option>
+                                            <option value="cash">{t('Cash')}</option>
+                                            <option value="card">{t('Card/POS')}</option>
                                         </select>
                                     </div>
 
                                     {user.role !== 'readonly_admin' && (
                                         <button onClick={handleCollectRetainershipPayment} className="w-full bg-purple-600 text-white py-4 rounded-lg font-bold text-lg hover:bg-purple-700 shadow-lg flex items-center justify-center gap-3">
-                                            <FaCheckCircle size={24} /> Collect & Print Receipt (₦{(selectedRetainership.registrationCharge || 0).toLocaleString()})
+                                            <FaCheckCircle size={24} /> {language === 'fr' ? `Encaisser et imprimer le reçu (₦${(selectedRetainership.registrationCharge || 0).toLocaleString()})` : `Collect & Print Receipt (₦${(selectedRetainership.registrationCharge || 0).toLocaleString()})`}
                                         </button>
                                     )}
                                 </div>
                             ) : (
                                 <div className="bg-green-50 p-10 rounded-lg border border-green-200 text-center">
                                     <FaCheckCircle className="text-green-500 text-5xl mx-auto mb-4" />
-                                    <h4 className="text-2xl font-bold text-green-800">Retainership Already Paid</h4>
-                                    <p className="text-green-600 mt-2">This entity has been successfully registered and paid for.</p>
+                                    <h4 className="text-2xl font-bold text-green-800">{t('Retainership Already Paid')}</h4>
+                                    <p className="text-green-600 mt-2">{t('This entity has been successfully registered and paid for.')}</p>
                                     {selectedRetainership.paidAt && (
-                                        <p className="text-xs text-green-500 mt-1">Paid on: {new Date(selectedRetainership.paidAt).toLocaleString()}</p>
+                                        <p className="text-xs text-green-500 mt-1">{t('Paid on')}: {new Date(selectedRetainership.paidAt).toLocaleString(dateLocale)}</p>
                                     )}
                                 </div>
                             )}
@@ -1075,12 +1170,12 @@ const CashierDashboard = () => {
             <div className="bg-white p-6 rounded shadow">
                 <div className="flex justify-between items-center mb-4">
                     <h3 className="text-xl font-bold flex items-center gap-2">
-                        <FaReceipt /> Receipts
+                        <FaReceipt /> {t('Receipts')}
                     </h3>
                     <div className="flex gap-2 items-center">
-                        <label className="text-sm font-semibold">From:</label>
+                        <label className="text-sm font-semibold">{t('From')}:</label>
                         <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="border p-2 rounded text-sm" />
-                        <label className="text-sm font-semibold">To:</label>
+                        <label className="text-sm font-semibold">{t('To')}:</label>
                         <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="border p-2 rounded text-sm" />
                     </div>
                 </div>
@@ -1088,13 +1183,13 @@ const CashierDashboard = () => {
                     <table className="w-full text-left border-collapse">
                         <thead className="bg-gray-100">
                             <tr>
-                                <th className="p-3 border-b">Receipt #</th>
-                                <th className="p-3 border-b">Client/Patient</th>
-                                <th className="p-3 border-b">Amount</th>
-                                <th className="p-3 border-b">Method</th>
-                                <th className="p-3 border-b">Received By</th>
-                                <th className="p-3 border-b">Time</th>
-                                <th className="p-3 border-b">Actions</th>
+                                <th className="p-3 border-b">{t('Receipt #')}</th>
+                                <th className="p-3 border-b">{t('Client/Patient')}</th>
+                                <th className="p-3 border-b">{t('Amount')}</th>
+                                <th className="p-3 border-b">{t('Method')}</th>
+                                <th className="p-3 border-b">{t('Received By')}</th>
+                                <th className="p-3 border-b">{t('Time')}</th>
+                                <th className="p-3 border-b">{t('Actions')}</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -1116,22 +1211,22 @@ const CashierDashboard = () => {
                                         <td className="p-3 border-b font-semibold">
                                             {receipt.familyFile ? (
                                                 <span className="text-indigo-600 flex items-center gap-1">
-                                                    <FaUserFriends /> {receipt.familyFile.familyName} (Family)
+                                                    <FaUserFriends /> {receipt.familyFile.familyName} ({t('Family')})
                                                 </span>
                                             ) : receipt.hmo ? (
                                                 <span className="text-purple-600 flex items-center gap-1">
-                                                    <FaHospital /> {receipt.hmo.name} (Retainership)
+                                                    <FaHospital /> {receipt.hmo.name} ({t('Retainership')})
                                                 </span>
                                             ) : (
                                                 receipt.patient?.name
                                             )}
                                         </td>
                                         <td className="p-3 border-b text-green-600 font-bold">₦{receipt.amountPaid.toFixed(2)}</td>
-                                        <td className="p-3 border-b capitalize">{receipt.paymentMethod}</td>
+                                        <td className="p-3 border-b capitalize">{getPaymentMethodLabel(receipt.paymentMethod)}</td>
                                         <td className="p-3 border-b">{receipt.cashier?.name}</td>
-                                        <td className="p-3 border-b text-xs text-gray-500">{new Date(receipt.createdAt).toLocaleString()}</td>
+                                        <td className="p-3 border-b text-xs text-gray-500">{new Date(receipt.createdAt).toLocaleString(dateLocale)}</td>
                                         <td className="p-3 border-b">
-                                            <button onClick={() => handlePrintReceipt(receipt)} className="text-blue-600 hover:text-blue-800" title="Print Receipt">
+                                            <button onClick={() => handlePrintReceipt(receipt)} className="text-blue-600 hover:text-blue-800" title={t('Print Receipt')}>
                                                 <FaPrint />
                                             </button>
                                         </td>

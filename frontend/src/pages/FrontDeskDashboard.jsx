@@ -9,6 +9,7 @@ import { formatAge } from '../utils/patientUtils';
 import { formatCompactNumber } from '../utils/formatters';
 import { FaUserPlus, FaCalendarCheck, FaDollarSign, FaSearch, FaFileAlt, FaPlus, FaTimes, FaClock, FaCalendarAlt, FaBed, FaUserCheck, FaNotesMedical, FaPrint } from 'react-icons/fa';
 import useHospitalSettings from '../hooks/useHospitalSettings';
+import { useLanguage } from '../context/LanguageContext';
 
 const FrontDeskDashboard = () => {
     const [loading, setLoading] = useState(false);
@@ -65,6 +66,26 @@ const FrontDeskDashboard = () => {
     const { user } = useContext(AuthContext);
     const { backendUrl } = useContext(AppContext);
     const { settings: hospitalSettings } = useHospitalSettings();
+    const { language, t } = useLanguage();
+
+    const formatGender = (gender) => {
+        if (!gender) return '';
+        const normalized = gender.toLowerCase();
+        if (normalized === 'male') return t('Male');
+        if (normalized === 'female') return t('Female');
+        if (normalized === 'other') return t('Other');
+        return gender;
+    };
+
+    const formatProvider = (provider) => {
+        if (!provider) return t('Standard');
+        return t(provider);
+    };
+
+    const formatEncounterType = (type) => {
+        if (!type) return '';
+        return t(type);
+    };
 
     const [stats, setStats] = useState({ registeredToday: 0, encountersCreated: 0 });
 
@@ -85,49 +106,97 @@ const FrontDeskDashboard = () => {
     const handlePrintBlankConsent = () => {
         const printWindow = window.open('', '_blank');
         if (!printWindow) {
-            alert('Please allow popups for this website to print.');
+            alert(t('Please allow popups for this website to print.'));
             return;
         }
 
+        const isFrench = language === 'fr';
         const logoHtml = hospitalSettings?.hospitalLogo
             ? `<img src="${hospitalSettings.hospitalLogo.startsWith('data:') || hospitalSettings.hospitalLogo.startsWith('http') ? hospitalSettings.hospitalLogo : `${backendUrl}/uploads/${hospitalSettings.hospitalLogo}`}" alt="Logo" style="max-height: 80px; max-width: 150px; object-fit: contain; display: block; margin: 0 auto 10px;" />`
             : '';
 
         const phoneHtml = hospitalSettings?.phone
-            ? `<p>Phone: ${hospitalSettings.phone} ${hospitalSettings.email ? ` | Email: ${hospitalSettings.email}` : ''}</p>`
+            ? `<p>${isFrench ? 'Téléphone' : 'Phone'}: ${hospitalSettings.phone} ${hospitalSettings.email ? ` | ${isFrench ? 'E-mail' : 'Email'}: ${hospitalSettings.email}` : ''}</p>`
             : '';
 
-        printWindow.document.write(`
-            <html>
-                <head>
-                    <title>Consent Form Template</title>
-                    <style>
-                        @page {
-                            size: A4;
-                            margin: 10mm 15mm;
-                        }
-                        body { font-family: 'Times New Roman', serif; padding: 0; margin: 0; color: #000; line-height: 1.35; font-size: 13px; }
-                        .header { text-align: center; margin-bottom: 12px; border-bottom: 2px double #000; padding-bottom: 6px; position: relative; }
-                        .header h1 { font-size: 18px; text-transform: uppercase; margin: 2px 0; font-weight: bold; letter-spacing: 0.5px; }
-                        .header p { font-size: 12px; margin: 1px 0; }
-                        .title { text-align: center; font-size: 14px; font-weight: bold; text-transform: uppercase; text-decoration: underline; margin: 10px 0; letter-spacing: 0.5px; }
-                        .paragraph { margin: 6px 0; text-align: justify; }
-                        .line-fill { border-bottom: 1px dotted #000; display: inline-block; padding: 0 5px; font-weight: bold; font-style: italic; min-width: 120px; text-align: center; }
-                        .grid-signatures { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 25px; margin-top: 12px; }
-                        .signature-box { border-top: 1px solid #000; margin-top: 15px; padding-top: 2px; font-size: 11px; line-height: 1.35; }
-                        .footer { text-align: center; font-size: 9px; margin-top: 15px; color: #555; border-top: 1px solid #ddd; padding-top: 4px; }
-                        @media print {
-                            body { padding: 0; margin: 0; }
-                        }
-                    </style>
-                </head>
-                <body>
-                    <div class="header">
-                        ${logoHtml}
-                        <h1>${hospitalSettings?.reportHeader || 'HOSPITAL CONSENT'}</h1>
-                        <p>${hospitalSettings?.address || ''}</p>
-                        ${phoneHtml}
+        const consentBodyHtml = isFrench ? `
+                    <div class="title">Consentement pour chirurgie / intervention</div>
+                    
+                    <div class="paragraph">
+                        Je soussigné(e), <span class="line-fill" style="min-width: 300px;">&nbsp;</span> (Nom complet du patient, nom de famille en premier),
                     </div>
+                    <div class="paragraph">
+                        demeurant à <span class="line-fill" style="min-width: 450px;">&nbsp;</span> (Adresse complète du patient, hors boîte postale),
+                    </div>
+                    <div class="paragraph">
+                        déclare par la présente, après explication détaillée des risques et des bénéfices par
+                    </div>
+                    <div class="paragraph">
+                        Dr <span class="line-fill" style="min-width: 300px;">&nbsp;</span> (Nom complet du médecin, nom de famille en premier),
+                    </div>
+                    <div class="paragraph">
+                        consentir librement à l’intervention suivante : <span class="line-fill" style="min-width: 300px;">&nbsp;</span> 
+                        le <span class="line-fill" style="min-width: 150px;">&nbsp;</span>.
+                    </div>
+                    <div class="paragraph">
+                        Lien avec le patient : <span class="line-fill" style="min-width: 250px;">&nbsp;</span>.
+                    </div>
+                    
+                    <div class="paragraph" style="margin-top: 25px;">
+                        J’atteste avoir clairement compris la langue utilisée lors des explications. La possibilité de réfléchir à l’intervention avant de donner mon consentement m’a également été offerte.
+                    </div>
+                    
+                    <div class="paragraph">
+                        <strong>J’atteste en outre :</strong>
+                        <ul style="margin-top: 5px; padding-left: 20px;">
+                            <li>Que les explications concernant cette chirurgie/intervention m’ont été données pour la première fois à la date de présentation du <span class="line-fill" style="min-width: 150px;">&nbsp;</span></li>
+                            <li>Que l’étendue de l’intervention et le mode d’anesthésie sont laissés à l’appréciation du médecin, y compris l’utilisation de sang et/ou de produits sanguins.</li>
+                            <li>Que toute chirurgie ou intervention supplémentaire à celle décrite ci-dessus ne sera effectuée que si elle est nécessaire, dans mon meilleur intérêt et médicalement justifiée.</li>
+                            <li>Que je comprends qu’aucune garantie n’a été donnée quant au fait que l’opération sera pratiquée par un chirurgien en particulier.</li>
+                        </ul>
+                    </div>
+
+                    <div class="grid-signatures">
+                        <div class="signature-box">
+                            <strong>Nom et signature du patient :</strong><br/>
+                            Nom : ______________________<br/>
+                            Date : __________
+                        </div>
+                        <div class="signature-box">
+                            <strong>Nom et signature du chirurgien :</strong><br/>
+                            Nom : ______________________<br/>
+                            Date : __________
+                        </div>
+                        <div class="signature-box">
+                            <strong>Nom et signature du tuteur / témoin :</strong><br/>
+                            Nom : ______________________<br/>
+                            Lien : ______________________<br/>
+                            Date : __________
+                        </div>
+                        <div class="signature-box">
+                            <strong>Nom et signature de l’anesthésiste :</strong><br/>
+                            Nom : ______________________<br/>
+                            Date : __________
+                        </div>
+                    </div>
+
+                    <div class="grid-signatures" style="margin-top: 30px;">
+                        <div class="signature-box">
+                            <strong>Empreinte digitale du patient :</strong><br/>
+                            Confirmation : ______________________<br/>
+                            Date : __________
+                        </div>
+                        <div class="signature-box">
+                            <strong>Empreinte digitale du témoin / tuteur :</strong><br/>
+                            Confirmation : ______________________<br/>
+                            Date : __________
+                        </div>
+                    </div>
+
+                    <div class="footer">
+                        Formulaire vierge de consentement chirurgical | Registre de consentement MedKare360 EMR
+                    </div>
+        ` : `
                     <div class="title">Consent for Surgery/Procedures</div>
                     
                     <div class="paragraph">
@@ -204,7 +273,40 @@ const FrontDeskDashboard = () => {
                     <div class="footer">
                         Blank Surgical Consent Form | MedKare360 EMR Consent Registry
                     </div>
-                    
+        `;
+
+        printWindow.document.write(`
+            <html>
+                <head>
+                    <title>${isFrench ? 'Modèle de formulaire de consentement' : 'Consent Form Template'}</title>
+                    <style>
+                        @page {
+                            size: A4;
+                            margin: 10mm 15mm;
+                        }
+                        body { font-family: 'Times New Roman', serif; padding: 0; margin: 0; color: #000; line-height: 1.35; font-size: 13px; }
+                        .header { text-align: center; margin-bottom: 12px; border-bottom: 2px double #000; padding-bottom: 6px; position: relative; }
+                        .header h1 { font-size: 18px; text-transform: uppercase; margin: 2px 0; font-weight: bold; letter-spacing: 0.5px; }
+                        .header p { font-size: 12px; margin: 1px 0; }
+                        .title { text-align: center; font-size: 14px; font-weight: bold; text-transform: uppercase; text-decoration: underline; margin: 10px 0; letter-spacing: 0.5px; }
+                        .paragraph { margin: 6px 0; text-align: justify; }
+                        .line-fill { border-bottom: 1px dotted #000; display: inline-block; padding: 0 5px; font-weight: bold; font-style: italic; min-width: 120px; text-align: center; }
+                        .grid-signatures { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 25px; margin-top: 12px; }
+                        .signature-box { border-top: 1px solid #000; margin-top: 15px; padding-top: 2px; font-size: 11px; line-height: 1.35; }
+                        .footer { text-align: center; font-size: 9px; margin-top: 15px; color: #555; border-top: 1px solid #ddd; padding-top: 4px; }
+                        @media print {
+                            body { padding: 0; margin: 0; }
+                        }
+                    </style>
+                </head>
+                <body>
+                    <div class="header">
+                        ${logoHtml}
+                        <h1>${hospitalSettings?.reportHeader || (isFrench ? 'CONSENTEMENT HOSPITALIER' : 'HOSPITAL CONSENT')}</h1>
+                        <p>${hospitalSettings?.address || ''}</p>
+                        ${phoneHtml}
+                    </div>
+                    ${consentBodyHtml}
                     <script>
                         window.onload = function() {
                             window.print();
@@ -347,7 +449,7 @@ const FrontDeskDashboard = () => {
             setPatientEncounters(encountersMap);
         } catch (error) {
             console.error(error);
-            toast.error('Error fetching recent patients');
+            toast.error(t('Error fetching recent patients'));
         }
     };
 
@@ -358,7 +460,7 @@ const FrontDeskDashboard = () => {
             setCharges(data);
         } catch (error) {
             console.error(error);
-            toast.error('Error fetching charges');
+            toast.error(t('Error fetching charges'));
         }
     };
 
@@ -370,7 +472,7 @@ const FrontDeskDashboard = () => {
             setClinics(data);
         } catch (error) {
             console.error(error);
-            toast.error('Error fetching clinics');
+            toast.error(t('Error fetching clinics'));
         }
     };
 
@@ -447,7 +549,7 @@ const FrontDeskDashboard = () => {
             setLoading(true);
             const config = { headers: { Authorization: `Bearer ${user.token}` } };
             await axios.post(`${backendUrl}/api/patients`, newPatient, config);
-            toast.success('Patient Registered Successfully!');
+            toast.success(t('Patient Registered Successfully!'));
             setNewPatient({
                 name: '', age: '', gender: 'male', contact: '', address: '',
                 provider: 'Standard', hmo: '', insuranceNumber: '', emergencyContactName: '', emergencyContactPhone: ''
@@ -457,7 +559,7 @@ const FrontDeskDashboard = () => {
             fetchRecentPatients();
         } catch (error) {
             console.error(error);
-            toast.error('Error registering patient');
+            toast.error(t('Error registering patient'));
         } finally {
             setLoading(false);
         }
@@ -466,13 +568,21 @@ const FrontDeskDashboard = () => {
     const openEncounterModal = (patient) => {
         // 1. Check for active Inpatient encounter (must be discharged first)
         if (hasActiveInpatientEncounter(patient._id)) {
-            toast.warning(`${patient.name} has an active Inpatient encounter. They must be discharged before creating a new encounter.`);
+            toast.warning(
+                language === 'fr'
+                    ? `${patient.name} a déjà une hospitalisation en cours. Le patient doit sortir avant de créer une nouvelle consultation.`
+                    : `${patient.name} has an active Inpatient encounter. They must be discharged before creating a new encounter.`
+            );
             return;
         }
 
         // 2. Check if patient already has an encounter today (for non-inpatient logic)
         if (hasEncounterToday(patient._id)) {
-            toast.warning(`${patient.name} already has an encounter created today. Cannot create another encounter.`);
+            toast.warning(
+                language === 'fr'
+                    ? `${patient.name} a déjà une consultation créée aujourd’hui. Impossible d’en créer une autre.`
+                    : `${patient.name} already has an encounter created today. Cannot create another encounter.`
+            );
             return;
         }
 
@@ -519,17 +629,17 @@ const FrontDeskDashboard = () => {
 
     const handleCreateEncounter = async () => {
         if (!selectedPatient) {
-            toast.error('No patient selected');
+            toast.error(t('No patient selected'));
             return;
         }
 
         if (!isANC && !waiveConsultationFee && !['External Investigation', 'External Pharmacy', 'External Lab/Radiology', 'Inpatient', 'ANC Visit'].includes(encounterType) && selectedCharges.length === 0) {
-            toast.error('Please select at least one charge, or check the ANC checkbox to skip charges');
+            toast.error(t('Please select at least one charge, or check the ANC checkbox to skip charges'));
             return;
         }
 
         if (selectedPatient && (selectedPatient.isWalkIn || selectedPatient.contact === 'Walk-in' || (selectedPatient.mrn && /^WI-|^LAB-|^RAD-/.test(selectedPatient.mrn)))) {
-            toast.error('Cannot create a clinical encounter for a walk-in customer.');
+            toast.error(t('Cannot create a clinical encounter for a walk-in customer.'));
             return;
         }
 
@@ -586,12 +696,16 @@ const FrontDeskDashboard = () => {
                 );
             }
 
-            toast.success(`Encounter created! Total charges: $${totalAmount.toFixed(2)}`);
+            toast.success(
+                language === 'fr'
+                    ? `Consultation créée ! Total des frais : ${totalAmount.toFixed(2)}`
+                    : `Encounter created! Total charges: $${totalAmount.toFixed(2)}`
+            );
             closeEncounterModal();
             fetchRecentPatients();
         } catch (error) {
             console.error(error);
-            const message = error.response?.data?.message || 'Error creating encounter';
+            const message = error.response?.data?.message || t('Error creating encounter');
             toast.error(message);
         } finally {
             setLoading(false);
@@ -600,17 +714,17 @@ const FrontDeskDashboard = () => {
 
     const handleUpdateEncounter = async () => {
         if (!selectedPatient || !selectedEncounterId) {
-            toast.error('No patient or encounter selected');
+            toast.error(t('No patient or encounter selected'));
             return;
         }
 
         if (!isANC && !waiveConsultationFee && !['External Investigation', 'External Pharmacy', 'External Lab/Radiology', 'Inpatient', 'ANC Visit'].includes(encounterType) && selectedCharges.length === 0) {
-            toast.error('Please select at least one charge, or check the ANC checkbox to skip charges');
+            toast.error(t('Please select at least one charge, or check the ANC checkbox to skip charges'));
             return;
         }
 
         if (encounterType === 'Inpatient' && (!selectedWard || !selectedBed)) {
-            toast.error('Ward and Bed are required for Inpatient encounters');
+            toast.error(t('Ward and Bed are required for Inpatient encounters'));
             return;
         }
 
@@ -664,16 +778,20 @@ const FrontDeskDashboard = () => {
                 if (ec.status === 'pending') {
                     await axios.delete(`${backendUrl}/api/encounter-charges/${ec._id}`, config);
                 } else {
-                    toast.warning(`Cannot remove processed charge: ${ec.charge?.name || 'Service'}`);
+                    toast.warning(
+                        language === 'fr'
+                            ? `Impossible de supprimer des frais déjà traités : ${ec.charge?.name || 'Service'}`
+                            : `Cannot remove processed charge: ${ec.charge?.name || 'Service'}`
+                    );
                 }
             }
 
-            toast.success('Encounter updated successfully!');
+            toast.success(t('Encounter updated successfully!'));
             closeEncounterModal();
             fetchRecentPatients();
         } catch (error) {
             console.error(error);
-            const message = error.response?.data?.message || 'Error updating encounter';
+            const message = error.response?.data?.message || t('Error updating encounter');
             toast.error(message);
         } finally {
             setLoading(false);
@@ -692,15 +810,16 @@ const FrontDeskDashboard = () => {
     }, {});
 
     const chargeTypeLabels = {
-        consultation: 'Consultation',
-        card: 'Hospital Card',
-        lab: 'Lab Investigation',
-        radiology: 'Radiology Investigation',
-        drugs: 'Drug Purchase',
-        nursing: 'Nursing Service',
-        labour: 'Labour Fee',
-        theatre: 'Theatre Fee',
-        other: 'Other'
+        consultation: t('Consultation'),
+        card: t('Hospital Card'),
+        lab: t('Lab Investigation'),
+        radiology: t('Radiology Investigation'),
+        drugs: t('Drug Purchase'),
+        nursing: t('Nursing Service'),
+        labour: t('Labour Fee'),
+        theatre: t('Theatre Fee'),
+        other: t('Other'),
+        'Daily Bed Fee': t('Daily Bed Fee')
     };
 
     // --- Add Charges to Existing Encounter ---
@@ -712,7 +831,7 @@ const FrontDeskDashboard = () => {
             return eDate === today || (e.type !== 'discharged');
         });
         if (!activeEncounter) {
-            toast.error('No active encounter found for this patient today');
+            toast.error(t('No active encounter found for this patient today'));
             return;
         }
         setAddChargesPatient(patient);
@@ -730,7 +849,7 @@ const FrontDeskDashboard = () => {
 
     const handleSubmitAdditionalCharges = async () => {
         if (selectedAdditionalCharges.length === 0) {
-            toast.error('Please select at least one charge');
+            toast.error(t('Please select at least one charge'));
             return;
         }
         try {
@@ -751,14 +870,18 @@ const FrontDeskDashboard = () => {
 
                 await axios.post(`${backendUrl}/api/encounter-charges`, payload, config);
             }
-            toast.success(`${selectedAdditionalCharges.length} charge(s) added successfully! Patient can now pay at the cashier.`);
+            toast.success(
+                language === 'fr'
+                    ? `${selectedAdditionalCharges.length} frais ajouté(s) avec succès ! Le patient peut maintenant payer à la caisse.`
+                    : `${selectedAdditionalCharges.length} charge(s) added successfully! Patient can now pay at the cashier.`
+            );
             setShowAddChargesModal(false);
             setAddChargesPatient(null);
             setAddChargesEncounterId(null);
             setSelectedAdditionalCharges([]);
         } catch (error) {
             console.error(error);
-            toast.error(error.response?.data?.message || 'Error adding charges');
+            toast.error(error.response?.data?.message || t('Error adding charges'));
         } finally {
             setLoading(false);
         }
@@ -787,7 +910,7 @@ const FrontDeskDashboard = () => {
     const handleEditClick = async (patient) => {
         const encounters = patientEncounters[patient._id];
         if (!encounters || encounters.length === 0) {
-            toast.error('No checks found for this patient');
+            toast.error(t('No checks found for this patient'));
             return;
         }
 
@@ -799,7 +922,7 @@ const FrontDeskDashboard = () => {
         });
 
         if (!activeEncounter) {
-            toast.error('No active encounter found to edit');
+            toast.error(t('No active encounter found to edit'));
             return;
         }
 
@@ -832,7 +955,7 @@ const FrontDeskDashboard = () => {
             setShowEncounterModal(true);
         } catch (error) {
             console.error('Error loading encounter details:', error);
-            toast.error('Failed to load encounter details');
+            toast.error(t('Failed to load encounter details'));
         } finally {
             setLoading(false);
         }
@@ -850,7 +973,7 @@ const FrontDeskDashboard = () => {
     const openChangeEncounterModal = (patient) => {
         const externalEnc = getActiveExternalEncounter(patient._id);
         if (!externalEnc) {
-            toast.error('No qualifying external encounter found for this patient today');
+            toast.error(t('No qualifying external encounter found for this patient today'));
             return;
         }
         setChangeEncounterVisit(externalEnc);
@@ -866,12 +989,12 @@ const FrontDeskDashboard = () => {
 
     const handleChangeEncounterSubmission = async () => {
         if (!['Inpatient', 'Outpatient', 'Emergency'].includes(encounterType) && selectedCharges.length === 0) {
-            toast.error('Please select at least one charge for the new encounter type');
+            toast.error(t('Please select at least one charge for the new encounter type'));
             return;
         }
 
         if (encounterType === 'Inpatient' && (!selectedWard || !selectedBed)) {
-            toast.error('Ward and Bed are required for Inpatient admission');
+            toast.error(t('Ward and Bed are required for Inpatient admission'));
             return;
         }
 
@@ -900,14 +1023,14 @@ const FrontDeskDashboard = () => {
                 }, config);
             }
 
-            toast.success('Encounter type changed and charges added!');
+            toast.success(t('Encounter type changed and charges added!'));
             setShowChangeEncounterModal(false);
             setChangeEncounterVisit(null);
             setSelectedPatient(null);
             fetchRecentPatients();
         } catch (error) {
             console.error(error);
-            toast.error(error.response?.data?.message || 'Error changing encounter type');
+            toast.error(error.response?.data?.message || t('Error changing encounter type'));
         } finally {
             setLoading(false);
         }
@@ -918,7 +1041,7 @@ const FrontDeskDashboard = () => {
     // Prepare wards as searchable charge items for the Add Charges Modal
     const mappedWards = wards.map(w => ({
         _id: `ward_${w._id}`,
-        name: `Daily Ward Charge - ${w.name}`,
+        name: language === 'fr' ? `Frais journaliers de salle - ${w.name}` : `Daily Ward Charge - ${w.name}`,
         type: 'Daily Bed Fee',
         isWard: true,
         standardFee: w.rates?.Standard || w.dailyRate || 0,
@@ -927,7 +1050,7 @@ const FrontDeskDashboard = () => {
         nhiaFee: w.rates?.NHIA || w.dailyRate || 0,
         kschmaFee: w.rates?.KSCHMA || w.dailyRate || 0,
         active: true,
-        description: `Daily rate for ${w.name}`
+        description: language === 'fr' ? `Tarif journalier pour ${w.name}` : `Daily rate for ${w.name}`
     }));
 
     const searchableAddCharges = [
@@ -940,18 +1063,18 @@ const FrontDeskDashboard = () => {
             {loading && <LoadingOverlay />}
             <div className="flex justify-between items-center mb-6">
                 <h2 className="text-2xl font-bold text-gray-800 flex items-center gap-2">
-                    <FaUserPlus className="text-green-600" /> Front Desk
+                    <FaUserPlus className="text-green-600" /> {t('Front Desk')}
                 </h2>
             </div>
 
             {/* Register Patient Form */}
             {showRegisterForm && (
                 <div className="bg-white p-6 rounded shadow mb-6">
-                    <h3 className="text-xl font-bold mb-4">New Patient Registration</h3>
+                    <h3 className="text-xl font-bold mb-4">{t('New Patient Registration')}</h3>
                     <form onSubmit={handleRegisterPatient} className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <input
                             type="text"
-                            placeholder="Full Name *"
+                            placeholder={t('Full Name *')}
                             className="border p-2 rounded"
                             name="name"
                             value={newPatient.name}
@@ -960,7 +1083,7 @@ const FrontDeskDashboard = () => {
                         />
                         <div className="flex gap-2">
                             <div className="flex-1">
-                                <label className="block text-[10px] text-gray-500 uppercase font-bold pl-1">Date of Birth</label>
+                                <label className="block text-[10px] text-gray-500 uppercase font-bold pl-1">{t('Date of Birth')}</label>
                                 <input
                                     type="date"
                                     name="dateOfBirth"
@@ -971,11 +1094,11 @@ const FrontDeskDashboard = () => {
                                 />
                             </div>
                             <div className="flex-1">
-                                <label className="block text-[10px] text-gray-500 uppercase font-bold pl-1">Age *</label>
+                                <label className="block text-[10px] text-gray-500 uppercase font-bold pl-1">{t('Age *')}</label>
                                 <input
                                     type="number"
                                     name="age"
-                                    placeholder="Age *"
+                                    placeholder={t('Age *')}
                                     className="w-full border p-2 rounded text-sm"
                                     value={newPatient.age}
                                     onChange={handleNewPatientChange}
@@ -985,7 +1108,7 @@ const FrontDeskDashboard = () => {
                                 />
                                 {newPatient.age && (
                                     <span className="text-[10px] text-blue-600 italic pl-1">
-                                        {formatAge(newPatient.age)}
+                                        {formatAge(newPatient.age, language)}
                                     </span>
                                 )}
                             </div>
@@ -996,14 +1119,14 @@ const FrontDeskDashboard = () => {
                             value={newPatient.gender}
                             onChange={handleNewPatientChange}
                         >
-                            <option value="male">Male</option>
-                            <option value="female">Female</option>
-                            <option value="other">Other</option>
+                            <option value="male">{t('Male')}</option>
+                            <option value="female">{t('Female')}</option>
+                            <option value="other">{t('Other')}</option>
                         </select>
                         <input
                             type="text"
                             name="contact"
-                            placeholder="Contact Number *"
+                            placeholder={t('Contact Number *')}
                             className="border p-2 rounded"
                             value={newPatient.contact}
                             onChange={handleNewPatientChange}
@@ -1012,7 +1135,7 @@ const FrontDeskDashboard = () => {
                         <input
                             type="text"
                             name="address"
-                            placeholder="Address"
+                            placeholder={t('Address')}
                             className="border p-2 rounded md:col-span-2"
                             value={newPatient.address}
                             onChange={handleNewPatientChange}
@@ -1023,8 +1146,8 @@ const FrontDeskDashboard = () => {
                             value={newPatient.provider}
                             onChange={handleNewPatientChange}
                         >
-                            <option value="Standard">Standard</option>
-                            <option value="Retainership">Retainership</option>
+                            <option value="Standard">{t('Standard')}</option>
+                            <option value="Retainership">{t('Retainership')}</option>
                             <option value="NHIA">NHIA</option>
                             <option value="KSCHMA">KSCHMA</option>
                         </select>
@@ -1032,7 +1155,7 @@ const FrontDeskDashboard = () => {
                             <input
                                 type="text"
                                 name="hmo"
-                                placeholder="HMO *"
+                                placeholder={t('HMO *')}
                                 className="border p-2 rounded"
                                 value={newPatient.hmo}
                                 onChange={handleNewPatientChange}
@@ -1042,7 +1165,7 @@ const FrontDeskDashboard = () => {
                         <input
                             type="text"
                             name="insuranceNumber"
-                            placeholder="Insurance Number (Optional)"
+                            placeholder={t('Insurance Number (Optional)')}
                             className="border p-2 rounded"
                             value={newPatient.insuranceNumber}
                             onChange={handleNewPatientChange}
@@ -1050,7 +1173,7 @@ const FrontDeskDashboard = () => {
                         <input
                             type="text"
                             name="emergencyContactName"
-                            placeholder="Emergency Contact Name"
+                            placeholder={t('Emergency Contact Name')}
                             className="border p-2 rounded"
                             value={newPatient.emergencyContactName}
                             onChange={handleNewPatientChange}
@@ -1058,13 +1181,13 @@ const FrontDeskDashboard = () => {
                         <input
                             type="text"
                             name="emergencyContactPhone"
-                            placeholder="Emergency Contact Phone"
+                            placeholder={t('Emergency Contact Phone')}
                             className="border p-2 rounded"
                             value={newPatient.emergencyContactPhone}
                             onChange={handleNewPatientChange}
                         />
                         <button className="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700 md:col-span-2">
-                            Register Patient
+                            {t('Register Patient')}
                         </button>
                     </form>
                 </div>
@@ -1074,21 +1197,21 @@ const FrontDeskDashboard = () => {
             <div className="bg-white p-6 rounded shadow mb-6">
                 <div className="flex justify-between items-center mb-4">
                     <h3 className="text-xl font-bold flex items-center gap-2">
-                        <FaSearch className="text-purple-600" /> Search Patients
+                        <FaSearch className="text-purple-600" /> {t('Search Patients')}
                     </h3>
                     <button
                         type="button"
                         onClick={handlePrintBlankConsent}
                         className="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2.5 rounded-lg text-sm font-semibold flex items-center gap-2 shadow-sm transition"
                     >
-                        <FaPrint /> Print Consent Form
+                        <FaPrint /> {t('Print Consent Form')}
                     </button>
                 </div>
                 <div className="mb-4 relative">
                     <FaSearch className="absolute left-3 top-3 text-gray-400" />
                     <input
                         type="text"
-                        placeholder="Search patient by name, MRN or Phone..."
+                        placeholder={t('Search patient by name, MRN or Phone...')}
                         className="w-full pl-10 p-2 border rounded"
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
@@ -1111,16 +1234,16 @@ const FrontDeskDashboard = () => {
                                             {hasActiveInpatientEncounter(patient._id) && (
                                                 <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-red-50 text-red-700 border border-red-200 shadow-sm">
                                                     <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-ping"></span>
-                                                    Admitted
+                                                    {t('Admitted')}
                                                 </span>
                                             )}
                                         </div>
                                         <p className="text-sm text-gray-600">
-                                            MRN: {patient.mrn} | Age: {formatAge(patient.age)} | {patient.gender}
+                                            {`${t('MRN')}: ${patient.mrn} | ${t('Age')}: ${formatAge(patient.age, language)} | ${formatGender(patient.gender)}`}
                                         </p>
                                         {hasTodayEncounter && !hasActiveInpatientEncounter(patient._id) && (
                                             <p className="text-xs text-orange-600 mt-1">
-                                                ⚠ Already has an encounter today
+                                                ⚠ {t('Already has an encounter today')}
                                             </p>
                                         )}
                                     </div>
@@ -1130,7 +1253,7 @@ const FrontDeskDashboard = () => {
                                                 onClick={() => handleAddChargesClick(patient)}
                                                 className="bg-green-600 text-white px-4 py-2 rounded flex items-center gap-2 hover:bg-green-700 text-sm transition-all"
                                             >
-                                                <FaDollarSign /> Add Charges
+                                                <FaDollarSign /> {t('Add Charges')}
                                             </button>
                                         </div>
                                     ) : (
@@ -1142,9 +1265,9 @@ const FrontDeskDashboard = () => {
                                                     ? 'hidden'
                                                     : 'bg-blue-600 text-white hover:bg-blue-700'
                                                     }`}
-                                                title={hasTodayEncounter ? 'Patient already has an encounter today' : 'Create new encounter'}
+                                                title={hasTodayEncounter ? t('Patient already has an encounter today') : t('Create new encounter')}
                                             >
-                                                <FaCalendarCheck /> Create Encounter
+                                                <FaCalendarCheck /> {t('Create Encounter')}
                                             </button>
                                             {hasTodayEncounter && (
                                                 <div className="flex gap-2">
@@ -1153,7 +1276,7 @@ const FrontDeskDashboard = () => {
                                                             onClick={() => openChangeEncounterModal(patient)}
                                                             className="bg-orange-600 text-white px-4 py-2 rounded flex items-center gap-2 hover:bg-orange-700"
                                                         >
-                                                            <FaCalendarAlt /> Change Encounter Type
+                                                            <FaCalendarAlt /> {t('Change Encounter Type')}
                                                         </button>
                                                     ) : (
                                                         <>
@@ -1161,13 +1284,13 @@ const FrontDeskDashboard = () => {
                                                                 onClick={() => handleAddChargesClick(patient)}
                                                                 className="bg-green-600 text-white px-4 py-2 rounded flex items-center gap-2 hover:bg-green-700 text-sm"
                                                             >
-                                                                <FaDollarSign /> Add Charges
+                                                                <FaDollarSign /> {t('Add Charges')}
                                                             </button>
                                                             <button
                                                                 onClick={() => handleEditClick(patient)}
                                                                 className="bg-purple-600 text-white px-4 py-2 rounded flex items-center gap-2 hover:bg-purple-700"
                                                             >
-                                                                Edit Encounter
+                                                                {t('Edit Encounter')}
                                                             </button>
                                                         </>
                                                     )}
@@ -1179,7 +1302,7 @@ const FrontDeskDashboard = () => {
                             );
                         })}
                         {filteredPatients.length === 0 && (
-                            <p className="text-gray-500 text-center">No patients found</p>
+                            <p className="text-gray-500 text-center">{t('No patients found')}</p>
                         )}
                     </div>
                 )}
@@ -1188,10 +1311,10 @@ const FrontDeskDashboard = () => {
             {/* Recent Patients */}
             <div className="bg-white p-6 rounded shadow mb-6">
                 <h3 className="text-xl font-bold mb-4 flex items-center gap-2">
-                    <FaClock className="text-blue-600" /> Recent Patients (Last 5)
+                    <FaClock className="text-blue-600" /> {t('Recent Patients (Last 5)')}
                 </h3>
                 {recentPatients.length === 0 ? (
-                    <p className="text-gray-500">No recent patients</p>
+                    <p className="text-gray-500">{t('No recent patients')}</p>
                 ) : (
                     <div className="space-y-2">
                         {recentPatients.map((patient) => {
@@ -1207,16 +1330,16 @@ const FrontDeskDashboard = () => {
                                             {hasActiveInpatientEncounter(patient._id) && (
                                                 <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-red-50 text-red-700 border border-red-200 shadow-sm">
                                                     <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-ping"></span>
-                                                    Admitted
+                                                    {t('Admitted')}
                                                 </span>
                                             )}
                                         </div>
                                         <p className="text-sm text-gray-600">
-                                            MRN: {patient.mrn} | Age: {formatAge(patient.age)} | {patient.gender}
+                                            {`${t('MRN')}: ${patient.mrn} | ${t('Age')}: ${formatAge(patient.age, language)} | ${formatGender(patient.gender)}`}
                                         </p>
                                         {hasTodayEncounter && !hasActiveInpatientEncounter(patient._id) && (
                                             <p className="text-xs text-orange-600 mt-1">
-                                                ⚠ Already has an encounter today
+                                                ⚠ {t('Already has an encounter today')}
                                             </p>
                                         )}
                                     </div>
@@ -1226,7 +1349,7 @@ const FrontDeskDashboard = () => {
                                                 onClick={() => handleAddChargesClick(patient)}
                                                 className="bg-green-600 text-white px-4 py-2 rounded flex items-center gap-2 hover:bg-green-700 text-sm transition-all"
                                             >
-                                                <FaDollarSign /> Add Charges
+                                                <FaDollarSign /> {t('Add Charges')}
                                             </button>
                                         </div>
                                     ) : (
@@ -1238,9 +1361,9 @@ const FrontDeskDashboard = () => {
                                                     ? 'hidden'
                                                     : 'bg-blue-600 text-white hover:bg-blue-700'
                                                     }`}
-                                                title={hasTodayEncounter ? 'Patient already has an encounter today' : 'Create new encounter'}
+                                                title={hasTodayEncounter ? t('Patient already has an encounter today') : t('Create new encounter')}
                                             >
-                                                <FaCalendarCheck /> Create Encounter
+                                                <FaCalendarCheck /> {t('Create Encounter')}
                                             </button>
                                             {hasTodayEncounter && (
                                                 <div className="flex gap-2">
@@ -1249,7 +1372,7 @@ const FrontDeskDashboard = () => {
                                                             onClick={() => openChangeEncounterModal(patient)}
                                                             className="bg-orange-600 text-white px-4 py-2 rounded flex items-center gap-2 hover:bg-orange-700"
                                                         >
-                                                            <FaCalendarAlt /> Change Encounter Type
+                                                            <FaCalendarAlt /> {t('Change Encounter Type')}
                                                         </button>
                                                     ) : (
                                                         <>
@@ -1257,13 +1380,13 @@ const FrontDeskDashboard = () => {
                                                                 onClick={() => handleAddChargesClick(patient)}
                                                                 className="bg-green-600 text-white px-4 py-2 rounded flex items-center gap-2 hover:bg-green-700 text-sm"
                                                             >
-                                                                <FaDollarSign /> Add Charges
+                                                                <FaDollarSign /> {t('Add Charges')}
                                                             </button>
                                                             <button
                                                                 onClick={() => handleEditClick(patient)}
                                                                 className="bg-purple-600 text-white px-4 py-2 rounded flex items-center gap-2 hover:bg-purple-700"
                                                             >
-                                                                Edit Encounter
+                                                                {t('Edit Encounter')}
                                                             </button>
                                                         </>
                                                     )}
@@ -1283,17 +1406,17 @@ const FrontDeskDashboard = () => {
             {/* Quick Stats */}
             <div className="bg-white p-6 rounded shadow">
                 <h3 className="text-xl font-bold mb-4 flex items-center gap-2">
-                    <FaFileAlt /> Today's Activity
+                    <FaFileAlt /> {t("Today's Activity")}
                 </h3>
                 <div className="grid grid-cols-2 gap-4">
                     <div className="bg-blue-50 p-4 rounded">
-                        <p className="text-blue-600 text-sm font-semibold">Patients Registered Today</p>
+                        <p className="text-blue-600 text-sm font-semibold">{t('Patients Registered Today')}</p>
                         <p className="text-3xl font-bold text-blue-800">
                             {patients.filter(p => new Date(p.createdAt).toDateString() === new Date().toDateString()).length}
                         </p>
                     </div>
                     <div className="bg-green-50 p-4 rounded">
-                        <p className="text-green-600 text-sm font-semibold">Total Patients</p>
+                        <p className="text-green-600 text-sm font-semibold">{t('Total Patients')}</p>
                         <p className="text-3xl font-bold text-green-800">{patients.length}</p>
                     </div>
                 </div>
@@ -1306,7 +1429,7 @@ const FrontDeskDashboard = () => {
                         {/* Modal Header */}
                         <div className="bg-blue-600 text-white p-4 rounded-t-lg flex justify-between items-center sticky top-0">
                             <h3 className="text-xl font-bold flex items-center gap-2">
-                                <FaCalendarCheck /> {isEditing ? 'Edit Encounter / Admission' : 'Create Encounter'}
+                                <FaCalendarCheck /> {isEditing ? t('Edit Encounter / Admission') : t('Create Encounter')}
                             </h3>
                             <button
                                 onClick={closeEncounterModal}
@@ -1320,23 +1443,23 @@ const FrontDeskDashboard = () => {
                         <div className="p-6">
                             {/* Patient Info */}
                             <div className="bg-gray-50 p-4 rounded mb-6">
-                                <h4 className="font-bold text-lg mb-2">Patient Information</h4>
+                                <h4 className="font-bold text-lg mb-2">{t('Patient Information')}</h4>
                                 <div className="grid grid-cols-2 gap-4">
                                     <div>
-                                        <p className="text-sm text-gray-600">Name</p>
+                                        <p className="text-sm text-gray-600">{t('Name')}</p>
                                         <p className="font-semibold">{selectedPatient.name}</p>
                                     </div>
                                     <div>
-                                        <p className="text-sm text-gray-600">MRN</p>
+                                        <p className="text-sm text-gray-600">{t('MRN')}</p>
                                         <p className="font-semibold">{selectedPatient.mrn}</p>
                                     </div>
                                     <div>
-                                        <p className="text-sm text-gray-600">Age</p>
-                                        <p className="font-semibold">{formatAge(selectedPatient.age)}</p>
+                                        <p className="text-sm text-gray-600">{t('Age')}</p>
+                                        <p className="font-semibold">{formatAge(selectedPatient.age, language)}</p>
                                     </div>
                                     <div>
-                                        <p className="text-sm text-gray-600">Gender</p>
-                                        <p className="font-semibold capitalize">{selectedPatient.gender}</p>
+                                        <p className="text-sm text-gray-600">{t('Gender')}</p>
+                                        <p className="font-semibold capitalize">{formatGender(selectedPatient.gender)}</p>
                                     </div>
                                 </div>
                             </div>
@@ -1344,32 +1467,32 @@ const FrontDeskDashboard = () => {
                             {/* Encounter Type */}
                             <div className="mb-6">
                                 <label className="block text-gray-700 font-semibold mb-2">
-                                    Encounter Type <span className="text-red-500">*</span>
+                                    {t('Encounter Type')} <span className="text-red-500">*</span>
                                 </label>
                                 <select
                                     className="w-full border p-2 rounded"
                                     value={encounterType}
                                     onChange={(e) => setEncounterType(e.target.value)}
                                 >
-                                    <option value="Outpatient">Outpatient</option>
-                                    <option value="Follow-up">Follow-up</option>
-                                    <option value="ANC Visit"> ANC Visit</option>
-                                    <option value="Ophthalmology Visit">👁️ Ophthalmology Visit</option>
-                                    <option value="Emergency">Emergency</option>
+                                    <option value="Outpatient">{t('Outpatient')}</option>
+                                    <option value="Follow-up">{t('Follow-up')}</option>
+                                    <option value="ANC Visit">{t('ANC Visit')}</option>
+                                    <option value="Ophthalmology Visit">{`👁️ ${t('Ophthalmology Visit')}`}</option>
+                                    <option value="Emergency">{t('Emergency')}</option>
                                 </select>
                             </div>
 
                             {/* Clinic Selection */}
                             <div className="mb-6">
                                 <label className="block text-gray-700 font-semibold mb-2">
-                                    Clinic (Optional)
+                                    {t('Clinic (Optional)')}
                                 </label>
                                 <select
                                     className="w-full border p-2 rounded"
                                     value={selectedClinic}
                                     onChange={(e) => setSelectedClinic(e.target.value)}
                                 >
-                                    <option value="">-- No Clinic --</option>
+                                    <option value="">{t('-- No Clinic --')}</option>
                                     {clinics.map(clinic => (
                                         <option key={clinic._id} value={clinic._id}>
                                             {clinic.name} ({clinic.department})
@@ -1381,12 +1504,12 @@ const FrontDeskDashboard = () => {
                             {/* Reason for Visit */}
                             <div className="mb-6">
                                 <label className="block text-gray-700 font-semibold mb-2">
-                                    Reason for Visit
+                                    {t('Reason for Visit')}
                                 </label>
                                 <textarea
                                     className="w-full border p-2 rounded"
                                     rows="3"
-                                    placeholder="Enter reason for visit..."
+                                    placeholder={t('Enter reason for visit...')}
                                     value={reasonForVisit}
                                     onChange={(e) => setReasonForVisit(e.target.value)}
                                 />
@@ -1407,8 +1530,8 @@ const FrontDeskDashboard = () => {
                                         className="w-5 h-5 accent-pink-600 flex-shrink-0"
                                     />
                                     <div>
-                                        <p className="font-bold text-pink-700 text-sm">🤰 Antenatal Care (ANC) Follow-Up</p>
-                                        <p className="text-[10px] text-pink-500 mt-0.5">Check for ANC patients — no charges now.</p>
+                                        <p className="font-bold text-pink-700 text-sm">{`🤰 ${t('Antenatal Care (ANC) Follow-Up')}`}</p>
+                                        <p className="text-[10px] text-pink-500 mt-0.5">{t('Check for ANC patients — no charges now.')}</p>
                                     </div>
                                 </label>
 
@@ -1422,8 +1545,8 @@ const FrontDeskDashboard = () => {
                                         className="w-5 h-5 accent-green-600 flex-shrink-0"
                                     />
                                     <div>
-                                        <p className="font-bold text-green-700 text-sm">💸 Waive Consultation Fee</p>
-                                        <p className="text-[10px] text-green-500 mt-0.5">Allow consultation without payment.</p>
+                                        <p className="font-bold text-green-700 text-sm">{`💸 ${t('Waive Consultation Fee')}`}</p>
+                                        <p className="text-[10px] text-green-500 mt-0.5">{t('Allow consultation without payment.')}</p>
                                     </div>
                                 </label>
                             </div>
@@ -1433,10 +1556,19 @@ const FrontDeskDashboard = () => {
                                 <div className="mb-6 bg-pink-50 border border-pink-300 rounded-lg p-4 flex items-start gap-3">
                                     <span className="text-2xl flex-shrink-0">🤰</span>
                                     <div>
-                                        <p className="font-bold text-pink-800 text-sm">ANC Visit Selected — No Consultation Fee Required</p>
+                                        <p className="font-bold text-pink-800 text-sm">{t('ANC Visit Selected — No Consultation Fee Required')}</p>
                                         <p className="text-xs text-pink-600 mt-1">
-                                            This patient will be routed directly to the nurse for vitals, then to the doctor.
-                                            The doctor will see a <strong>dedicated ANC Note</strong> form instead of the standard clinic note.
+                                            {language === 'fr' ? (
+                                                <>
+                                                    Cette patiente sera orientée directement vers l’infirmier pour les constantes, puis vers le médecin.
+                                                    Le médecin verra un <strong>formulaire dédié de note CPN</strong> au lieu de la note clinique standard.
+                                                </>
+                                            ) : (
+                                                <>
+                                                    This patient will be routed directly to the nurse for vitals, then to the doctor.
+                                                    The doctor will see a <strong>dedicated ANC Note</strong> form instead of the standard clinic note.
+                                                </>
+                                            )}
                                         </p>
                                     </div>
                                 </div>
@@ -1459,15 +1591,15 @@ const FrontDeskDashboard = () => {
                                         className="w-5 h-5 accent-blue-600"
                                     />
                                     <div>
-                                        <p className="font-bold text-blue-800 text-sm">🏥 Need Speciality Clinic Restriction?</p>
-                                        <p className="text-xs text-blue-600 mt-0.5">Restrict search and visibility of this patient to doctors within a specific clinic.</p>
+                                        <p className="font-bold text-blue-800 text-sm">{`🏥 ${t('Need Speciality Clinic Restriction?')}`}</p>
+                                        <p className="text-xs text-blue-600 mt-0.5">{t('Restrict search and visibility of this patient to doctors within a specific clinic.')}</p>
                                     </div>
                                 </label>
 
                                 {needSpeciality && (
                                     <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
                                         <div>
-                                            <label className="block text-sm font-semibold mb-1 text-blue-900">Select Speciality Clinic</label>
+                                            <label className="block text-sm font-semibold mb-1 text-blue-900">{t('Select Speciality Clinic')}</label>
                                             <select
                                                 className="w-full border p-2 rounded bg-white"
                                                 value={selectedSpecialityClinic}
@@ -1477,7 +1609,7 @@ const FrontDeskDashboard = () => {
                                                     setSelectedSpecificDoctor('');
                                                 }}
                                             >
-                                                <option value="">-- Select Speciality Clinic --</option>
+                                                <option value="">{t('-- Select Speciality Clinic --')}</option>
                                                 {specialityClinics.map(sc => (
                                                     <option key={sc._id} value={sc._id}>
                                                         {sc.name} ({sc.department})
@@ -1499,8 +1631,8 @@ const FrontDeskDashboard = () => {
                                                         className="w-4 h-4 accent-indigo-600"
                                                     />
                                                     <div>
-                                                        <p className="font-semibold text-indigo-900 text-xs">Need Specific Doctor?</p>
-                                                        <p className="text-[10px] text-indigo-600">Restrict access to a single doctor.</p>
+                                                        <p className="font-semibold text-indigo-900 text-xs">{t('Need Specific Doctor?')}</p>
+                                                        <p className="text-[10px] text-indigo-600">{t('Restrict access to a single doctor.')}</p>
                                                     </div>
                                                 </label>
                                             </div>
@@ -1508,13 +1640,13 @@ const FrontDeskDashboard = () => {
 
                                         {needSpecificDoctor && selectedSpecialityClinic && (
                                             <div className="md:col-span-2">
-                                                <label className="block text-sm font-semibold mb-1 text-indigo-900">Select Specific Doctor</label>
+                                                <label className="block text-sm font-semibold mb-1 text-indigo-900">{t('Select Specific Doctor')}</label>
                                                 <select
                                                     className="w-full border p-2 rounded bg-white"
                                                     value={selectedSpecificDoctor}
                                                     onChange={(e) => setSelectedSpecificDoctor(e.target.value)}
                                                 >
-                                                    <option value="">-- Select Doctor --</option>
+                                                    <option value="">{t('-- Select Doctor --')}</option>
                                                     {doctors
                                                         .filter(doc => (doc.assignedSpecialityClinic?._id || doc.assignedSpecialityClinic) === selectedSpecialityClinic)
                                                         .map(doc => (
@@ -1534,11 +1666,11 @@ const FrontDeskDashboard = () => {
                             {encounterType === 'Inpatient' && (
                                 <div className="bg-blue-50 p-4 rounded mb-6 border border-blue-200">
                                     <h4 className="font-bold text-blue-800 mb-3 flex items-center gap-2">
-                                        <FaBed /> Inpatient Admission
+                                        <FaBed /> {t('Inpatient Admission')}
                                     </h4>
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                         <div>
-                                            <label className="block text-sm font-semibold mb-1">Select Ward</label>
+                                            <label className="block text-sm font-semibold mb-1">{t('Select Ward')}</label>
                                             <select
                                                 className="w-full border p-2 rounded"
                                                 value={selectedWard}
@@ -1547,23 +1679,23 @@ const FrontDeskDashboard = () => {
                                                     setSelectedBed('');
                                                 }}
                                             >
-                                                <option value="">-- Select Ward --</option>
+                                                <option value="">{t('-- Select Ward --')}</option>
                                                 {wards.map(ward => (
                                                     <option key={ward._id} value={ward._id}>
-                                                        {ward.name} ({ward.type}) - ₦{ward.dailyRate}/day
+                                                        {ward.name} ({ward.type}) - ₦{ward.dailyRate}/{language === 'fr' ? 'jour' : 'day'}
                                                     </option>
                                                 ))}
                                             </select>
                                         </div>
                                         <div>
-                                            <label className="block text-sm font-semibold mb-1">Select Bed</label>
+                                            <label className="block text-sm font-semibold mb-1">{t('Select Bed')}</label>
                                             <select
                                                 className="w-full border p-2 rounded"
                                                 value={selectedBed}
                                                 onChange={(e) => setSelectedBed(e.target.value)}
                                                 disabled={!selectedWard}
                                             >
-                                                <option value="">-- Select Bed --</option>
+                                                <option value="">{t('-- Select Bed --')}</option>
                                                 {availableBeds.map(bed => (
                                                     <option key={bed.number} value={bed.number}>
                                                         {bed.number}
@@ -1574,7 +1706,9 @@ const FrontDeskDashboard = () => {
                                     </div>
                                     {selectedWard && (
                                         <p className="text-xs text-blue-600 mt-2">
-                                            * Daily charges of ₦{wards.find(w => w._id === selectedWard)?.dailyRate} will apply automatically.
+                                            {language === 'fr'
+                                                ? `* Des frais journaliers de ₦${wards.find(w => w._id === selectedWard)?.dailyRate} s’appliqueront automatiquement.`
+                                                : `* Daily charges of ₦${wards.find(w => w._id === selectedWard)?.dailyRate} will apply automatically.`}
                                         </p>
                                     )}
                                 </div>
@@ -1584,10 +1718,10 @@ const FrontDeskDashboard = () => {
                             {!isANC && !['External Investigation', 'External Pharmacy', 'External Lab/Radiology', 'Inpatient', 'ANC Visit'].includes(encounterType) && (
                                 <div className="mb-6">
                                     <label className="block text-gray-700 font-semibold mb-2">
-                                        Select Charges <span className="text-red-500">*</span>
+                                        {t('Select Charges')} <span className="text-red-500">*</span>
                                     </label>
                                     <p className="text-sm text-gray-600 mb-3">
-                                        Select one or more charges for this encounter. Free charges are marked with $0.00.
+                                        {t('Select one or more charges for this encounter. Free charges are marked with $0.00.')}
                                     </p>
 
                                     {Object.keys(chargesByType).map(type => (
@@ -1600,15 +1734,15 @@ const FrontDeskDashboard = () => {
                                                     // Determine fee based on patient provider
                                                     const provider = selectedPatient?.provider || 'Standard';
                                                     let patientFee = charge.standardFee || charge.basePrice || 0;
-                                                    let feeLabel = 'Standard';
+                                                    let feeLabel = t('Standard');
                                                     let feeLabelColor = 'bg-blue-100 text-blue-700';
                                                     if (provider === 'Corporate Retainership' || provider === 'Retainership' || provider === 'Joud Alkhair Retainership') {
                                                         patientFee = charge.retainershipFee || patientFee;
-                                                        feeLabel = 'Corp Ret.';
+                                                        feeLabel = t('Corp Ret.');
                                                         feeLabelColor = 'bg-purple-100 text-purple-700';
                                                     } else if (provider === 'Family Retainership') {
                                                         patientFee = charge.familyRetainershipFee || patientFee;
-                                                        feeLabel = 'Fam Ret.';
+                                                        feeLabel = t('Fam Ret.');
                                                         feeLabelColor = 'bg-pink-100 text-pink-700';
                                                     } else if (provider === 'NHIA') {
                                                         patientFee = charge.nhiaFee || patientFee;
@@ -1616,12 +1750,12 @@ const FrontDeskDashboard = () => {
                                                         feeLabelColor = 'bg-green-100 text-green-700';
                                                     } else if (provider === 'KSCHMA') {
                                                         patientFee = charge.kschmaFee || patientFee;
-                                                        feeLabel = 'State Ins.';
+                                                        feeLabel = t('State Ins.');
                                                         feeLabelColor = 'bg-orange-100 text-orange-700';
                                                     }
                                                     if (waiveConsultationFee && charge.type === 'consultation') {
                                                         patientFee = 0;
-                                                        feeLabel = 'Waived';
+                                                        feeLabel = t('Waived');
                                                         feeLabelColor = 'bg-yellow-100 text-yellow-800';
                                                     }
                                                     return (
@@ -1648,7 +1782,7 @@ const FrontDeskDashboard = () => {
                                                                     ₦{patientFee.toLocaleString()}
                                                                 </p>
                                                                 <span className={`text-xs font-semibold px-1.5 py-0.5 rounded ${patientFee === 0 ? 'bg-green-100 text-green-700' : feeLabelColor}`}>
-                                                                    {patientFee === 0 ? 'Free' : feeLabel}
+                                                                    {patientFee === 0 ? t('Free') : feeLabel}
                                                                 </span>
                                                             </div>
                                                         </label>
@@ -1659,7 +1793,7 @@ const FrontDeskDashboard = () => {
                                     ))}
 
                                     {charges.length === 0 && (
-                                        <p className="text-gray-500 text-center py-4">No charges available</p>
+                                        <p className="text-gray-500 text-center py-4">{t('No charges available')}</p>
                                     )}
                                 </div>
                             )}
@@ -1667,7 +1801,7 @@ const FrontDeskDashboard = () => {
                             {selectedCharges.length > 0 && !['External Investigation', 'External Pharmacy', 'External Lab/Radiology', 'Inpatient'].includes(encounterType) && (
                                 <div className="bg-blue-50 p-4 rounded mb-6">
                                     <div className="flex justify-between items-center">
-                                        <span className="font-semibold text-lg">Total Charges:</span>
+                                        <span className="font-semibold text-lg">{t('Total Charges:')}</span>
                                         <span className="font-bold text-2xl text-blue-700">
                                             ₦{charges
                                                 .filter(c => selectedCharges.includes(c._id))
@@ -1685,7 +1819,15 @@ const FrontDeskDashboard = () => {
                                         </span>
                                     </div>
                                     <p className="text-sm text-gray-600 mt-2">
-                                        {selectedCharges.length} charge{selectedCharges.length !== 1 ? 's' : ''} selected &mdash; Rate: <span className="font-semibold">{selectedPatient?.provider || 'Standard'}</span>
+                                        {language === 'fr' ? (
+                                            <>
+                                                {selectedCharges.length} frais sélectionné{selectedCharges.length !== 1 ? 's' : ''} &mdash; Tarif : <span className="font-semibold">{formatProvider(selectedPatient?.provider)}</span>
+                                            </>
+                                        ) : (
+                                            <>
+                                                {selectedCharges.length} charge{selectedCharges.length !== 1 ? 's' : ''} selected &mdash; Rate: <span className="font-semibold">{selectedPatient?.provider || 'Standard'}</span>
+                                            </>
+                                        )}
                                     </p>
                                 </div>
                             )}
@@ -1697,7 +1839,7 @@ const FrontDeskDashboard = () => {
                                 onClick={closeEncounterModal}
                                 className="bg-gray-400 text-white px-6 py-2 rounded hover:bg-gray-500"
                             >
-                                Cancel
+                                {t('Cancel')}
                             </button>
                             <button
                                 onClick={isEditing ? handleUpdateEncounter : handleCreateEncounter}
@@ -1710,11 +1852,11 @@ const FrontDeskDashboard = () => {
                                             <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
                                             <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                                         </svg>
-                                        {isEditing ? 'Saving...' : 'Creating...'}
+                                        {isEditing ? t('Saving...') : t('Creating...')}
                                     </>
                                 ) : (
                                     <>
-                                        <FaPlus /> {isEditing ? 'Save Changes' : (isANC ? '🤰 Create ANC Encounter' : 'Create Encounter')}
+                                        <FaPlus /> {isEditing ? t('Save Changes') : (isANC ? `🤰 ${t('Create ANC Encounter')}` : t('Create Encounter'))}
                                     </>
                                 )}
                             </button>
@@ -1733,10 +1875,10 @@ const FrontDeskDashboard = () => {
                         <div className="bg-green-600 text-white p-4 rounded-t-lg flex justify-between items-center flex-shrink-0">
                             <div>
                                 <h3 className="text-xl font-bold flex items-center gap-2">
-                                    <FaDollarSign /> Add Charges to Patient
+                                    <FaDollarSign /> {t('Add Charges to Patient')}
                                 </h3>
                                 <p className="text-green-100 text-sm mt-1">
-                                    {addChargesPatient.name} &mdash; MRN: {addChargesPatient.mrn}
+                                    {`${addChargesPatient.name} — ${t('MRN')}: ${addChargesPatient.mrn}`}
                                 </p>
                             </div>
                             <button
@@ -1756,12 +1898,12 @@ const FrontDeskDashboard = () => {
                             {/* Search Input and Dropdown */}
                             <div className="relative flex-shrink-0 mb-4">
                                 <label className="block text-gray-700 font-semibold mb-1 text-sm">
-                                    Search Services / Fees
+                                    {t('Search Services / Fees')}
                                 </label>
                                 <div className="relative">
                                     <input
                                         type="text"
-                                        placeholder="Type name, type or description (e.g. consultation, nursing)..."
+                                        placeholder={t('Type name, type or description (e.g. consultation, nursing)...')}
                                         value={addChargesSearchQuery}
                                         onChange={(e) => setAddChargesSearchQuery(e.target.value)}
                                         className="w-full border border-gray-300 rounded-lg p-2.5 pl-10 focus:outline-none focus:ring-2 focus:ring-green-500 text-sm"
@@ -1790,7 +1932,9 @@ const FrontDeskDashboard = () => {
                                             return nameMatch || descMatch || typeMatch;
                                         }).length === 0 ? (
                                             <div className="absolute left-0 right-0 mt-1 bg-white border border-gray-200 rounded-lg shadow-lg p-4 z-50 text-center text-sm text-gray-500">
-                                                No charges found matching "{addChargesSearchQuery}"
+                                                {language === 'fr'
+                                                    ? `Aucuns frais trouvés correspondant à « ${addChargesSearchQuery} »`
+                                                    : `No charges found matching "${addChargesSearchQuery}"`}
                                             </div>
                                         ) : (
                                             <div className="absolute left-0 right-0 mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-60 overflow-y-auto z-50">
@@ -1832,7 +1976,7 @@ const FrontDeskDashboard = () => {
                                                                 </div>
                                                                 <div className="text-right">
                                                                     <span className="font-bold text-sm text-gray-900">₦{fee.toLocaleString()}</span>
-                                                                    {isAlreadySelected && <span className="ml-2 text-xs text-green-600 font-bold">(Added)</span>}
+                                                                    {isAlreadySelected && <span className="ml-2 text-xs text-green-600 font-bold">{t('(Added)')}</span>}
                                                                 </div>
                                                             </button>
                                                         );
@@ -1846,14 +1990,18 @@ const FrontDeskDashboard = () => {
                             {/* Selected Charges List */}
                             <div className="flex-1 flex flex-col min-h-0 mt-2">
                                 <h4 className="font-bold text-sm text-gray-700 mb-2 flex justify-between items-center flex-shrink-0">
-                                    <span>Selected Services &amp; Charges ({selectedAdditionalCharges.length})</span>
+                                    <span>
+                                        {language === 'fr'
+                                            ? `Services et frais sélectionnés (${selectedAdditionalCharges.length})`
+                                            : `Selected Services & Charges (${selectedAdditionalCharges.length})`}
+                                    </span>
                                     {selectedAdditionalCharges.length > 0 && (
                                         <button
                                             type="button"
                                             onClick={() => setSelectedAdditionalCharges([])}
                                             className="text-xs text-red-500 hover:text-red-700 font-semibold"
                                         >
-                                            Clear All
+                                            {t('Clear All')}
                                         </button>
                                     )}
                                 </h4>
@@ -1861,8 +2009,8 @@ const FrontDeskDashboard = () => {
                                 {selectedAdditionalCharges.length === 0 ? (
                                     <div className="border border-dashed border-gray-200 rounded-lg p-8 text-center text-gray-400 text-sm flex flex-col items-center justify-center flex-grow">
                                         <FaDollarSign size={32} className="mb-2 text-gray-300" />
-                                        <p>No services selected yet.</p>
-                                        <p className="text-xs mt-1 text-gray-400">Search and select services above to add them to this encounter.</p>
+                                        <p>{t('No services selected yet.')}</p>
+                                        <p className="text-xs mt-1 text-gray-400">{t('Search and select services above to add them to this encounter.')}</p>
                                     </div>
                                 ) : (
                                     <div className="space-y-2 overflow-y-auto flex-grow pr-1">
@@ -1871,15 +2019,15 @@ const FrontDeskDashboard = () => {
                                             .map(charge => {
                                                 // Determine fee
                                                 let fee = charge.standardFee || charge.basePrice || 0;
-                                                let addFeeLabel = 'Standard';
+                                                let addFeeLabel = t('Standard');
                                                 let addFeeLabelColor = 'bg-blue-100 text-blue-700';
                                                 if (addChargesPatient.provider === 'Retainership' || addChargesPatient.provider === 'Corporate Retainership' || addChargesPatient.provider === 'Joud Alkhair Retainership') {
                                                     fee = charge.retainershipFee || fee;
-                                                    addFeeLabel = 'Corp Ret.';
+                                                    addFeeLabel = t('Corp Ret.');
                                                     addFeeLabelColor = 'bg-purple-100 text-purple-700';
                                                 } else if (addChargesPatient.provider === 'Family Retainership') {
                                                     fee = charge.familyRetainershipFee || fee;
-                                                    addFeeLabel = 'Fam Ret.';
+                                                    addFeeLabel = t('Fam Ret.');
                                                     addFeeLabelColor = 'bg-pink-100 text-pink-700';
                                                 } else if (addChargesPatient.provider === 'NHIA') {
                                                     fee = charge.nhiaFee || fee;
@@ -1887,7 +2035,7 @@ const FrontDeskDashboard = () => {
                                                     addFeeLabelColor = 'bg-green-100 text-green-700';
                                                 } else if (addChargesPatient.provider === 'KSCHMA') {
                                                     fee = charge.kschmaFee || fee;
-                                                    addFeeLabel = 'State Ins.';
+                                                    addFeeLabel = t('State Ins.');
                                                     addFeeLabelColor = 'bg-orange-100 text-orange-700';
                                                 }
 
@@ -1903,7 +2051,7 @@ const FrontDeskDashboard = () => {
                                                                     {chargeTypeLabels[charge.type] || charge.type}
                                                                 </span>
                                                                 <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded ${fee === 0 ? 'bg-green-100 text-green-700' : addFeeLabelColor}`}>
-                                                                    {fee === 0 ? 'Free' : addFeeLabel}
+                                                                    {fee === 0 ? t('Free') : addFeeLabel}
                                                                 </span>
                                                             </div>
                                                         </div>
@@ -1915,7 +2063,7 @@ const FrontDeskDashboard = () => {
                                                                 type="button"
                                                                 onClick={() => setSelectedAdditionalCharges(prev => prev.filter(id => id !== charge._id))}
                                                                 className="text-red-500 hover:text-red-700 p-1.5 rounded-full hover:bg-red-50 transition-colors"
-                                                                title="Remove service"
+                                                                title={t('Remove service')}
                                                             >
                                                                 <FaTimes size={14} />
                                                             </button>
@@ -1933,7 +2081,7 @@ const FrontDeskDashboard = () => {
                             <div className="text-sm text-gray-600">
                                 {selectedAdditionalCharges.length > 0 ? (
                                     <span className="font-semibold text-green-700">
-                                        Total: ₦{
+                                        {t('Total')}: ₦{
                                             charges
                                                 .filter(c => selectedAdditionalCharges.includes(c._id))
                                                 .reduce((sum, c) => {
@@ -1947,7 +2095,7 @@ const FrontDeskDashboard = () => {
                                         }
                                     </span>
                                 ) : (
-                                    <span>Select charges to add</span>
+                                    <span>{t('Select charges to add')}</span>
                                 )}
                             </div>
                             <div className="flex gap-2">
@@ -1959,7 +2107,7 @@ const FrontDeskDashboard = () => {
                                     }}
                                     className="bg-gray-300 text-gray-800 px-4 py-2 rounded hover:bg-gray-400 text-sm font-semibold transition"
                                 >
-                                    Cancel
+                                    {t('Cancel')}
                                 </button>
                                 <button
                                     onClick={handleSubmitAdditionalCharges}
@@ -1969,7 +2117,7 @@ const FrontDeskDashboard = () => {
                                         : 'bg-green-600 hover:bg-green-700 shadow-sm'
                                         }`}
                                 >
-                                    <FaDollarSign /> Add to Encounter
+                                    <FaDollarSign /> {t('Add to Encounter')}
                                 </button>
                             </div>
                         </div>
@@ -1983,7 +2131,7 @@ const FrontDeskDashboard = () => {
                         {/* Modal Header */}
                         <div className="bg-orange-600 text-white p-4 rounded-t-lg flex justify-between items-center sticky top-0">
                             <h3 className="text-xl font-bold flex items-center gap-2">
-                                <FaCalendarAlt /> Change Encounter Type
+                                <FaCalendarAlt /> {t('Change Encounter Type')}
                             </h3>
                             <button
                                 onClick={() => setShowChangeEncounterModal(false)}
@@ -1996,28 +2144,32 @@ const FrontDeskDashboard = () => {
                         {/* Modal Body */}
                         <div className="p-6">
                             <div className="bg-orange-50 p-4 rounded mb-6 border border-orange-100">
-                                <h4 className="font-bold text-orange-800 mb-1">Current Encounter: {changeEncounterVisit.type}</h4>
-                                <p className="text-sm text-orange-700">You are changing the type of the encounter created today for this patient. This is typically used to upgrade an external service to a full consultation or admission.</p>
+                                <h4 className="font-bold text-orange-800 mb-1">
+                                    {language === 'fr'
+                                        ? `Consultation actuelle : ${formatEncounterType(changeEncounterVisit.type)}`
+                                        : `Current Encounter: ${changeEncounterVisit.type}`}
+                                </h4>
+                                <p className="text-sm text-orange-700">{t('You are changing the type of the encounter created today for this patient. This is typically used to upgrade an external service to a full consultation or admission.')}</p>
                             </div>
 
                             {/* Patient Info */}
                             <div className="bg-gray-50 p-4 rounded mb-6">
                                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                                     <div>
-                                        <p className="text-sm text-gray-600">Name</p>
+                                        <p className="text-sm text-gray-600">{t('Name')}</p>
                                         <p className="font-semibold">{selectedPatient.name}</p>
                                     </div>
                                     <div>
-                                        <p className="text-sm text-gray-600">MRN</p>
+                                        <p className="text-sm text-gray-600">{t('MRN')}</p>
                                         <p className="font-semibold">{selectedPatient.mrn}</p>
                                     </div>
                                     <div>
-                                        <p className="text-sm text-gray-600">Gender</p>
-                                        <p className="font-semibold capitalize">{selectedPatient.gender}</p>
+                                        <p className="text-sm text-gray-600">{t('Gender')}</p>
+                                        <p className="font-semibold capitalize">{formatGender(selectedPatient.gender)}</p>
                                     </div>
                                     <div>
-                                        <p className="text-sm text-gray-600">Provider</p>
-                                        <p className="font-semibold">{selectedPatient.provider}</p>
+                                        <p className="text-sm text-gray-600">{t('Provider')}</p>
+                                        <p className="font-semibold">{formatProvider(selectedPatient.provider)}</p>
                                     </div>
                                 </div>
                             </div>
@@ -2026,29 +2178,29 @@ const FrontDeskDashboard = () => {
                                 {/* Left Side: Configuration */}
                                 <div>
                                     <div className="mb-6">
-                                        <label className="block text-gray-700 font-semibold mb-2">New Encounter Type</label>
+                                        <label className="block text-gray-700 font-semibold mb-2">{t('New Encounter Type')}</label>
                                         <select
                                             className="w-full border p-2 rounded focus:ring-2 focus:ring-orange-500"
                                             value={encounterType}
                                             onChange={(e) => setEncounterType(e.target.value)}
                                         >
-                                            <option value="Outpatient">Outpatient Consultation</option>
-                                            <option value="Emergency">Emergency</option>
-                                            <option value="Ophthalmology Visit">👁️ Ophthalmology Visit</option>
-                                            <option value="External Pharmacy">External Pharmacy</option>
-                                            <option value="External Lab/Radiology">External Lab/Radiology</option>
-                                            <option value="External Investigation">External Investigation</option>
+                                            <option value="Outpatient">{t('Outpatient Consultation')}</option>
+                                            <option value="Emergency">{t('Emergency')}</option>
+                                            <option value="Ophthalmology Visit">{`👁️ ${t('Ophthalmology Visit')}`}</option>
+                                            <option value="External Pharmacy">{t('External Pharmacy')}</option>
+                                            <option value="External Lab/Radiology">{t('External Lab/Radiology')}</option>
+                                            <option value="External Investigation">{t('External Investigation')}</option>
                                         </select>
                                     </div>
 
                                     <div className="mb-6">
-                                        <label className="block text-gray-700 font-semibold mb-2">Assign to Clinic</label>
+                                        <label className="block text-gray-700 font-semibold mb-2">{t('Assign to Clinic')}</label>
                                         <select
                                             className="w-full border p-2 rounded"
                                             value={selectedClinic}
                                             onChange={(e) => setSelectedClinic(e.target.value)}
                                         >
-                                            <option value="">-- Select Clinic --</option>
+                                            <option value="">{t('-- Select Clinic --')}</option>
                                             {clinics.map(clinic => (
                                                 <option key={clinic._id} value={clinic._id}>{clinic.name} ({clinic.department})</option>
                                             ))}
@@ -2056,10 +2208,10 @@ const FrontDeskDashboard = () => {
                                     </div>
 
                                     <div className="mb-6">
-                                        <label className="block text-gray-700 font-semibold mb-2">Reason for Change / Visit</label>
+                                        <label className="block text-gray-700 font-semibold mb-2">{t('Reason for Change / Visit')}</label>
                                         <textarea
                                             className="w-full border p-2 rounded h-24"
-                                            placeholder="Enter reason for visit or change..."
+                                            placeholder={t('Enter reason for visit or change...')}
                                             value={reasonForVisit}
                                             onChange={(e) => setReasonForVisit(e.target.value)}
                                         ></textarea>
@@ -2071,19 +2223,19 @@ const FrontDeskDashboard = () => {
                                     {encounterType === 'Inpatient' ? (
                                         <div className="bg-purple-50 p-6 rounded-lg border border-purple-200 h-full flex flex-col">
                                             <h4 className="text-purple-800 font-bold mb-4 flex items-center gap-2 text-lg">
-                                                <FaBed className="text-purple-600" /> Ward Admission Assignment
+                                                <FaBed className="text-purple-600" /> {t('Ward Admission Assignment')}
                                             </h4>
-                                            <p className="text-sm text-purple-700 mb-6">Allocate a ward and bed for this patient to complete the admission process.</p>
+                                            <p className="text-sm text-purple-700 mb-6">{t('Allocate a ward and bed for this patient to complete the admission process.')}</p>
 
                                             <div className="space-y-6 flex-1">
                                                 <div>
-                                                    <label className="block text-sm text-gray-700 font-bold mb-2 uppercase tracking-wider">Select Ward</label>
+                                                    <label className="block text-sm text-gray-700 font-bold mb-2 uppercase tracking-wider">{t('Select Ward')}</label>
                                                     <select
                                                         className="w-full border-2 border-purple-200 p-3 rounded-lg focus:border-purple-500 transition-colors"
                                                         value={selectedWard}
                                                         onChange={(e) => setSelectedWard(e.target.value)}
                                                     >
-                                                        <option value="">-- Choose Ward --</option>
+                                                        <option value="">{t('-- Choose Ward --')}</option>
                                                         {wards.map(ward => (
                                                             <option key={ward._id} value={ward._id}>{ward.name} ({ward.type})</option>
                                                         ))}
@@ -2091,28 +2243,32 @@ const FrontDeskDashboard = () => {
                                                 </div>
 
                                                 <div>
-                                                    <label className="block text-sm text-gray-700 font-bold mb-2 uppercase tracking-wider">Select Bed</label>
+                                                    <label className="block text-sm text-gray-700 font-bold mb-2 uppercase tracking-wider">{t('Select Bed')}</label>
                                                     <select
                                                         className="w-full border-2 border-purple-200 p-3 rounded-lg focus:border-purple-500 transition-colors"
                                                         value={selectedBed}
                                                         onChange={(e) => setSelectedBed(e.target.value)}
                                                         disabled={!selectedWard}
                                                     >
-                                                        <option value="">-- Choose Bed --</option>
+                                                        <option value="">{t('-- Choose Bed --')}</option>
                                                         {availableBeds.map(bed => (
                                                             <option key={bed._id} value={bed.number}>{bed.number}</option>
                                                         ))}
                                                     </select>
                                                     {selectedWard && availableBeds.length === 0 && (
-                                                        <p className="text-red-500 text-sm mt-2 font-semibold">⚠ No beds available in this ward.</p>
+                                                        <p className="text-red-500 text-sm mt-2 font-semibold">⚠ {t('No beds available in this ward.')}</p>
                                                     )}
                                                 </div>
 
                                                 {selectedWard && selectedPatient?.provider && (
                                                     <div className="mt-8 p-4 bg-white rounded shadow-sm border border-purple-100">
-                                                        <p className="text-xs text-purple-400 font-bold uppercase mb-1">Billing Summary</p>
+                                                        <p className="text-xs text-purple-400 font-bold uppercase mb-1">{t('Billing Summary')}</p>
                                                         <div className="flex justify-between items-center">
-                                                            <span className="text-gray-600">Daily Rate ({selectedPatient.provider}):</span>
+                                                            <span className="text-gray-600">
+                                                                {language === 'fr'
+                                                                    ? `Tarif journalier (${formatProvider(selectedPatient.provider)}) :`
+                                                                    : `Daily Rate (${selectedPatient.provider}):`}
+                                                            </span>
                                                             <span className="text-xl font-bold text-purple-800">
                                                                 ₦{(wards.find(w => w._id === selectedWard)?.rates?.[selectedPatient.provider] ||
                                                                     wards.find(w => w._id === selectedWard)?.rates?.Standard ||
@@ -2126,11 +2282,11 @@ const FrontDeskDashboard = () => {
                                     ) : (
                                         <div className="flex flex-col h-full overflow-hidden">
                                             <h4 className="text-gray-700 font-bold mb-3 flex items-center gap-2">
-                                                <FaDollarSign className="text-green-600" /> Select New Charges (Consultation Fee, etc.)
+                                                <FaDollarSign className="text-green-600" /> {t('Select New Charges (Consultation Fee, etc.)')}
                                             </h4>
                                             <div className="border rounded-lg overflow-hidden flex flex-col flex-1 max-h-[500px]">
                                                 <div className="p-4 bg-gray-50 border-b">
-                                                    <p className="text-sm text-gray-500 italic">Select the charges to be added for this new encounter type.</p>
+                                                    <p className="text-sm text-gray-500 italic">{t('Select the charges to be added for this new encounter type.')}</p>
                                                 </div>
                                                 <div className="flex-1 overflow-y-auto p-4 space-y-4">
                                                     {Object.keys(chargesByType).map(type => (
@@ -2165,9 +2321,13 @@ const FrontDeskDashboard = () => {
                                                     ))}
                                                 </div>
                                                 <div className="p-4 bg-gray-100 border-t flex justify-between items-center">
-                                                    <span className="text-gray-600 text-sm font-semibold">{selectedCharges.length} item(s) selected</span>
+                                                    <span className="text-gray-600 text-sm font-semibold">
+                                                        {language === 'fr'
+                                                            ? `${selectedCharges.length} élément(s) sélectionné(s)`
+                                                            : `${selectedCharges.length} item(s) selected`}
+                                                    </span>
                                                     <span className="text-lg font-bold text-gray-800">
-                                                        Total: ₦{charges.filter(c => selectedCharges.includes(c._id)).reduce((sum, c) => {
+                                                        {t('Total')}: ₦{charges.filter(c => selectedCharges.includes(c._id)).reduce((sum, c) => {
                                                             let fee = c.standardFee || c.basePrice || 0;
                                                             if (selectedPatient.provider === 'Retainership') fee = c.retainershipFee || fee;
                                                             else if (selectedPatient.provider === 'NHIA') fee = c.nhiaFee || fee;
@@ -2188,13 +2348,13 @@ const FrontDeskDashboard = () => {
                                     onClick={() => setShowChangeEncounterModal(false)}
                                     className="px-6 py-2 bg-gray-200 text-gray-800 rounded font-bold hover:bg-gray-300"
                                 >
-                                    Cancel
+                                    {t('Cancel')}
                                 </button>
                                 <button
                                     onClick={handleChangeEncounterSubmission}
                                     className="px-8 py-2 bg-orange-600 text-white rounded font-bold hover:bg-orange-700 shadow-lg flex items-center gap-2"
                                 >
-                                    <FaCalendarAlt /> Update Encounter & Add Charges
+                                    <FaCalendarAlt /> {t('Update Encounter & Add Charges')}
                                 </button>
                             </div>
                         </div>

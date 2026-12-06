@@ -2,6 +2,7 @@ import { useState, useEffect, useContext } from 'react';
 import axios from 'axios';
 import { AppContext } from '../context/AppContext';
 import AuthContext from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import Layout from '../components/Layout';
 import { FaExchangeAlt, FaCheck, FaTimes, FaPlus, FaEdit, FaDownload, FaFileExcel, FaUndo } from 'react-icons/fa';
 import { toast } from 'react-toastify';
@@ -11,6 +12,8 @@ import { saveAs } from 'file-saver';
 const DrugTransfer = () => {
     const { backendUrl } = useContext(AppContext);
     const { user } = useContext(AuthContext);
+    const { language, t } = useLanguage();
+    const dateLocale = language === 'fr' ? 'fr-FR' : 'en-GB';
     const [transfers, setTransfers] = useState([]);
     const [returns, setReturns] = useState([]);
     const [filteredTransfers, setFilteredTransfers] = useState([]);
@@ -88,7 +91,7 @@ const DrugTransfer = () => {
             setTransfers(data);
         } catch (error) {
             console.error(error);
-            toast.error('Error fetching transfer requests');
+            toast.error(t('Error fetching transfer requests'));
         }
     };
 
@@ -167,10 +170,10 @@ const DrugTransfer = () => {
         if (user.role === 'pharmacist' && !user.assignedPharmacy?.isMainPharmacy) {
             // Branch pharmacists see only their requests (as sender or receiver)
             const userPharmacyId = user.assignedPharmacy?._id || user.assignedPharmacy;
-            allItems = allItems.filter(t =>
-                t.toPharmacy?._id === userPharmacyId ||
-                t.fromPharmacy?._id === userPharmacyId ||
-                (t.type === 'return' && t.fromPharmacy?._id === userPharmacyId) // Returns from this pharmacy
+            allItems = allItems.filter(item =>
+                item.toPharmacy?._id === userPharmacyId ||
+                item.fromPharmacy?._id === userPharmacyId ||
+                (item.type === 'return' && item.fromPharmacy?._id === userPharmacyId) // Returns from this pharmacy
             );
         }
         // Admin and main pharmacy see all (including returns from others)
@@ -178,12 +181,12 @@ const DrugTransfer = () => {
         // Status filtering
         if (statusFilter !== 'all') {
             if (statusFilter === 'Returned') {
-                allItems = allItems.filter(t => t.status === 'Returned');
+                allItems = allItems.filter(item => item.status === 'Returned');
             } else if (statusFilter === 'completed') {
-                // Filter for completed transfers (displayed as Transfered)
-                allItems = allItems.filter(t => t.status === 'completed');
+                // Filter for completed transfers (displayed as Transferred)
+                allItems = allItems.filter(item => item.status === 'completed');
             } else {
-                allItems = allItems.filter(t => t.status === statusFilter);
+                allItems = allItems.filter(item => item.status === statusFilter);
             }
         }
 
@@ -202,13 +205,13 @@ const DrugTransfer = () => {
             const payload = { ...formData, toPharmacyId: mainPharmacyId };
 
             await axios.post(`${backendUrl}/api/drug-transfers`, payload, config);
-            toast.success('Transfer request submitted successfully');
+            toast.success(t('Transfer request submitted successfully'));
             setShowModal(false);
             setFormData({ drugName: '', toPharmacyId: mainPharmacyId, requestedQuantity: '', notes: '' });
             fetchTransfers();
         } catch (error) {
             console.error(error);
-            toast.error(error.response?.data?.message || 'Error creating transfer request');
+            toast.error(error.response?.data?.message || t('Error creating transfer request'));
         }
     };
 
@@ -217,14 +220,14 @@ const DrugTransfer = () => {
         try {
             const config = { headers: { Authorization: `Bearer ${user.token}` } };
             await axios.post(`${backendUrl}/api/drug-disposals/return`, returnFormData, config);
-            toast.success('Drug return to main pharmacy submitted successfully');
+            toast.success(t('Drug return to main pharmacy submitted successfully'));
             setShowReturnModal(false);
             setReturnFormData({ drug: '', quantity: '', reason: '', notes: '' });
             fetchReturns(); // Refresh returns list
             fetchInventory(); // Refresh inventory
         } catch (error) {
             console.error(error);
-            toast.error(error.response?.data?.message || 'Error processing return');
+            toast.error(error.response?.data?.message || t('Error processing return'));
         }
     };
 
@@ -234,20 +237,20 @@ const DrugTransfer = () => {
             const payload = withEdit ? { approvedQuantity: approvalData.approvedQuantity } : {};
 
             await axios.put(`${backendUrl}/api/drug-transfers/${selectedTransfer._id}/approve`, payload, config);
-            toast.success('Transfer request approved and completed');
+            toast.success(t('Transfer request approved and completed'));
             setShowApproveModal(false);
             setSelectedTransfer(null);
             setApprovalData({ approvedQuantity: '', rejectionReason: '' });
             fetchTransfers();
         } catch (error) {
             console.error(error);
-            toast.error(error.response?.data?.message || 'Error approving transfer');
+            toast.error(error.response?.data?.message || t('Error approving transfer'));
         }
     };
 
     const handleReject = async () => {
         if (!approvalData.rejectionReason.trim()) {
-            toast.error('Please provide a rejection reason');
+            toast.error(t('Please provide a rejection reason'));
             return;
         }
 
@@ -258,14 +261,14 @@ const DrugTransfer = () => {
                 { rejectionReason: approvalData.rejectionReason },
                 config
             );
-            toast.success('Transfer request rejected');
+            toast.success(t('Transfer request rejected'));
             setShowApproveModal(false);
             setSelectedTransfer(null);
             setApprovalData({ approvedQuantity: '', rejectionReason: '' });
             fetchTransfers();
         } catch (error) {
             console.error(error);
-            toast.error(error.response?.data?.message || 'Error rejecting transfer');
+            toast.error(error.response?.data?.message || t('Error rejecting transfer'));
         }
     };
 
@@ -275,6 +278,17 @@ const DrugTransfer = () => {
         setShowApproveModal(true);
     };
 
+    const getStatusLabel = (status) => {
+        const labels = {
+            pending: t('Pending'),
+            approved: t('Approved'),
+            completed: t('Transferred'),
+            rejected: t('Rejected'),
+            Returned: t('Returned')
+        };
+        return labels[status] || (status ? status.charAt(0).toUpperCase() + status.slice(1) : '');
+    };
+
     const generateReport = () => {
         let reportData = filteredTransfers;
 
@@ -282,20 +296,20 @@ const DrugTransfer = () => {
         if (dateRange.startDate) {
             const startDate = new Date(dateRange.startDate);
             startDate.setHours(0, 0, 0, 0); // Start of day
-            reportData = reportData.filter(t => new Date(t.createdAt) >= startDate);
+            reportData = reportData.filter(item => new Date(item.createdAt) >= startDate);
         }
         if (dateRange.endDate) {
             const endDate = new Date(dateRange.endDate);
             endDate.setHours(23, 59, 59, 999); // End of day
-            reportData = reportData.filter(t => new Date(t.createdAt) <= endDate);
+            reportData = reportData.filter(item => new Date(item.createdAt) <= endDate);
         }
 
         // Role-based filtering for report
         if (user.role === 'pharmacist' && !user.assignedPharmacy?.isMainPharmacy) {
             const userPharmacyId = user.assignedPharmacy?._id || user.assignedPharmacy;
-            reportData = reportData.filter(t =>
-                t.toPharmacy?._id === userPharmacyId ||
-                t.fromPharmacy?._id === userPharmacyId
+            reportData = reportData.filter(item =>
+                item.toPharmacy?._id === userPharmacyId ||
+                item.fromPharmacy?._id === userPharmacyId
             );
         }
 
@@ -305,29 +319,29 @@ const DrugTransfer = () => {
     const downloadReport = () => {
         const reportData = generateReport();
 
-        const excelData = reportData.map(t => ({
-            'Date': new Date(t.createdAt).toLocaleDateString(),
-            'Drug': t.drug?.name || 'N/A',
-            'From Pharmacy': t.fromPharmacy?.name || 'N/A',
-            'To Pharmacy': t.toPharmacy?.name || 'N/A',
-            'Requested Qty': t.requestedQuantity,
-            'Approved Qty': t.approvedQuantity || 'N/A',
-            'Status': t.status === 'completed' ? 'TRANSFERED' : t.status.toUpperCase(),
-            'Requested By': t.requestedBy?.name || 'N/A',
-            'Reviewed By': t.reviewedBy?.name || 'N/A',
-            'Notes': t.notes || '',
-            'Rejection Reason': t.rejectionReason || ''
+        const excelData = reportData.map(item => ({
+            [t('Date')]: new Date(item.createdAt).toLocaleDateString(dateLocale),
+            [t('Drug')]: item.drug?.name || t('N/A'),
+            [t('From Pharmacy')]: item.fromPharmacy?.name || t('N/A'),
+            [t('To Pharmacy')]: item.type === 'return' ? t('Main Pharmacy') : (item.toPharmacy?.name || t('N/A')),
+            [t('Requested Qty')]: item.requestedQuantity,
+            [t('Approved Qty')]: item.approvedQuantity || t('N/A'),
+            [t('Status')]: getStatusLabel(item.status).toUpperCase(),
+            [t('Requested By')]: item.requestedBy?.name || t('N/A'),
+            [t('Reviewed By')]: item.reviewedBy?.name || t('N/A'),
+            [t('Notes')]: item.notes || '',
+            [t('Rejection Reason')]: item.rejectionReason || ''
         }));
 
         const ws = XLSX.utils.json_to_sheet(excelData);
         const wb = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(wb, ws, 'Transfer Report');
+        XLSX.utils.book_append_sheet(wb, ws, t('Transfer Report'));
 
         const fileName = `Drug_Transfer_Report_${new Date().toISOString().split('T')[0]}.xlsx`;
         const buffer = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
         saveAs(new Blob([buffer], { type: 'application/octet-stream' }), fileName);
 
-        toast.success('Report downloaded successfully');
+        toast.success(t('Report downloaded successfully'));
         setShowReportModal(false);
     };
 
@@ -340,8 +354,7 @@ const DrugTransfer = () => {
             Returned: 'bg-purple-100 text-purple-800'
         };
 
-        let label = status.charAt(0).toUpperCase() + status.slice(1);
-        if (status === 'completed') label = 'Transfered';
+        const label = getStatusLabel(status);
 
         return (
             <span className={`px-3 py-1 rounded-full text-xs font-semibold ${styles[status] || 'bg-gray-100'}`}>
@@ -357,12 +370,12 @@ const DrugTransfer = () => {
                     <div>
                         <h1 className="text-3xl font-bold text-gray-800 flex items-center gap-3">
                             <FaExchangeAlt className="text-green-600" />
-                            {isAdminOrMainPharmacist ? 'Drug Transfer Requests' : 'My Transfer Requests'}
+                            {isAdminOrMainPharmacist ? t('Drug Transfer Requests') : t('My Transfer Requests')}
                         </h1>
                         <p className="text-gray-600 mt-2">
                             {isAdminOrMainPharmacist
-                                ? 'Review and approve transfer requests from all pharmacies'
-                                : 'View your transfer requests and their status'}
+                                ? t('Review and approve transfer requests from all pharmacies')
+                                : t('View your transfer requests and their status')}
                         </p>
                     </div>
                     <div className="flex gap-2">
@@ -370,7 +383,7 @@ const DrugTransfer = () => {
                             onClick={() => setShowReportModal(true)}
                             className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 flex items-center gap-2"
                         >
-                            <FaFileExcel /> Generate Report
+                            <FaFileExcel /> {t('Generate Report')}
                         </button>
                         {user.role === 'pharmacist' && !user.assignedPharmacy?.isMainPharmacy && (
                             <>
@@ -378,13 +391,13 @@ const DrugTransfer = () => {
                                     onClick={() => setShowModal(true)}
                                     className="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700 flex items-center gap-2"
                                 >
-                                    <FaPlus /> Request Transfer
+                                    <FaPlus /> {t('Request Transfer')}
                                 </button>
                                 <button
                                     onClick={() => setShowReturnModal(true)}
                                     className="bg-purple-600 text-white px-4 py-2 rounded hover:bg-purple-700 flex items-center gap-2"
                                 >
-                                    <FaUndo /> Return Drugs
+                                    <FaUndo /> {t('Return Drugs')}
                                 </button>
                             </>
                         )}
@@ -393,18 +406,18 @@ const DrugTransfer = () => {
 
                 {/* Status Filter */}
                 <div className="mb-4">
-                    <label className="text-sm text-gray-600 mr-2">Filter by Status:</label>
+                    <label className="text-sm text-gray-600 mr-2">{t('Filter by Status')}:</label>
                     <select
                         value={statusFilter}
                         onChange={(e) => setStatusFilter(e.target.value)}
                         className="border p-2 rounded"
                     >
-                        <option value="all">All Status</option>
-                        <option value="pending">Pending</option>
-                        <option value="approved">Approved</option>
-                        <option value="completed">Transfered</option>
-                        <option value="rejected">Rejected</option>
-                        <option value="Returned">Returned</option>
+                        <option value="all">{t('All Status')}</option>
+                        <option value="pending">{t('Pending')}</option>
+                        <option value="approved">{t('Approved')}</option>
+                        <option value="completed">{t('Transferred')}</option>
+                        <option value="rejected">{t('Rejected')}</option>
+                        <option value="Returned">{t('Returned')}</option>
                     </select>
                 </div>
             </div>
@@ -414,29 +427,29 @@ const DrugTransfer = () => {
                 <table className="w-full text-left border-collapse">
                     <thead className="bg-gray-100">
                         <tr>
-                            <th className="p-4 border-b">Date</th>
-                            <th className="p-4 border-b">Drug</th>
-                            <th className="p-4 border-b">From</th>
-                            <th className="p-4 border-b">To</th>
-                            <th className="p-4 border-b">Requested Qty</th>
-                            <th className="p-4 border-b">Approved Qty</th>
-                            <th className="p-4 border-b">Status</th>
-                            <th className="p-4 border-b">Requested By</th>
-                            <th className="p-4 border-b text-right">Actions</th>
+                            <th className="p-4 border-b">{t('Date')}</th>
+                            <th className="p-4 border-b">{t('Drug')}</th>
+                            <th className="p-4 border-b">{t('From')}</th>
+                            <th className="p-4 border-b">{t('To')}</th>
+                            <th className="p-4 border-b">{t('Requested Qty')}</th>
+                            <th className="p-4 border-b">{t('Approved Qty')}</th>
+                            <th className="p-4 border-b">{t('Status')}</th>
+                            <th className="p-4 border-b">{t('Requested By')}</th>
+                            <th className="p-4 border-b text-right">{t('Actions')}</th>
                         </tr>
                     </thead>
                     <tbody>
                         {filteredTransfers.length === 0 ? (
                             <tr>
-                                <td colSpan="9" className="p-8 text-center text-gray-500">No transfer requests found</td>
+                                <td colSpan="9" className="p-8 text-center text-gray-500">{t('No transfer requests found')}</td>
                             </tr>
                         ) : (
                             currentItems.map(transfer => (
                                 <tr key={transfer._id} className="hover:bg-gray-50 border-b">
-                                    <td className="p-4">{new Date(transfer.createdAt).toLocaleDateString()}</td>
+                                    <td className="p-4">{new Date(transfer.createdAt).toLocaleDateString(dateLocale)}</td>
                                     <td className="p-4 font-semibold">{transfer.drug?.name}</td>
                                     <td className="p-4">{transfer.fromPharmacy?.name}</td>
-                                    <td className="p-4">{transfer.toPharmacy?.name}</td>
+                                    <td className="p-4">{transfer.type === 'return' ? t('Main Pharmacy') : transfer.toPharmacy?.name}</td>
                                     <td className="p-4">{transfer.requestedQuantity}</td>
                                     <td className="p-4">{transfer.approvedQuantity || '-'}</td>
                                     <td className="p-4">{getStatusBadge(transfer.status)}</td>
@@ -446,7 +459,7 @@ const DrugTransfer = () => {
                                             <button
                                                 onClick={() => openApproveModal(transfer)}
                                                 className="text-green-600 hover:text-green-800"
-                                                title="Review Request"
+                                                title={t('Review Request')}
                                             >
                                                 <FaEdit />
                                             </button>
@@ -472,7 +485,7 @@ const DrugTransfer = () => {
                         disabled={currentPage === 1}
                         className={`px-3 py-1 rounded ${currentPage === 1 ? 'bg-gray-200 text-gray-500 cursor-not-allowed' : 'bg-gray-200 hover:bg-gray-300'}`}
                     >
-                        Prev
+                        {t('Prev')}
                     </button>
                     {Array.from({ length: totalPages }, (_, i) => (
                         <button
@@ -488,7 +501,7 @@ const DrugTransfer = () => {
                         disabled={currentPage === totalPages}
                         className={`px-3 py-1 rounded ${currentPage === totalPages ? 'bg-gray-200 text-gray-500 cursor-not-allowed' : 'bg-gray-200 hover:bg-gray-300'}`}
                     >
-                        Next
+                        {t('Next')}
                     </button>
                 </div>
             )}
@@ -497,10 +510,10 @@ const DrugTransfer = () => {
             {showModal && (
                 <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
                     <div className="bg-white p-6 rounded-lg w-full max-w-md shadow-xl">
-                        <h3 className="text-xl font-bold mb-4">Request Drug Transfer</h3>
+                        <h3 className="text-xl font-bold mb-4">{t('Request Drug Transfer')}</h3>
                         <form onSubmit={handleSubmitRequest}>
                             <div className="mb-4 relative">
-                                <label className="block text-gray-700 mb-2 font-semibold">Drug Name</label>
+                                <label className="block text-gray-700 mb-2 font-semibold">{t('Drug Name')}</label>
                                 <input
                                     type="text"
                                     className="w-full border p-2 rounded"
@@ -509,7 +522,7 @@ const DrugTransfer = () => {
                                         setFormData({ ...formData, drugName: e.target.value });
                                         setShowSuggestions(true);
                                     }}
-                                    placeholder="Search drug in Main Pharmacy..."
+                                    placeholder={t('Search drug in Main Pharmacy...')}
                                     required
                                     autoComplete="off"
                                 />
@@ -527,28 +540,28 @@ const DrugTransfer = () => {
                                                     }}
                                                 >
                                                     <div className="font-semibold">{item.name}</div>
-                                                    <div className="text-xs text-gray-500">Available: {item.quantity}</div>
+                                                    <div className="text-xs text-gray-500">{t('Available')}: {item.quantity}</div>
                                                 </li>
                                             ))}
                                         {mainInventory.filter(item => item.name.toLowerCase().includes(formData.drugName.toLowerCase())).length === 0 && (
-                                            <li className="p-2 text-gray-500">No drugs found</li>
+                                            <li className="p-2 text-gray-500">{t('No drugs found')}</li>
                                         )}
                                     </ul>
                                 )}
                             </div>
 
                             <div className="mb-4">
-                                <label className="block text-gray-700 mb-2 font-semibold">To Pharmacy</label>
+                                <label className="block text-gray-700 mb-2 font-semibold">{t('To Pharmacy')}</label>
                                 <input
                                     type="text"
                                     className="w-full border p-2 rounded bg-gray-100 text-gray-600"
-                                    value="Main Pharmacy"
+                                    value={t('Main Pharmacy')}
                                     disabled
                                 />
                             </div>
 
                             <div className="mb-4">
-                                <label className="block text-gray-700 mb-2 font-semibold">Requested Quantity</label>
+                                <label className="block text-gray-700 mb-2 font-semibold">{t('Requested Quantity')}</label>
                                 <input
                                     type="number"
                                     className="w-full border p-2 rounded"
@@ -560,7 +573,7 @@ const DrugTransfer = () => {
                             </div>
 
                             <div className="mb-4">
-                                <label className="block text-gray-700 mb-2 font-semibold">Notes (Optional)</label>
+                                <label className="block text-gray-700 mb-2 font-semibold">{t('Notes (Optional)')}</label>
                                 <textarea
                                     className="w-full border p-2 rounded"
                                     value={formData.notes}
@@ -575,13 +588,13 @@ const DrugTransfer = () => {
                                     onClick={() => setShowModal(false)}
                                     className="px-4 py-2 bg-gray-300 rounded hover:bg-gray-400"
                                 >
-                                    Cancel
+                                    {t('Cancel')}
                                 </button>
                                 <button
                                     type="submit"
                                     className="px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700"
                                 >
-                                    Submit Request
+                                    {t('Submit Request')}
                                 </button>
                             </div>
                         </form>
@@ -593,27 +606,27 @@ const DrugTransfer = () => {
             {showReturnModal && (
                 <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
                     <div className="bg-white p-6 rounded-lg w-full max-w-md shadow-xl">
-                        <h3 className="text-xl font-bold mb-4">Return Drugs to Main Pharmacy</h3>
+                        <h3 className="text-xl font-bold mb-4">{t('Return Drugs to Main Pharmacy')}</h3>
                         <form onSubmit={handleReturnSubmit}>
                             <div className="mb-4">
-                                <label className="block text-gray-700 mb-2 font-semibold">Select Drug</label>
+                                <label className="block text-gray-700 mb-2 font-semibold">{t('Select Drug')}</label>
                                 <select
                                     className="w-full border p-2 rounded"
                                     value={returnFormData.drug}
                                     onChange={(e) => setReturnFormData({ ...returnFormData, drug: e.target.value })}
                                     required
                                 >
-                                    <option value="">-- Select Drug --</option>
+                                    <option value="">{t('-- Select Drug --')}</option>
                                     {inventory.map(item => (
                                         <option key={item._id} value={item._id}>
-                                            {item.name} (Available: {item.quantity})
+                                            {item.name} ({t('Available')}: {item.quantity})
                                         </option>
                                     ))}
                                 </select>
                             </div>
 
                             <div className="mb-4">
-                                <label className="block text-gray-700 mb-2 font-semibold">Quantity</label>
+                                <label className="block text-gray-700 mb-2 font-semibold">{t('Quantity')}</label>
                                 <input
                                     type="number"
                                     className="w-full border p-2 rounded"
@@ -625,22 +638,22 @@ const DrugTransfer = () => {
                             </div>
 
                             <div className="mb-4">
-                                <label className="block text-gray-700 mb-2 font-semibold">Reason</label>
+                                <label className="block text-gray-700 mb-2 font-semibold">{t('Reason')}</label>
                                 <select
                                     className="w-full border p-2 rounded"
                                     value={returnFormData.reason}
                                     onChange={(e) => setReturnFormData({ ...returnFormData, reason: e.target.value })}
                                     required
                                 >
-                                    <option value="">-- Select Reason --</option>
-                                    <option value="return_to_main">Return to Main Pharmacy</option>
-                                    <option value="excess_stock">Excess Stock</option>
-                                    <option value="near_expiry">Near Expiry</option>
+                                    <option value="">{t('-- Select Reason --')}</option>
+                                    <option value="return_to_main">{t('Return to Main Pharmacy')}</option>
+                                    <option value="excess_stock">{t('Excess Stock')}</option>
+                                    <option value="near_expiry">{t('Near Expiry')}</option>
                                 </select>
                             </div>
 
                             <div className="mb-4">
-                                <label className="block text-gray-700 mb-2 font-semibold">Notes (Optional)</label>
+                                <label className="block text-gray-700 mb-2 font-semibold">{t('Notes (Optional)')}</label>
                                 <textarea
                                     className="w-full border p-2 rounded"
                                     value={returnFormData.notes}
@@ -655,13 +668,13 @@ const DrugTransfer = () => {
                                     onClick={() => setShowReturnModal(false)}
                                     className="px-4 py-2 bg-gray-300 rounded hover:bg-gray-400"
                                 >
-                                    Cancel
+                                    {t('Cancel')}
                                 </button>
                                 <button
                                     type="submit"
                                     className="px-4 py-2 bg-purple-600 text-white rounded hover:bg-purple-700"
                                 >
-                                    Submit Return
+                                    {t('Submit Return')}
                                 </button>
                             </div>
                         </form>
@@ -673,40 +686,40 @@ const DrugTransfer = () => {
             {showApproveModal && selectedTransfer && (
                 <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
                     <div className="bg-white p-6 rounded-lg w-full max-w-md shadow-xl">
-                        <h3 className="text-xl font-bold mb-4">Review Transfer Request</h3>
+                        <h3 className="text-xl font-bold mb-4">{t('Review Transfer Request')}</h3>
 
                         <div className="mb-4 p-4 bg-gray-50 rounded">
-                            <p><strong>Drug:</strong> {selectedTransfer.drug?.name}</p>
-                            <p><strong>From:</strong> {selectedTransfer.fromPharmacy?.name}</p>
-                            <p><strong>To:</strong> {selectedTransfer.toPharmacy?.name}</p>
-                            <p><strong>Requested By:</strong> {selectedTransfer.requestedBy?.name}</p>
-                            <p><strong>Requested Quantity:</strong> {selectedTransfer.requestedQuantity}</p>
-                            {selectedTransfer.notes && <p><strong>Notes:</strong> {selectedTransfer.notes}</p>}
+                            <p><strong>{t('Drug')}:</strong> {selectedTransfer.drug?.name}</p>
+                            <p><strong>{t('From')}:</strong> {selectedTransfer.fromPharmacy?.name}</p>
+                            <p><strong>{t('To')}:</strong> {selectedTransfer.type === 'return' ? t('Main Pharmacy') : selectedTransfer.toPharmacy?.name}</p>
+                            <p><strong>{t('Requested By')}:</strong> {selectedTransfer.requestedBy?.name}</p>
+                            <p><strong>{t('Requested Quantity')}:</strong> {selectedTransfer.requestedQuantity}</p>
+                            {selectedTransfer.notes && <p><strong>{t('Notes')}:</strong> {selectedTransfer.notes}</p>}
                         </div>
 
                         <div className="mb-4">
-                            <label className="block text-gray-700 mb-2 font-semibold">Approved Quantity</label>
+                            <label className="block text-gray-700 mb-2 font-semibold">{t('Approved Quantity')}</label>
                             <input
                                 type="number"
                                 className="w-full border p-2 rounded"
                                 value={approvalData.approvedQuantity}
                                 onChange={(e) => setApprovalData({ ...approvalData, approvedQuantity: e.target.value })}
                                 min="1"
-                                placeholder="Leave as is or edit"
+                                placeholder={t('Leave as is or edit')}
                             />
                             <p className="text-xs text-gray-500 mt-1">
-                                Leave unchanged to approve requested quantity
+                                {t('Leave unchanged to approve requested quantity')}
                             </p>
                         </div>
 
                         <div className="mb-4">
-                            <label className="block text-gray-700 mb-2 font-semibold">Rejection Reason (if rejecting)</label>
+                            <label className="block text-gray-700 mb-2 font-semibold">{t('Rejection Reason (if rejecting)')}</label>
                             <textarea
                                 className="w-full border p-2 rounded"
                                 value={approvalData.rejectionReason}
                                 onChange={(e) => setApprovalData({ ...approvalData, rejectionReason: e.target.value })}
                                 rows="2"
-                                placeholder="Required if rejecting"
+                                placeholder={t('Required if rejecting')}
                             ></textarea>
                         </div>
 
@@ -716,21 +729,21 @@ const DrugTransfer = () => {
                                 onClick={() => setShowApproveModal(false)}
                                 className="px-4 py-2 bg-gray-300 rounded hover:bg-gray-400"
                             >
-                                Cancel
+                                {t('Cancel')}
                             </button>
                             <button
                                 type="button"
                                 onClick={handleReject}
                                 className="px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700 flex items-center gap-2"
                             >
-                                <FaTimes /> Reject
+                                <FaTimes /> {t('Reject')}
                             </button>
                             <button
                                 type="button"
                                 onClick={() => handleApprove(approvalData.approvedQuantity !== selectedTransfer.requestedQuantity.toString())}
                                 className="px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700 flex items-center gap-2"
                             >
-                                <FaCheck /> Approve
+                                <FaCheck /> {t('Approve')}
                             </button>
                         </div>
                     </div>
@@ -741,10 +754,10 @@ const DrugTransfer = () => {
             {showReportModal && (
                 <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
                     <div className="bg-white p-6 rounded-lg w-full max-w-md shadow-xl">
-                        <h3 className="text-xl font-bold mb-4">Generate Transfer Report</h3>
+                        <h3 className="text-xl font-bold mb-4">{t('Generate Transfer Report')}</h3>
 
                         <div className="mb-4">
-                            <label className="block text-gray-700 mb-2 font-semibold">Start Date</label>
+                            <label className="block text-gray-700 mb-2 font-semibold">{t('Start Date')}</label>
                             <input
                                 type="date"
                                 className="w-full border p-2 rounded"
@@ -754,7 +767,7 @@ const DrugTransfer = () => {
                         </div>
 
                         <div className="mb-4">
-                            <label className="block text-gray-700 mb-2 font-semibold">End Date</label>
+                            <label className="block text-gray-700 mb-2 font-semibold">{t('End Date')}</label>
                             <input
                                 type="date"
                                 className="w-full border p-2 rounded"
@@ -765,12 +778,15 @@ const DrugTransfer = () => {
 
                         <div className="mb-4 p-3 bg-blue-50 rounded">
                             <p className="text-sm text-blue-800">
-                                <strong>Records to include:</strong> {generateReport().length} transfer(s)
+                                <strong>{t('Records to include')}:</strong>{' '}
+                                {language === 'fr'
+                                    ? `${generateReport().length} transfert(s)`
+                                    : `${generateReport().length} transfer(s)`}
                             </p>
                             <p className="text-xs text-blue-600 mt-1">
                                 {isAdminOrMainPharmacist
-                                    ? 'Report will include all pharmacy transfers'
-                                    : 'Report will include only your pharmacy transfers'}
+                                    ? t('Report will include all pharmacy transfers')
+                                    : t('Report will include only your pharmacy transfers')}
                             </p>
                         </div>
 
@@ -780,14 +796,14 @@ const DrugTransfer = () => {
                                 onClick={() => setShowReportModal(false)}
                                 className="px-4 py-2 bg-gray-300 rounded hover:bg-gray-400"
                             >
-                                Cancel
+                                {t('Cancel')}
                             </button>
                             <button
                                 type="button"
                                 onClick={downloadReport}
                                 className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700"
                             >
-                                Download Excel
+                                {t('Download Excel')}
                             </button>
                         </div>
                     </div>

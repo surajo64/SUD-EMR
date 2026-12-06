@@ -2,6 +2,7 @@ import { useState, useContext, useEffect } from 'react';
 import { AppContext } from '../context/AppContext';
 import axios from 'axios';
 import AuthContext from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import { useNavigate } from 'react-router-dom';
 import Layout from '../components/Layout';
 import LoadingOverlay from '../components/loadingOverlay';
@@ -24,6 +25,7 @@ const RegisterPatient = () => {
     });
     const { user } = useContext(AuthContext);
     const { backendUrl } = useContext(AppContext);
+    const { language, t } = useLanguage();
     const navigate = useNavigate();
 
     useEffect(() => {
@@ -95,11 +97,11 @@ const RegisterPatient = () => {
             };
 
             await axios.post(`${backendUrl}/api/patients`, payload, config);
-            toast.success('Patient Registered Successfully');
+            toast.success(t('Patient Registered Successfully'));
             navigate('/patients');
         } catch (error) {
             console.error(error);
-            toast.error(error.response?.data?.message || 'Error registering patient');
+            toast.error(error.response?.data?.message || t('Error registering patient'));
         } finally {
             setLoading(false);
         }
@@ -109,7 +111,7 @@ const RegisterPatient = () => {
         <Layout>
             {loading && <LoadingOverlay />}
             <div className="max-w-2xl mx-auto bg-white p-8 rounded shadow">
-                <h2 className="text-2xl font-bold mb-6 text-gray-800 border-b pb-2">Register New Patient</h2>
+                <h2 className="text-2xl font-bold mb-6 text-gray-800 border-b pb-2">{t('Register New Patient')}</h2>
                 <form onSubmit={handleSubmit} className="space-y-4">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-gray-50 p-4 rounded mb-4">
                         <div className="flex items-center gap-2">
@@ -122,13 +124,13 @@ const RegisterPatient = () => {
                                 className="w-5 h-5 text-green-600"
                             />
                             <label htmlFor="isFamilyMember" className="font-semibold text-gray-700 cursor-pointer">
-                                Belong to Family File?
+                                {t('Belong to Family File?')}
                             </label>
                         </div>
 
                         {formData.isFamilyMember && (
                             <div>
-                                <label className="block text-sm font-semibold text-gray-600 mb-1">Select Family File *</label>
+                                <label className="block text-sm font-semibold text-gray-600 mb-1">{t('Select Family File')} *</label>
                                 <select
                                     name="familyFileId"
                                     required={formData.isFamilyMember}
@@ -136,7 +138,7 @@ const RegisterPatient = () => {
                                     onChange={handleChange}
                                     className="w-full border p-2 rounded bg-white shadow-sm focus:ring-2 focus:ring-green-500"
                                 >
-                                    <option value="">-- Choose Family --</option>
+                                    <option value="">{t('-- Choose Family --')}</option>
                                     {familyFiles.map(file => (
                                         <option key={file._id} value={file._id} disabled={file.type === 'Family of 5' && file.memberCount >= 5}>
                                             {file.familyName} ({file.fileNumber}) - {file.memberCount}/{file.type === 'Family of 5' ? '5' : '∞'}
@@ -145,7 +147,7 @@ const RegisterPatient = () => {
                                 </select>
                                 {formData.familyFileId && familyFiles.find(f => f._id === formData.familyFileId)?.type === 'Family of 5' && (
                                     <p className="text-xs text-blue-600 mt-1 italic">
-                                        This is a Family of 5 file.
+                                        {t('This is a Family of 5 file.')}
                                     </p>
                                 )}
                             </div>
@@ -154,15 +156,15 @@ const RegisterPatient = () => {
 
                     <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                         <div className="md:col-span-2">
-                            <label className="block text-gray-700 font-semibold mb-1">Full Name *</label>
+                            <label className="block text-gray-700 font-semibold mb-1">{t('Full Name')} *</label>
                             <input type="text" name="name" value={formData.name} onChange={handleChange} className="w-full border p-2 rounded focus:ring-2 focus:ring-green-500" required />
                         </div>
                         <div className="md:col-span-1">
                             <label className="block text-gray-700 font-semibold mb-1">
-                                Age *
+                                {t('Age')} *
                                 {formData.age && (
                                     <span className="ml-2 text-xs text-blue-600 italic">
-                                        {formatAge(formData.age)}
+                                        {formatAge(formData.age, language)}
                                     </span>
                                 )}
                             </label>
@@ -178,7 +180,7 @@ const RegisterPatient = () => {
                             />
                         </div>
                         <div className="md:col-span-1">
-                            <label className="block text-gray-700 font-semibold mb-1">Date of Birth</label>
+                            <label className="block text-gray-700 font-semibold mb-1">{t('Date of Birth')}</label>
                             <input
                                 type="date"
                                 name="dateOfBirth"
@@ -190,27 +192,27 @@ const RegisterPatient = () => {
                         </div>
                     </div>
                     <div>
-                        <label className="block text-gray-700 font-semibold mb-1">Gender *</label>
+                        <label className="block text-gray-700 font-semibold mb-1">{t('Gender')} *</label>
                         <select name="gender" value={formData.gender} onChange={handleChange} className="w-full border p-2 rounded focus:ring-2 focus:ring-green-500">
-                            <option value="male">Male</option>
-                            <option value="female">Female</option>
-                            <option value="other">Other</option>
+                            <option value="male">{t('Male')}</option>
+                            <option value="female">{t('Female')}</option>
+                            <option value="other">{t('Other')}</option>
                         </select>
                     </div>
                     <div>
-                        <label className="block text-gray-700 font-semibold mb-1">Contact</label>
+                        <label className="block text-gray-700 font-semibold mb-1">{t('Contact')}</label>
                         <input type="text" name="contact" value={formData.contact} onChange={handleChange} className="w-full border p-2 rounded focus:ring-2 focus:ring-green-500" />
                     </div>
                     <div>
-                        <label className="block text-gray-700 font-semibold mb-1">Address</label>
+                        <label className="block text-gray-700 font-semibold mb-1">{t('Address')}</label>
                         <textarea name="address" value={formData.address} onChange={handleChange} className="w-full border p-2 rounded focus:ring-2 focus:ring-green-500"></textarea>
                     </div>
                     <div>
-                        <label className="block text-gray-700 font-semibold mb-1">Medical History (comma separated)</label>
+                        <label className="block text-gray-700 font-semibold mb-1">{t('Medical History (comma separated)')}</label>
                         <input type="text" name="medicalHistory" value={formData.medicalHistory} onChange={handleChange} className="w-full border p-2 rounded focus:ring-2 focus:ring-green-500" />
                     </div>
                     <button type="submit" className="w-full bg-green-600 text-white p-3 rounded hover:bg-green-700 font-bold shadow-lg transition-all transform hover:scale-[1.01] active:scale-[0.99] mt-4">
-                        Register Patient
+                        {t('Register Patient')}
                     </button>
                 </form>
             </div>

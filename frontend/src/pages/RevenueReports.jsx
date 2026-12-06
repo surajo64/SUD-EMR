@@ -2,6 +2,7 @@ import { useState, useEffect, useContext } from 'react';
 import axios from 'axios';
 import AuthContext from '../context/AuthContext';
 import { AppContext } from '../context/AppContext';
+import { useLanguage } from '../context/LanguageContext';
 import Layout from '../components/Layout';
 import LoadingOverlay from '../components/loadingOverlay';
 import { FaChartLine, FaDownload, FaCalendar, FaMoneyBillWave, FaHospital, FaUserInjured, FaFileInvoiceDollar, FaWallet, FaClock, FaHandshake, FaTrash, FaTimes, FaStore, FaExternalLinkAlt } from 'react-icons/fa';
@@ -24,6 +25,75 @@ const RevenueReports = () => {
     const [externalCashierFilter, setExternalCashierFilter] = useState('');
     const { user } = useContext(AuthContext);
     const { backendUrl } = useContext(AppContext);
+    const { language, t } = useLanguage();
+    const dateLocale = language === 'fr' ? 'fr-FR' : 'en-GB';
+
+    const getStatusLabel = (status) => {
+        if (!status) return t('N/A');
+        const s = status.toLowerCase();
+        const map = {
+            paid: t('Paid'),
+            pending: t('Pending'),
+            unpaid: t('Unpaid'),
+            partial: t('Partial'),
+            completed: t('Completed'),
+            dispensed: t('Dispensed'),
+            cancelled: t('Cancelled'),
+            in_progress: t('In Progress'),
+            'in-progress': t('In Progress'),
+            active: t('Active'),
+            approved: t('Approved'),
+            waived: t('Waived'),
+            refunded: t('Refunded'),
+        };
+        return map[s] || status;
+    };
+
+    const getDepartmentLabel = (dept) => {
+        if (!dept) return t('N/A');
+        const d = dept.toLowerCase();
+        const map = {
+            overall: t('Overall Hospital'),
+            lab: t('Laboratory'),
+            laboratory: t('Laboratory'),
+            radiology: t('Radiology'),
+            pharmacy: t('Pharmacy'),
+            consultation: t('Consultation'),
+            'nurse-triage': t('Nursing / Triage'),
+            nursing: t('Nursing'),
+            triage: t('Triage'),
+            theatre: t('Theatre'),
+            family: t('Family Registration'),
+            retainership: t('Retainership Reg.'),
+            drugs: t('Drugs'),
+            admission: t('Admission'),
+            ward: t('Ward'),
+            procedure: t('Procedure'),
+            registration: t('Registration'),
+            other: t('Other'),
+            charge: t('Charge'),
+        };
+        return map[d] || dept;
+    };
+
+    const getPaymentMethodLabel = (method) => {
+        if (!method) return t('N/A');
+        const m = method.toLowerCase();
+        const map = {
+            cash: t('Cash'),
+            card: t('Card'),
+            pos: t('POS'),
+            transfer: t('Bank Transfer'),
+            'bank transfer': t('Bank Transfer'),
+            bank_transfer: t('Bank Transfer'),
+            hmo: t('HMO'),
+            insurance: t('Insurance'),
+            deposit: t('Deposit'),
+            retainership: t('Retainership'),
+            wallet: t('Wallet'),
+        };
+        return map[m] || method;
+    };
 
     const fetchDepositBalances = async () => {
         try {
@@ -105,7 +175,7 @@ const RevenueReports = () => {
             setTimeout(() => setLoading(false), 300);
         } catch (error) {
             console.error(error);
-            toast.error('Error fetching report');
+            toast.error(t('Error fetching report'));
             setLoading(false);
         }
     };
@@ -126,12 +196,12 @@ const RevenueReports = () => {
     };
 
     const handleRemoveCharge = async (chargeId) => {
-        if (!window.confirm('Are you sure you want to remove this pending charge?')) return;
+        if (!window.confirm(t('Are you sure you want to remove this pending charge?'))) return;
 
         try {
             const config = { headers: { Authorization: `Bearer ${user.token}` } };
             await axios.delete(`${backendUrl}/api/encounter-charges/${chargeId}`, config);
-            toast.success('Pending charge removed');
+            toast.success(t('Pending charge removed'));
 
             // Refresh modal list
             setPendingItems(prev => prev.filter(item => item._id !== chargeId));
@@ -140,7 +210,7 @@ const RevenueReports = () => {
             fetchReport();
         } catch (error) {
             console.error(error);
-            toast.error(error.response?.data?.message || 'Error removing charge');
+            toast.error(error.response?.data?.message || t('Error removing charge'));
         }
     };
 
@@ -151,117 +221,135 @@ const RevenueReports = () => {
         let filename = '';
 
         if (department === 'lab') {
-            filename = `Lab_Revenue_Report_${startDate}_to_${endDate}.xlsx`;
+            filename = language === 'fr'
+                ? `Rapport_Revenus_Laboratoire_${startDate}_au_${endDate}.xlsx`
+                : `Lab_Revenue_Report_${startDate}_to_${endDate}.xlsx`;
             worksheetData = reportData.orders.map(order => ({
-                'Date': new Date(order.createdAt).toLocaleDateString(),
-                'Patient': order.patient?.name || 'N/A',
-                'MRN': order.patient?.mrn || 'N/A',
-                'Test': order.testName,
-                'Status': order.status,
-                'Payment Status': order.charge?.status || 'N/A',
-                'Amount': order.charge?.totalAmount || 0
+                [t('Date')]: new Date(order.createdAt).toLocaleDateString(dateLocale),
+                [t('Patient')]: order.patient?.name || t('N/A'),
+                [t('MRN')]: order.patient?.mrn || t('N/A'),
+                [t('Test')]: order.testName,
+                [t('Status')]: getStatusLabel(order.status),
+                [t('Payment Status')]: order.charge?.status ? getStatusLabel(order.charge.status) : t('N/A'),
+                [t('Amount')]: order.charge?.totalAmount || 0
             }));
         } else if (department === 'radiology') {
-            filename = `Radiology_Revenue_Report_${startDate}_to_${endDate}.xlsx`;
+            filename = language === 'fr'
+                ? `Rapport_Revenus_Radiologie_${startDate}_au_${endDate}.xlsx`
+                : `Radiology_Revenue_Report_${startDate}_to_${endDate}.xlsx`;
             worksheetData = reportData.orders.map(order => ({
-                'Date': new Date(order.createdAt).toLocaleDateString(),
-                'Patient': order.patient?.name || 'N/A',
-                'MRN': order.patient?.mrn || 'N/A',
-                'Scan Type': order.scanType,
-                'Status': order.status,
-                'Payment Status': order.charge?.status || 'N/A',
-                'Amount': order.charge?.totalAmount || 0
+                [t('Date')]: new Date(order.createdAt).toLocaleDateString(dateLocale),
+                [t('Patient')]: order.patient?.name || t('N/A'),
+                [t('MRN')]: order.patient?.mrn || t('N/A'),
+                [t('Scan Type')]: order.scanType,
+                [t('Status')]: getStatusLabel(order.status),
+                [t('Payment Status')]: order.charge?.status ? getStatusLabel(order.charge.status) : t('N/A'),
+                [t('Amount')]: order.charge?.totalAmount || 0
             }));
         } else if (department === 'pharmacy') {
-            filename = `Pharmacy_Revenue_Report_${startDate}_to_${endDate}.xlsx`;
+            filename = language === 'fr'
+                ? `Rapport_Revenus_Pharmacie_${startDate}_au_${endDate}.xlsx`
+                : `Pharmacy_Revenue_Report_${startDate}_to_${endDate}.xlsx`;
             worksheetData = reportData.prescriptions.map(rx => ({
-                'Date': new Date(rx.createdAt).toLocaleDateString(),
-                'Patient': rx.patient?.name || 'N/A',
-                'MRN': rx.patient?.mrn || 'N/A',
-                'Doctor': rx.doctor?.name || 'N/A',
-                'Medicines': rx.medicines.map(m => `${m.name}${m.buyOutside ? ' (Buy Outside)' : ''}`).join(', '),
-                'Status': rx.status,
-                'Payment Status': rx.charge?.status || 'N/A',
-                'Amount': rx.charge?.totalAmount || 0
+                [t('Date')]: new Date(rx.createdAt).toLocaleDateString(dateLocale),
+                [t('Patient')]: rx.patient?.name || t('N/A'),
+                [t('MRN')]: rx.patient?.mrn || t('N/A'),
+                [t('Doctor')]: rx.doctor?.name || t('N/A'),
+                [t('Medicines')]: rx.medicines.map(m => `${m.name}${m.buyOutside ? (language === 'fr' ? ' (Achat externe)' : ' (Buy Outside)') : ''}`).join(', '),
+                [t('Status')]: getStatusLabel(rx.status),
+                [t('Payment Status')]: rx.charge?.status ? getStatusLabel(rx.charge.status) : t('N/A'),
+                [t('Amount')]: rx.charge?.totalAmount || 0
             }));
         } else if (department === 'consultation') {
-            filename = `Consultation_Revenue_Report_${startDate}_to_${endDate}.xlsx`;
+            filename = language === 'fr'
+                ? `Rapport_Revenus_Consultation_${startDate}_au_${endDate}.xlsx`
+                : `Consultation_Revenue_Report_${startDate}_to_${endDate}.xlsx`;
             worksheetData = reportData.charges.map(charge => ({
-                'Date': new Date(charge.createdAt).toLocaleDateString(),
-                'Patient': charge.patient?.name || 'N/A',
-                'MRN': charge.patient?.mrn || 'N/A',
-                'Service': charge.charge?.name || 'N/A',
-                'Status': charge.status,
-                'Amount': charge.totalAmount
+                [t('Date')]: new Date(charge.createdAt).toLocaleDateString(dateLocale),
+                [t('Patient')]: charge.patient?.name || t('N/A'),
+                [t('MRN')]: charge.patient?.mrn || t('N/A'),
+                [t('Service')]: charge.charge?.name || t('N/A'),
+                [t('Status')]: getStatusLabel(charge.status),
+                [t('Amount')]: charge.totalAmount
             }));
         } else if (department === 'nurse-triage') {
-            filename = `Nurse_Triage_Revenue_Report_${startDate}_to_${endDate}.xlsx`;
+            filename = language === 'fr'
+                ? `Rapport_Revenus_Triage_Infirmier_${startDate}_au_${endDate}.xlsx`
+                : `Nurse_Triage_Revenue_Report_${startDate}_to_${endDate}.xlsx`;
             worksheetData = reportData.charges.map(charge => ({
-                'Date': new Date(charge.createdAt).toLocaleDateString(),
-                'Patient': charge.patient?.name || 'N/A',
-                'MRN': charge.patient?.mrn || 'N/A',
-                'Service': charge.charge?.name || 'N/A',
-                'Status': charge.status,
-                'Amount': charge.totalAmount
+                [t('Date')]: new Date(charge.createdAt).toLocaleDateString(dateLocale),
+                [t('Patient')]: charge.patient?.name || t('N/A'),
+                [t('MRN')]: charge.patient?.mrn || t('N/A'),
+                [t('Service')]: charge.charge?.name || t('N/A'),
+                [t('Status')]: getStatusLabel(charge.status),
+                [t('Amount')]: charge.totalAmount
             }));
         } else if (department === 'theatre') {
-            filename = `Theatre_Revenue_Report_${startDate}_to_${endDate}.xlsx`;
+            filename = language === 'fr'
+                ? `Rapport_Revenus_Bloc_Operatoire_${startDate}_au_${endDate}.xlsx`
+                : `Theatre_Revenue_Report_${startDate}_to_${endDate}.xlsx`;
             worksheetData = reportData.charges.map(charge => ({
-                'Date': new Date(charge.createdAt).toLocaleDateString(),
-                'Patient': charge.patient?.name || 'N/A',
-                'MRN': charge.patient?.mrn || 'N/A',
-                'Service': charge.charge?.name || 'N/A',
-                'Status': charge.status,
-                'Amount': charge.totalAmount
+                [t('Date')]: new Date(charge.createdAt).toLocaleDateString(dateLocale),
+                [t('Patient')]: charge.patient?.name || t('N/A'),
+                [t('MRN')]: charge.patient?.mrn || t('N/A'),
+                [t('Service')]: charge.charge?.name || t('N/A'),
+                [t('Status')]: getStatusLabel(charge.status),
+                [t('Amount')]: charge.totalAmount
             }));
         } else if (department === 'family') {
-            filename = `Family_Registration_Revenue_Report_${startDate}_to_${endDate}.xlsx`;
+            filename = language === 'fr'
+                ? `Rapport_Revenus_Inscription_Famille_${startDate}_au_${endDate}.xlsx`
+                : `Family_Registration_Revenue_Report_${startDate}_to_${endDate}.xlsx`;
             worksheetData = reportData.charges.map(charge => ({
-                'Date': new Date(charge.createdAt).toLocaleDateString(),
-                'Family Name': charge.patient?.name || 'N/A',
-                'Receipt #': charge.receiptNumber,
-                'Payment Method': charge.paymentMethod,
-                'Amount': charge.totalAmount
+                [t('Date')]: new Date(charge.createdAt).toLocaleDateString(dateLocale),
+                [t('Family Name')]: charge.patient?.name || t('N/A'),
+                [t('Receipt #')]: charge.receiptNumber,
+                [t('Payment Method')]: getPaymentMethodLabel(charge.paymentMethod),
+                [t('Amount')]: charge.totalAmount
             }));
         } else if (department === 'retainership') {
-            filename = `Retainership_Registration_Revenue_Report_${startDate}_to_${endDate}.xlsx`;
+            filename = language === 'fr'
+                ? `Rapport_Revenus_Inscription_Convention_${startDate}_au_${endDate}.xlsx`
+                : `Retainership_Registration_Revenue_Report_${startDate}_to_${endDate}.xlsx`;
             worksheetData = reportData.charges.map(charge => ({
-                'Date': new Date(charge.createdAt).toLocaleDateString(),
-                'Entity Name': charge.patient?.name || 'N/A',
-                'Receipt #': charge.receiptNumber,
-                'Payment Method': charge.paymentMethod,
-                'Amount': charge.totalAmount
+                [t('Date')]: new Date(charge.createdAt).toLocaleDateString(dateLocale),
+                [t('Entity Name')]: charge.patient?.name || t('N/A'),
+                [t('Receipt #')]: charge.receiptNumber,
+                [t('Payment Method')]: getPaymentMethodLabel(charge.paymentMethod),
+                [t('Amount')]: charge.totalAmount
             }));
         } else {
-            filename = `Overall_Revenue_Report_${startDate}_to_${endDate}.xlsx`;
+            filename = language === 'fr'
+                ? `Rapport_Revenus_Global_${startDate}_au_${endDate}.xlsx`
+                : `Overall_Revenue_Report_${startDate}_to_${endDate}.xlsx`;
             worksheetData = reportData.charges.map(charge => ({
-                'Date': new Date(charge.createdAt).toLocaleDateString(),
-                'Patient': charge.patient?.name || 'N/A',
-                'Type': charge.charge?.type || 'N/A',
-                'Service': charge.charge?.name || 'N/A',
-                'Quantity': charge.quantity,
-                'Status': charge.status,
-                'Amount': charge.totalAmount
+                [t('Date')]: new Date(charge.createdAt).toLocaleDateString(dateLocale),
+                [t('Patient')]: charge.patient?.name || t('N/A'),
+                [t('Type')]: charge.charge?.type ? getDepartmentLabel(charge.charge.type) : t('N/A'),
+                [t('Service')]: charge.charge?.name || t('N/A'),
+                [t('Quantity')]: charge.quantity,
+                [t('Status')]: getStatusLabel(charge.status),
+                [t('Amount')]: charge.totalAmount
             }));
         }
 
         const worksheet = XLSX.utils.json_to_sheet(worksheetData);
         const workbook = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(workbook, worksheet, 'Revenue Report');
+        XLSX.utils.book_append_sheet(workbook, worksheet, t('Revenue Report'));
 
         const excelBuffer = XLSX.write(workbook, { bookType: 'xlsx', type: 'array' });
         const data = new Blob([excelBuffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
         saveAs(data, filename);
 
-        toast.success('Report exported successfully!');
+        toast.success(t('Report exported successfully!'));
     };
 
     if (user?.role !== 'admin' && user?.role !== 'super_admin' && user?.role !== 'readonly_admin') {
         return (
             <Layout>
                 <div className="bg-red-50 border border-red-200 p-6 rounded">
-                    <h2 className="text-xl font-bold text-red-800">Access Denied</h2>
-                    <p className="text-red-600">You do not have permission to access revenue reports.</p>
+                    <h2 className="text-xl font-bold text-red-800">{t('Access Denied')}</h2>
+                    <p className="text-red-600">{t('You do not have permission to access revenue reports.')}</p>
                 </div>
             </Layout>
         );
@@ -273,35 +361,35 @@ const RevenueReports = () => {
                 {/* Header */}
                 <div className="bg-gradient-to-r from-green-600 to-blue-600 text-white p-6 rounded-lg shadow-lg">
                     <h1 className="text-3xl font-bold mb-2 flex items-center gap-3">
-                        <FaChartLine /> Revenue Reports
+                        <FaChartLine /> {t('Revenue Reports')}
                     </h1>
-                    <p className="text-green-100">Generate detailed revenue reports by department and date range</p>
+                    <p className="text-green-100">{t('Generate detailed revenue reports by department and date range')}</p>
                 </div>
 
                 {/* Filters */}
                 <div className="bg-white p-6 rounded-lg shadow">
-                    <h3 className="text-xl font-bold mb-4">Report Filters</h3>
+                    <h3 className="text-xl font-bold mb-4">{t('Report Filters')}</h3>
                     <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                         <div>
-                            <label className="block text-sm font-semibold mb-2">Department</label>
+                            <label className="block text-sm font-semibold mb-2">{t('Department')}</label>
                             <select
                                 className="w-full border p-2 rounded"
                                 value={department}
                                 onChange={(e) => setDepartment(e.target.value)}
                             >
-                                <option value="overall">Overall Hospital</option>
-                                <option value="lab">Laboratory</option>
-                                <option value="radiology">Radiology</option>
-                                <option value="pharmacy">Pharmacy</option>
-                                <option value="consultation">Consultation</option>
-                                <option value="nurse-triage">Nursing / Triage</option>
-                                <option value="theatre">Theatre</option>
-                                <option value="family">Family Registration</option>
-                                <option value="retainership">Retainership Registration</option>
+                                <option value="overall">{t('Overall Hospital')}</option>
+                                <option value="lab">{t('Laboratory')}</option>
+                                <option value="radiology">{t('Radiology')}</option>
+                                <option value="pharmacy">{t('Pharmacy')}</option>
+                                <option value="consultation">{t('Consultation')}</option>
+                                <option value="nurse-triage">{t('Nursing / Triage')}</option>
+                                <option value="theatre">{t('Theatre')}</option>
+                                <option value="family">{t('Family Registration')}</option>
+                                <option value="retainership">{t('Retainership Registration')}</option>
                             </select>
                         </div>
                         <div>
-                            <label className="block text-sm font-semibold mb-2">Start Date</label>
+                            <label className="block text-sm font-semibold mb-2">{t('Start Date')}</label>
                             <input
                                 type="date"
                                 className="w-full border p-2 rounded"
@@ -310,7 +398,7 @@ const RevenueReports = () => {
                             />
                         </div>
                         <div>
-                            <label className="block text-sm font-semibold mb-2">End Date</label>
+                            <label className="block text-sm font-semibold mb-2">{t('End Date')}</label>
                             <input
                                 type="date"
                                 className="w-full border p-2 rounded"
@@ -324,7 +412,7 @@ const RevenueReports = () => {
                                 disabled={!reportData}
                                 className="w-full bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700 disabled:bg-gray-400 flex items-center justify-center gap-2"
                             >
-                                <FaDownload /> Export Excel
+                                <FaDownload /> {t('Export Excel')}
                             </button>
                         </div>
                     </div>
@@ -340,9 +428,9 @@ const RevenueReports = () => {
                             <div className="relative overflow-hidden bg-gradient-to-br from-emerald-500 to-green-700 text-white p-5 rounded-xl shadow-lg hover:shadow-xl transition-shadow duration-300">
                                 <div className="flex justify-between items-start">
                                     <div>
-                                        <p className="text-emerald-100 text-xs font-semibold uppercase tracking-wider mb-1">Total Revenue</p>
+                                        <p className="text-emerald-100 text-xs font-semibold uppercase tracking-wider mb-1">{t('Total Revenue')}</p>
                                         <p className="text-2xl font-extrabold">₦{reportData.summary?.totalRevenue?.toLocaleString() || 0}</p>
-                                        <p className="text-emerald-200 text-xs mt-2 font-medium">Collected payments</p>
+                                        <p className="text-emerald-200 text-xs mt-2 font-medium">{t('Collected payments')}</p>
                                     </div>
                                     <div className="bg-white bg-opacity-20 p-3 rounded-full">
                                         <FaMoneyBillWave className="text-2xl text-white" />
@@ -360,9 +448,9 @@ const RevenueReports = () => {
                             >
                                 <div className="flex justify-between items-start">
                                     <div>
-                                        <p className="text-yellow-100 text-xs font-semibold uppercase tracking-wider mb-1">HMO Pending</p>
+                                        <p className="text-yellow-100 text-xs font-semibold uppercase tracking-wider mb-1">{t('HMO Pending')}</p>
                                         <p className="text-2xl font-extrabold">₦{reportData.summary?.pendingInsuranceRevenue?.toLocaleString() || 0}</p>
-                                        <p className="text-yellow-100 text-xs mt-2 font-medium">Insurance portion unpaid</p>
+                                        <p className="text-yellow-100 text-xs mt-2 font-medium">{t('Insurance portion unpaid')}</p>
                                     </div>
                                     <div className="bg-white bg-opacity-20 p-3 rounded-full">
                                         <FaHandshake className="text-2xl text-white" />
@@ -380,9 +468,9 @@ const RevenueReports = () => {
                             >
                                 <div className="flex justify-between items-start">
                                     <div>
-                                        <p className="text-orange-100 text-xs font-semibold uppercase tracking-wider mb-1">Patient Pending</p>
+                                        <p className="text-orange-100 text-xs font-semibold uppercase tracking-wider mb-1">{t('Patient Pending')}</p>
                                         <p className="text-2xl font-extrabold">₦{reportData.summary?.pendingPatientRevenue?.toLocaleString() || 0}</p>
-                                        <p className="text-orange-100 text-xs mt-2 font-medium">Awaiting patient payment</p>
+                                        <p className="text-orange-100 text-xs mt-2 font-medium">{t('Awaiting patient payment')}</p>
                                     </div>
                                     <div className="bg-white bg-opacity-20 p-3 rounded-full">
                                         <FaUserInjured className="text-2xl text-white" />
@@ -397,9 +485,9 @@ const RevenueReports = () => {
                             <div className="relative overflow-hidden bg-gradient-to-br from-red-400 to-rose-600 text-white p-5 rounded-xl shadow-lg hover:shadow-xl transition-shadow duration-300">
                                 <div className="flex justify-between items-start">
                                     <div>
-                                        <p className="text-red-100 text-xs font-semibold uppercase tracking-wider mb-1">HMO Paid Claims</p>
+                                        <p className="text-red-100 text-xs font-semibold uppercase tracking-wider mb-1">{t('HMO Paid Claims')}</p>
                                         <p className="text-2xl font-extrabold">₦{reportData.summary?.pendingHMOAmount?.toLocaleString() || 0}</p>
-                                        <p className="text-red-100 text-xs mt-2 font-medium">Awaiting HMO reimbursement</p>
+                                        <p className="text-red-100 text-xs mt-2 font-medium">{t('Awaiting HMO reimbursement')}</p>
                                     </div>
                                     <div className="bg-white bg-opacity-20 p-3 rounded-full">
                                         <FaFileInvoiceDollar className="text-2xl text-white" />
@@ -414,15 +502,15 @@ const RevenueReports = () => {
                             <div className="relative overflow-hidden bg-gradient-to-br from-violet-500 to-purple-700 text-white p-5 rounded-xl shadow-lg hover:shadow-xl transition-shadow duration-300">
                                 <div className="flex justify-between items-start">
                                     <div className="flex-1">
-                                        <p className="text-purple-100 text-xs font-semibold uppercase tracking-wider mb-1">Total Deposits</p>
+                                        <p className="text-purple-100 text-xs font-semibold uppercase tracking-wider mb-1">{t('Total Deposits')}</p>
                                         <p className="text-2xl font-extrabold">₦{(totalPatientDeposits + totalRetainershipBalance).toLocaleString()}</p>
                                         <div className="mt-2 pt-2 border-t border-purple-400 border-opacity-50 space-y-1">
                                             <div className="flex justify-between text-xs text-purple-200">
-                                                <span>Patients</span>
+                                                <span>{t('Patients')}</span>
                                                 <span className="font-semibold">₦{totalPatientDeposits.toLocaleString()}</span>
                                             </div>
                                             <div className="flex justify-between text-xs text-purple-200">
-                                                <span>Retainership</span>
+                                                <span>{t('Retainership')}</span>
                                                 <span className="font-semibold">₦{totalRetainershipBalance.toLocaleString()}</span>
                                             </div>
                                         </div>
@@ -445,9 +533,9 @@ const RevenueReports = () => {
                             >
                                 <div className="flex justify-between items-start">
                                     <div>
-                                        <p className="text-cyan-100 text-xs font-semibold uppercase tracking-wider mb-1">External Purchase</p>
+                                        <p className="text-cyan-100 text-xs font-semibold uppercase tracking-wider mb-1">{t('External Purchase')}</p>
                                         <p className="text-2xl font-extrabold">₦{reportData.summary?.externalRevenue?.toLocaleString() || 0}</p>
-                                        <p className="text-cyan-200 text-xs mt-2 font-medium">Walk-in / Standalone services &rarr; click for details</p>
+                                        <p className="text-cyan-200 text-xs mt-2 font-medium">{t('Walk-in / Standalone services')} &rarr; {t('click for details')}</p>
                                     </div>
                                     <div className="bg-white bg-opacity-20 p-3 rounded-full">
                                         <FaStore className="text-2xl text-white" />
@@ -489,12 +577,12 @@ const RevenueReports = () => {
                                         <div className="bg-gradient-to-r from-cyan-600 to-teal-700 px-6 py-4 rounded-t-2xl flex justify-between items-center">
                                             <div>
                                                 <h3 className="text-white font-bold text-lg flex items-center gap-2">
-                                                    <FaStore /> External Purchase Details
+                                                    <FaStore /> {t('External Purchase Details')}
                                                 </h3>
                                                 <p className="text-cyan-200 text-xs mt-0.5 flex items-center gap-2">
-                                                    <span>Walk-in and Standalone service transactions</span>
+                                                    <span>{t('Walk-in and Standalone service transactions')}</span>
                                                     <span className="bg-white bg-opacity-10 px-1.5 py-0.5 rounded border border-white border-opacity-10 font-medium">
-                                                        <FaCalendar className="inline mr-1 opacity-70" /> {new Date(startDate).toLocaleDateString()} - {new Date(endDate).toLocaleDateString()}
+                                                        <FaCalendar className="inline mr-1 opacity-70" /> {new Date(startDate).toLocaleDateString(dateLocale)} - {new Date(endDate).toLocaleDateString(dateLocale)}
                                                     </span>
                                                 </p>
                                             </div>
@@ -504,20 +592,20 @@ const RevenueReports = () => {
                                         {/* Filters + Total */}
                                         <div className="px-6 py-3 bg-gray-50 border-b flex flex-col sm:flex-row sm:items-center gap-3">
                                             <div className="flex-1">
-                                                <label className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1 block">Filter by Cashier</label>
+                                                <label className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1 block">{t('Filter by Cashier')}</label>
                                                 <select
                                                     value={externalCashierFilter}
                                                     onChange={e => setExternalCashierFilter(e.target.value)}
                                                     className="w-full border border-gray-300 rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-cyan-500 outline-none"
                                                 >
-                                                    <option value="">All Cashiers</option>
+                                                    <option value="">{t('All Cashiers')}</option>
                                                     {allCashiers.map(c => (
                                                         <option key={c._id} value={c._id}>{c.name}</option>
                                                     ))}
                                                 </select>
                                             </div>
                                             <div className="bg-teal-50 border border-teal-200 rounded-xl px-4 py-2 text-center min-w-[140px]">
-                                                <p className="text-teal-600 text-xs font-semibold uppercase">Total Collected</p>
+                                                <p className="text-teal-600 text-xs font-semibold uppercase">{t('Total Collected')}</p>
                                                 <p className="text-teal-800 text-xl font-extrabold">₦{filteredTotal.toLocaleString()}</p>
                                             </div>
                                         </div>
@@ -527,29 +615,29 @@ const RevenueReports = () => {
                                             <table className="w-full text-sm">
                                                 <thead className="bg-gray-100 sticky top-0">
                                                     <tr>
-                                                        <th className="text-left px-4 py-2 text-gray-600 font-semibold">Date</th>
-                                                        <th className="text-left px-4 py-2 text-gray-600 font-semibold">Patient</th>
-                                                        <th className="text-left px-4 py-2 text-gray-600 font-semibold">Service / Drug</th>
-                                                        <th className="text-left px-4 py-2 text-gray-600 font-semibold">Cashier</th>
-                                                        <th className="text-right px-4 py-2 text-gray-600 font-semibold">Amount</th>
-                                                        <th className="text-center px-4 py-2 text-gray-600 font-semibold">Status</th>
+                                                        <th className="text-left px-4 py-2 text-gray-600 font-semibold">{t('Date')}</th>
+                                                        <th className="text-left px-4 py-2 text-gray-600 font-semibold">{t('Patient')}</th>
+                                                        <th className="text-left px-4 py-2 text-gray-600 font-semibold">{t('Service / Drug')}</th>
+                                                        <th className="text-left px-4 py-2 text-gray-600 font-semibold">{t('Cashier')}</th>
+                                                        <th className="text-right px-4 py-2 text-gray-600 font-semibold">{t('Amount')}</th>
+                                                        <th className="text-center px-4 py-2 text-gray-600 font-semibold">{t('Status')}</th>
                                                     </tr>
                                                 </thead>
                                                 <tbody>
                                                     {filtered.length === 0 ? (
                                                         <tr>
-                                                            <td colSpan={6} className="text-center py-8 text-gray-400">No external transactions found</td>
+                                                            <td colSpan={6} className="text-center py-8 text-gray-400">{t('No external transactions found')}</td>
                                                         </tr>
                                                     ) : filtered.map((item, idx) => (
                                                         <tr key={item._id || idx} className="border-b hover:bg-gray-50 transition-colors">
-                                                            <td className="px-4 py-2 text-gray-500 whitespace-nowrap">{new Date(item.createdAt).toLocaleDateString()}</td>
+                                                            <td className="px-4 py-2 text-gray-500 whitespace-nowrap">{new Date(item.createdAt).toLocaleDateString(dateLocale)}</td>
                                                             <td className="px-4 py-2 font-medium text-gray-800">{item.patient?.name || '—'}</td>
                                                             <td className="px-4 py-2 text-gray-600 max-w-[160px] truncate" title={item.testName}>{item.testName || '—'}</td>
-                                                            <td className="px-4 py-2 text-gray-600">{item.cashier?.name || <span className="text-gray-300 italic">Uncollected</span>}</td>
+                                                            <td className="px-4 py-2 text-gray-600">{item.cashier?.name || <span className="text-gray-300 italic">{t('Uncollected')}</span>}</td>
                                                             <td className="px-4 py-2 text-right font-semibold">₦{(item.amount || 0).toLocaleString()}</td>
                                                             <td className="px-4 py-2 text-center">
                                                                 <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${item.status === 'paid' ? 'bg-green-100 text-green-700' : 'bg-orange-100 text-orange-700'
-                                                                    }`}>{item.status || 'pending'}</span>
+                                                                    }`}>{getStatusLabel(item.status || 'pending')}</span>
                                                             </td>
                                                         </tr>
                                                     ))}
@@ -559,8 +647,8 @@ const RevenueReports = () => {
 
                                         {/* Footer */}
                                         <div className="px-6 py-3 bg-gray-50 rounded-b-2xl border-t flex justify-between items-center text-xs text-gray-500">
-                                            <span>{filtered.length} transaction{filtered.length !== 1 ? 's' : ''}</span>
-                                            <button onClick={() => setShowExternalModal(false)} className="bg-gray-200 hover:bg-gray-300 text-gray-700 px-4 py-1.5 rounded-lg font-medium transition-colors">Close</button>
+                                            <span>{filtered.length} {filtered.length !== 1 ? t('transactions') : t('transaction')}</span>
+                                            <button onClick={() => setShowExternalModal(false)} className="bg-gray-200 hover:bg-gray-300 text-gray-700 px-4 py-1.5 rounded-lg font-medium transition-colors">{t('Close')}</button>
                                         </div>
                                     </div>
                                 </div>
@@ -570,8 +658,8 @@ const RevenueReports = () => {
                         {department === 'overall' && reportData.byDepartment && (
                             <div className="bg-white rounded-xl shadow-lg overflow-hidden">
                                 <div className="bg-gradient-to-r from-gray-800 to-gray-700 px-6 py-4">
-                                    <h3 className="text-white font-bold text-lg tracking-wide">Revenue by Department</h3>
-                                    <p className="text-gray-400 text-xs mt-0.5">Breakdown across all hospital departments</p>
+                                    <h3 className="text-white font-bold text-lg tracking-wide">{t('Revenue by Department')}</h3>
+                                    <p className="text-gray-400 text-xs mt-0.5">{t('Breakdown across all hospital departments')}</p>
                                 </div>
                                 <div className="p-6 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-4">
                                     {Object.entries(reportData.byDepartment).map(([dept, data], idx) => {
@@ -587,10 +675,12 @@ const RevenueReports = () => {
                                         return (
                                             <div key={dept} className={`relative overflow-hidden bg-gradient-to-br ${color} text-white p-4 rounded-xl shadow hover:shadow-lg transition-all duration-300 hover:-translate-y-0.5`}>
                                                 <p className="text-white text-opacity-80 text-xs font-semibold uppercase tracking-wider mb-2 capitalize">
-                                                    {dept === 'retainership' ? 'Retainership Reg.' : dept}
+                                                    {getDepartmentLabel(dept)}
                                                 </p>
                                                 <p className="text-xl font-extrabold">₦{data.revenue?.toLocaleString() || 0}</p>
-                                                <p className="text-white text-opacity-70 text-xs mt-1">{data.count} items</p>
+                                                <p className="text-white text-opacity-70 text-xs mt-1">
+                                                    {language === 'fr' ? `${data.count} ${data.count === 1 ? 'élément' : 'éléments'}` : `${data.count} items`}
+                                                </p>
                                             </div>
                                         );
                                     })}
@@ -602,15 +692,17 @@ const RevenueReports = () => {
                         {(department === 'lab' && reportData.byTestType) && (
                             <div className="bg-white rounded-xl shadow-lg overflow-hidden">
                                 <div className="bg-gradient-to-r from-blue-800 to-blue-700 px-6 py-4">
-                                    <h3 className="text-white font-bold text-lg">Revenue by Test Type</h3>
-                                    <p className="text-blue-300 text-xs mt-0.5">Lab test revenue breakdown</p>
+                                    <h3 className="text-white font-bold text-lg">{t('Revenue by Test Type')}</h3>
+                                    <p className="text-blue-300 text-xs mt-0.5">{t('Lab test revenue breakdown')}</p>
                                 </div>
                                 <div className="p-6 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
                                     {Object.entries(reportData.byTestType).map(([test, data]) => (
                                         <div key={test} className="bg-gradient-to-br from-blue-50 to-blue-100 border border-blue-200 p-4 rounded-xl hover:shadow-md transition-all duration-200 hover:-translate-y-0.5">
                                             <p className="text-blue-800 text-xs font-bold uppercase tracking-wide mb-2 truncate" title={test}>{test}</p>
                                             <p className="text-2xl font-extrabold text-blue-700">₦{data.revenue?.toLocaleString() || 0}</p>
-                                            <p className="text-blue-500 text-xs mt-1">{data.count} tests</p>
+                                            <p className="text-blue-500 text-xs mt-1">
+                                                {language === 'fr' ? `${data.count} ${data.count === 1 ? 'analyse' : 'analyses'}` : `${data.count} tests`}
+                                            </p>
                                             <div className="mt-2 pt-2 border-t border-blue-200 flex justify-between text-xs text-blue-400">
                                                 <span className="text-green-600 font-semibold">✓ {data.paid}</span>
                                                 <span className="text-orange-500 font-semibold">⏳ {data.pending}</span>
@@ -625,15 +717,17 @@ const RevenueReports = () => {
                         {(department === 'radiology' && reportData.byScanType) && (
                             <div className="bg-white rounded-xl shadow-lg overflow-hidden">
                                 <div className="bg-gradient-to-r from-indigo-800 to-indigo-700 px-6 py-4">
-                                    <h3 className="text-white font-bold text-lg">Revenue by Scan Type</h3>
-                                    <p className="text-indigo-300 text-xs mt-0.5">Radiology scan revenue breakdown</p>
+                                    <h3 className="text-white font-bold text-lg">{t('Revenue by Scan Type')}</h3>
+                                    <p className="text-indigo-300 text-xs mt-0.5">{t('Radiology scan revenue breakdown')}</p>
                                 </div>
                                 <div className="p-6 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
                                     {Object.entries(reportData.byScanType).map(([scan, data]) => (
                                         <div key={scan} className="bg-gradient-to-br from-indigo-50 to-indigo-100 border border-indigo-200 p-4 rounded-xl hover:shadow-md transition-all duration-200 hover:-translate-y-0.5">
                                             <p className="text-indigo-800 text-xs font-bold uppercase tracking-wide mb-2 truncate" title={scan}>{scan}</p>
                                             <p className="text-2xl font-extrabold text-indigo-700">₦{data.revenue?.toLocaleString() || 0}</p>
-                                            <p className="text-indigo-500 text-xs mt-1">{data.count} scans</p>
+                                            <p className="text-indigo-500 text-xs mt-1">
+                                                {language === 'fr' ? `${data.count} ${data.count === 1 ? 'examen' : 'examens'}` : `${data.count} scans`}
+                                            </p>
                                             <div className="mt-2 pt-2 border-t border-indigo-200 flex justify-between text-xs">
                                                 <span className="text-green-600 font-semibold">✓ {data.paid}</span>
                                                 <span className="text-orange-500 font-semibold">⏳ {data.pending}</span>
@@ -648,8 +742,8 @@ const RevenueReports = () => {
                         {(department === 'pharmacy' && reportData.byDrug) && (
                             <div className="bg-white rounded-xl shadow-lg overflow-hidden">
                                 <div className="bg-gradient-to-r from-purple-800 to-purple-700 px-6 py-4">
-                                    <h3 className="text-white font-bold text-lg">Top Dispensed Drugs</h3>
-                                    <p className="text-purple-300 text-xs mt-0.5">Most prescribed medications by quantity</p>
+                                    <h3 className="text-white font-bold text-lg">{t('Top Dispensed Drugs')}</h3>
+                                    <p className="text-purple-300 text-xs mt-0.5">{t('Most prescribed medications by quantity')}</p>
                                 </div>
                                 <div className="p-6 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
                                     {Object.entries(reportData.byDrug)
@@ -659,8 +753,10 @@ const RevenueReports = () => {
                                             <div key={drug} className="bg-gradient-to-br from-purple-50 to-violet-100 border border-purple-200 p-4 rounded-xl hover:shadow-md transition-all duration-200 hover:-translate-y-0.5">
                                                 <p className="text-purple-800 text-xs font-bold uppercase tracking-wide mb-2 truncate" title={drug}>{drug}</p>
                                                 <p className="text-3xl font-extrabold text-purple-700">{data.totalQuantity}</p>
-                                                <p className="text-purple-500 text-xs mt-1">Total Qty</p>
-                                                <p className="text-purple-400 text-xs mt-2 pt-1 border-t border-purple-200">{data.count} prescriptions</p>
+                                                <p className="text-purple-500 text-xs mt-1">{t('Total Qty')}</p>
+                                                <p className="text-purple-400 text-xs mt-2 pt-1 border-t border-purple-200">
+                                                    {language === 'fr' ? `${data.count} ${data.count === 1 ? 'ordonnance' : 'ordonnances'}` : `${data.count} prescriptions`}
+                                                </p>
                                             </div>
                                         ))}
                                 </div>
@@ -671,15 +767,17 @@ const RevenueReports = () => {
                         {(department === 'consultation' && reportData.byService) && (
                             <div className="bg-white rounded-xl shadow-lg overflow-hidden">
                                 <div className="bg-gradient-to-r from-teal-700 to-teal-600 px-6 py-4">
-                                    <h3 className="text-white font-bold text-lg">Revenue by Service</h3>
-                                    <p className="text-teal-200 text-xs mt-0.5">Consultation revenue breakdown</p>
+                                    <h3 className="text-white font-bold text-lg">{t('Revenue by Service')}</h3>
+                                    <p className="text-teal-200 text-xs mt-0.5">{t('Consultation revenue breakdown')}</p>
                                 </div>
                                 <div className="p-6 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
                                     {Object.entries(reportData.byService).map(([service, data]) => (
                                         <div key={service} className="bg-gradient-to-br from-teal-50 to-cyan-100 border border-teal-200 p-4 rounded-xl hover:shadow-md transition-all duration-200 hover:-translate-y-0.5">
                                             <p className="text-teal-800 text-xs font-bold uppercase tracking-wide mb-2 truncate" title={service}>{service}</p>
                                             <p className="text-2xl font-extrabold text-teal-700">₦{data.revenue?.toLocaleString() || 0}</p>
-                                            <p className="text-teal-500 text-xs mt-1">{data.count} consultations</p>
+                                            <p className="text-teal-500 text-xs mt-1">
+                                                {language === 'fr' ? `${data.count} ${data.count === 1 ? 'consultation' : 'consultations'}` : `${data.count} consultations`}
+                                            </p>
                                             <div className="mt-2 pt-2 border-t border-teal-200 flex justify-between text-xs">
                                                 <span className="text-green-600 font-semibold">✓ {data.paid}</span>
                                                 <span className="text-orange-500 font-semibold">⏳ {data.pending}</span>
@@ -695,8 +793,8 @@ const RevenueReports = () => {
                         <div className="bg-gray-100 rounded-full w-24 h-24 flex items-center justify-center mx-auto mb-4">
                             <FaCalendar className="text-4xl text-gray-400" />
                         </div>
-                        <h3 className="text-xl font-bold text-gray-700 mb-2">No Report Data</h3>
-                        <p className="text-gray-500">Select a date range above to generate your revenue report</p>
+                        <h3 className="text-xl font-bold text-gray-700 mb-2">{t('No Report Data')}</h3>
+                        <p className="text-gray-500">{t('Select a date range above to generate your revenue report')}</p>
                     </div>
                 )}
 
@@ -706,8 +804,10 @@ const RevenueReports = () => {
                         <div className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl overflow-hidden animate-in fade-in zoom-in duration-200">
                             <div className={`p-6 flex justify-between items-center text-white bg-gradient-to-r ${pendingModalType === 'hmo' ? 'from-amber-500 to-yellow-600' : 'from-orange-500 to-orange-600'}`}>
                                 <div>
-                                    <h3 className="text-xl font-bold">List of Pending {pendingModalType === 'hmo' ? 'HMO' : 'Patient'} Fees</h3>
-                                    <p className="text-sm opacity-90">Total: ₦{pendingItems.reduce((sum, item) => sum + (pendingModalType === 'hmo' ? item.hmoPortion : (item.patientPortion || item.totalAmount)), 0).toLocaleString()}</p>
+                                    <h3 className="text-xl font-bold">
+                                        {pendingModalType === 'hmo' ? t('List of Pending HMO Fees') : t('List of Pending Patient Fees')}
+                                    </h3>
+                                    <p className="text-sm opacity-90">{t('Total')}: ₦{pendingItems.reduce((sum, item) => sum + (pendingModalType === 'hmo' ? item.hmoPortion : (item.patientPortion || item.totalAmount)), 0).toLocaleString()}</p>
                                 </div>
                                 <button onClick={() => setShowPendingModal(false)} className="bg-white bg-opacity-20 hover:bg-opacity-30 p-2 rounded-full transition-colors">
                                     <FaTimes />
@@ -716,30 +816,30 @@ const RevenueReports = () => {
                             <div className="p-6 overflow-x-auto max-h-[60vh]">
                                 {pendingItems.length === 0 ? (
                                     <div className="text-center py-12 text-gray-500">
-                                        <p>No pending {pendingModalType} fees found for this period.</p>
+                                        <p>{pendingModalType === 'hmo' ? t('No pending HMO fees found for this period.') : t('No pending patient fees found for this period.')}</p>
                                     </div>
                                 ) : (
                                     <table className="w-full text-left">
                                         <thead className="bg-gray-50 text-gray-700 uppercase text-xs font-bold border-b">
                                             <tr>
-                                                <th className="px-4 py-3">Date</th>
-                                                <th className="px-4 py-3">Patient</th>
-                                                <th className="px-4 py-3">Item Name</th>
-                                                <th className="px-4 py-3 text-right">Amount (₦)</th>
-                                                <th className="px-4 py-3 text-center">Action</th>
+                                                <th className="px-4 py-3">{t('Date')}</th>
+                                                <th className="px-4 py-3">{t('Patient')}</th>
+                                                <th className="px-4 py-3">{t('Item Name')}</th>
+                                                <th className="px-4 py-3 text-right">{t('Amount (₦)')}</th>
+                                                <th className="px-4 py-3 text-center">{t('Action')}</th>
                                             </tr>
                                         </thead>
                                         <tbody className="divide-y divide-gray-100">
                                             {pendingItems.map((item) => (
                                                 <tr key={item._id} className="hover:bg-gray-50 transition-colors">
                                                     <td className="px-4 py-3 text-sm text-gray-600">
-                                                        {new Date(item.createdAt).toLocaleDateString()}
+                                                        {new Date(item.createdAt).toLocaleDateString(dateLocale)}
                                                     </td>
                                                     <td className="px-4 py-3 font-medium text-gray-800">
-                                                        {item.patient?.name || 'Unknown'}
+                                                        {item.patient?.name || t('Unknown')}
                                                     </td>
                                                     <td className="px-4 py-3 text-sm">
-                                                        <span className="bg-gray-100 text-gray-700 px-2 py-0.5 rounded text-xs mr-2">{item.itemType || 'Charge'}</span>
+                                                        <span className="bg-gray-100 text-gray-700 px-2 py-0.5 rounded text-xs mr-2">{item.itemType ? getDepartmentLabel(item.itemType) : t('Charge')}</span>
                                                         {item.itemName || item.charge?.name}
                                                     </td>
                                                     <td className="px-4 py-3 text-right font-bold text-gray-900">
@@ -750,7 +850,7 @@ const RevenueReports = () => {
                                                             <button
                                                                 onClick={() => handleRemoveCharge(item._id)}
                                                                 className="text-red-500 hover:text-red-700 p-2 rounded hover:bg-red-50 transition-all"
-                                                                title="Remove pending charge"
+                                                                title={t('Remove pending charge')}
                                                             >
                                                                 <FaTrash />
                                                             </button>
@@ -767,7 +867,7 @@ const RevenueReports = () => {
                                     onClick={() => setShowPendingModal(false)}
                                     className="bg-gray-200 hover:bg-gray-300 text-gray-800 px-6 py-2 rounded-lg font-semibold transition-colors"
                                 >
-                                    Close
+                                    {t('Close')}
                                 </button>
                             </div>
                         </div>

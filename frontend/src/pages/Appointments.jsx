@@ -2,6 +2,7 @@ import { useState, useEffect, useContext } from 'react';
 import axios from 'axios';
 import { AppContext } from '../context/AppContext';
 import AuthContext from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import Layout from '../components/Layout';
 import AppointmentModal from '../components/AppointmentModal';
 import LoadingOverlay from '../components/loadingOverlay';
@@ -11,6 +12,7 @@ import { toast } from 'react-toastify';
 const Appointments = () => {
     const { user } = useContext(AuthContext);
     const { backendUrl } = useContext(AppContext);
+    const { language, t } = useLanguage();
     const [appointments, setAppointments] = useState([]);
     const [loading, setLoading] = useState(false);
     const [showModal, setShowModal] = useState(false);
@@ -63,24 +65,48 @@ const Appointments = () => {
             setAppointments(data);
         } catch (error) {
             console.error(error);
-            toast.error('Error fetching appointments');
+            toast.error(t('Error fetching appointments'));
         } finally {
             setLoading(false);
         }
     };
 
+    const formatAppointmentType = (type) => {
+        if (!type) return '';
+        const map = {
+            checkup: 'Checkup',
+            'follow-up': 'Follow-up',
+            emergency: 'Emergency'
+        };
+        return t(map[type.toLowerCase()] || type);
+    };
+
+    const formatAppointmentStatus = (status) => {
+        if (!status) return '';
+        return t(status === 'No-show' ? 'No Show' : status);
+    };
+
     const handleStatusUpdate = async (id, status) => {
-        if (!window.confirm(`Are you sure you want to mark this appointment as ${status}?`)) return;
+        const statusLabel = formatAppointmentStatus(status);
+        if (!window.confirm(
+            language === 'fr'
+                ? `Êtes-vous sûr de vouloir marquer ce rendez-vous comme « ${statusLabel} » ?`
+                : `Are you sure you want to mark this appointment as ${status}?`
+        )) return;
 
         try {
             setLoading(true);
             const config = { headers: { Authorization: `Bearer ${user.token}` } };
             await axios.put(`${backendUrl}/api/appointments/${id}/status`, { status }, config);
-            toast.success(`Appointment marked as ${status}`);
+            toast.success(
+                language === 'fr'
+                    ? `Rendez-vous marqué comme ${statusLabel}`
+                    : `Appointment marked as ${status}`
+            );
             fetchAppointments();
         } catch (error) {
             console.error(error);
-            toast.error('Error updating status');
+            toast.error(t('Error updating status'));
         } finally {
             setLoading(false);
         }
@@ -101,19 +127,19 @@ const Appointments = () => {
             {loading && <LoadingOverlay />}
 
             <div className="flex justify-between items-center mb-6">
-                <h1 className="text-2xl font-bold text-gray-800">Appointments</h1>
+                <h1 className="text-2xl font-bold text-gray-800">{t('Appointments')}</h1>
                 <button
                     onClick={() => setShowModal(true)}
                     className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 flex items-center gap-2"
                 >
-                    <FaCalendarPlus /> New Appointment
+                    <FaCalendarPlus /> {t('New Appointment')}
                 </button>
             </div>
 
             {/* Filters */}
             <div className="bg-white p-4 rounded-lg shadow mb-6 flex flex-wrap gap-4 items-end">
                 <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Date</label>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">{t('Date')}</label>
                     <input
                         type="date"
                         className="border p-2 rounded"
@@ -123,13 +149,13 @@ const Appointments = () => {
                 </div>
                 {user.role !== 'doctor' && (
                     <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Doctor</label>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">{t('Doctor')}</label>
                         <select
                             className="border p-2 rounded w-48"
                             value={filterDoctor}
                             onChange={(e) => setFilterDoctor(e.target.value)}
                         >
-                            <option value="">All Doctors</option>
+                            <option value="">{t('All Doctors')}</option>
                             {doctors.map(doc => (
                                 <option key={doc._id} value={doc._id}>{doc.name}</option>
                             ))}
@@ -137,17 +163,17 @@ const Appointments = () => {
                     </div>
                 )}
                 <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Status</label>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">{t('Status')}</label>
                     <select
                         className="border p-2 rounded w-48"
                         value={filterStatus}
                         onChange={(e) => setFilterStatus(e.target.value)}
                     >
-                        <option value="">All Statuses</option>
-                        <option value="Scheduled">Scheduled</option>
-                        <option value="Completed">Completed</option>
-                        <option value="Cancelled">Cancelled</option>
-                        <option value="No-show">No Show</option>
+                        <option value="">{t('All Statuses')}</option>
+                        <option value="Scheduled">{t('Scheduled')}</option>
+                        <option value="Completed">{t('Completed')}</option>
+                        <option value="Cancelled">{t('Cancelled')}</option>
+                        <option value="No-show">{t('No Show')}</option>
                     </select>
                 </div>
                 <button
@@ -158,7 +184,7 @@ const Appointments = () => {
                     }}
                     className="text-gray-500 hover:text-gray-700 pb-2"
                 >
-                    Clear Filters
+                    {t('Clear Filters')}
                 </button>
             </div>
 
@@ -167,13 +193,13 @@ const Appointments = () => {
                 <table className="min-w-full divide-y divide-gray-200">
                     <thead className="bg-gray-50">
                         <tr>
-                            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
-                            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Time</th>
-                            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Patient</th>
-                            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Doctor</th>
-                            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Type / Reason</th>
-                            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
-                            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('Date')}</th>
+                            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('Time')}</th>
+                            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('Patient')}</th>
+                            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('Doctor')}</th>
+                            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('Type / Reason')}</th>
+                            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('Status')}</th>
+                            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{t('Actions')}</th>
                         </tr>
                     </thead>
                     <tbody className="bg-white divide-y divide-gray-200">
@@ -181,7 +207,7 @@ const Appointments = () => {
                             appointments.map((app) => (
                                 <tr key={app._id} className="hover:bg-gray-50">
                                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                                        {new Date(app.date).toLocaleDateString()}
+                                        {new Date(app.date).toLocaleDateString(language === 'fr' ? 'fr-FR' : 'en-GB')}
                                     </td>
                                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                                         {app.time}
@@ -204,12 +230,12 @@ const Appointments = () => {
                                         </div>
                                     </td>
                                     <td className="px-6 py-4">
-                                        <div className="text-sm text-gray-900 font-medium capitalize">{app.type}</div>
+                                        <div className="text-sm text-gray-900 font-medium capitalize">{formatAppointmentType(app.type)}</div>
                                         <div className="text-sm text-gray-500 truncate max-w-xs">{app.reason}</div>
                                     </td>
                                     <td className="px-6 py-4 whitespace-nowrap">
                                         <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${getStatusColor(app.status)} capitalize`}>
-                                            {app.status}
+                                            {formatAppointmentStatus(app.status)}
                                         </span>
                                     </td>
                                     <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
@@ -218,14 +244,14 @@ const Appointments = () => {
                                                 <button
                                                     onClick={() => handleStatusUpdate(app._id, 'Completed')}
                                                     className="text-green-600 hover:text-green-900"
-                                                    title="Mark Completed"
+                                                    title={t('Mark Completed')}
                                                 >
                                                     <FaCheck />
                                                 </button>
                                                 <button
                                                     onClick={() => handleStatusUpdate(app._id, 'Cancelled')}
                                                     className="text-red-600 hover:text-red-900"
-                                                    title="Cancel Appointment"
+                                                    title={t('Cancel Appointment')}
                                                 >
                                                     <FaTimes />
                                                 </button>
@@ -237,7 +263,7 @@ const Appointments = () => {
                         ) : (
                             <tr>
                                 <td colSpan="6" className="px-6 py-10 text-center text-gray-500">
-                                    No appointments found for this date.
+                                    {t('No appointments found for this date.')}
                                 </td>
                             </tr>
                         )}

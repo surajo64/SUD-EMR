@@ -2,6 +2,7 @@ import { useState, useEffect, useContext, useRef } from 'react';
 import axios from 'axios';
 import AuthContext from '../context/AuthContext';
 import { AppContext } from '../context/AppContext';
+import { useLanguage } from '../context/LanguageContext';
 import Layout from '../components/Layout';
 import { FaXRay, FaSearch, FaCheckCircle, FaUpload, FaSave, FaImage, FaEdit, FaTimes, FaTrash, FaChevronUp, FaChevronDown, FaFileAlt, FaClock, FaMicroscope } from 'react-icons/fa';
 import { toast } from 'react-toastify';
@@ -22,6 +23,65 @@ const RadiologyDashboard = () => {
     const [systemSettings, setSystemSettings] = useState(null);
     const { user } = useContext(AuthContext);
     const { backendUrl } = useContext(AppContext);
+    const { language, t } = useLanguage();
+    const dateLocale = language === 'fr' ? 'fr-FR' : 'en-GB';
+
+    const formatGender = (gender) => {
+        if (!gender) return t('N/A');
+        const lower = gender.toLowerCase();
+        if (lower === 'male') return t('Male');
+        if (lower === 'female') return t('Female');
+        if (lower === 'other') return t('Other');
+        return gender;
+    };
+
+    const formatStatus = (status) => {
+        if (status === 'completed') return t('Completed');
+        if (status === 'pending') return t('Pending');
+        if (status === 'in-progress' || status === 'in_progress') return t('In Progress');
+        if (status === 'cancelled') return t('Cancelled');
+        return status;
+    };
+
+    const formatVisitType = (type) => {
+        if (!type) return '';
+        if (type === 'Outpatient') return t('Outpatient');
+        if (type === 'Inpatient') return t('Inpatient');
+        if (type === 'Emergency') return t('Emergency');
+        if (type === 'Consultation') return t('Consultation');
+        if (type === 'Follow-up') return t('Follow-up');
+        return type;
+    };
+
+    const findingsPlaceholder = language === 'fr'
+        ? `Saisissez les constatations radiologiques et l’impression...
+
+Exemple :
+RADIOGRAPHIE THORACIQUE DE FACE (PA)
+
+CONSTATATIONS :
+- Silhouette cardiaque de taille normale
+- Champs pulmonaires clairs des deux côtés
+- Absence d’épanchement pleural
+- Absence de pneumothorax
+- Cadre osseux thoracique intact
+
+IMPRESSION :
+Radiographie thoracique normale. Aucune pathologie cardiopulmonaire aiguë.`
+        : `Enter radiology findings and impression...
+
+Example:
+CHEST X-RAY PA VIEW
+
+FINDINGS:
+- Heart size is normal
+- Lung fields are clear bilaterally
+- No pleural effusion
+- No pneumothorax
+- Bony thorax is intact
+
+IMPRESSION:
+Normal chest X-ray. No acute cardiopulmonary disease.`;
 
     const [viewResultModal, setViewResultModal] = useState(null);
     const [editResultModal, setEditResultModal] = useState(null);
@@ -70,7 +130,7 @@ const RadiologyDashboard = () => {
             setRadiologyOrders(data);
         } catch (error) {
             console.error(error);
-            toast.error('Error fetching radiology orders');
+            toast.error(t('Error fetching radiology orders'));
         } finally {
             setLoading(false);
         }
@@ -97,7 +157,7 @@ const RadiologyDashboard = () => {
 
     const handleValidateReceipt = async () => {
         if (!receiptNumber.trim()) {
-            toast.error('Please enter receipt number');
+            toast.error(t('Please enter receipt number'));
             return;
         }
 
@@ -111,18 +171,18 @@ const RadiologyDashboard = () => {
 
             if (response.data.valid) {
                 setReceiptValidated(true);
-                toast.success('Receipt validated! You can now perform the imaging.');
+                toast.success(t('Receipt validated! You can now perform the imaging.'));
             }
         } catch (error) {
             console.error(error);
-            toast.error(error.response?.data?.message || 'Invalid receipt number');
+            toast.error(error.response?.data?.message || t('Invalid receipt number'));
             setReceiptValidated(false);
         }
     };
 
     const handleSaveReport = async () => {
         if (!notes.trim()) {
-            toast.error('Please enter radiology notes/findings');
+            toast.error(t('Please enter radiology notes/findings'));
             return;
         }
 
@@ -160,7 +220,7 @@ const RadiologyDashboard = () => {
                 config
             );
 
-            toast.success('Radiology report saved and signed!');
+            toast.success(t('Radiology report saved and signed!'));
             setSelectedOrder(null);
             setReceiptValidated(false);
             setReceiptNumber('');
@@ -170,7 +230,7 @@ const RadiologyDashboard = () => {
             fetchRadiologyOrders();
         } catch (error) {
             console.error(error);
-            toast.error('Error saving report');
+            toast.error(t('Error saving report'));
         } finally {
             setLoading(false);
         }
@@ -178,7 +238,7 @@ const RadiologyDashboard = () => {
 
     const handleEditReport = async () => {
         if (!editNotes.trim()) {
-            toast.error('Please enter radiology notes/findings');
+            toast.error(t('Please enter radiology notes/findings'));
             return;
         }
 
@@ -216,7 +276,7 @@ const RadiologyDashboard = () => {
                 config
             );
 
-            toast.success('Radiology report updated and re-signed!');
+            toast.success(t('Radiology report updated and re-signed!'));
             setEditResultModal(null);
             setEditNotes('');
             setEditImageUrl('');
@@ -224,7 +284,7 @@ const RadiologyDashboard = () => {
             fetchRadiologyOrders();
         } catch (error) {
             console.error(error);
-            toast.error('Error updating report');
+            toast.error(t('Error updating report'));
         } finally {
             setLoading(false);
         }
@@ -236,7 +296,7 @@ const RadiologyDashboard = () => {
         const printContent = `
             <html>
                 <head>
-                    <title>Radiology Report - ${order.scanType}</title>
+                    <title>${language === 'fr' ? `Rapport de radiologie - ${order.scanType}` : `Radiology Report - ${order.scanType}`}</title>
                     <style>
                         body { font-family: Arial, sans-serif; padding: 40px; max-width: 800px; margin: 0 auto; }
                         .header { text-align: center; margin-bottom: 20px; border-bottom: 2px solid #333; padding-bottom: 10px; }
@@ -259,64 +319,64 @@ const RadiologyDashboard = () => {
                 <body>
                     <div class="header">
                         ${systemSettings?.hospitalLogo ? `<img src="${systemSettings.hospitalLogo}" style="height: 150px; max-width: 250px; object-fit: contain; margin-bottom: 0;" />` : ''}
-                        <h1 style="margin: 0 0 5px 0;">${systemSettings?.reportHeader || 'RADIOLOGY REPORT'}</h1>
+                        <h1 style="margin: 0 0 5px 0;">${systemSettings?.reportHeader || t('RADIOLOGY REPORT')}</h1>
                         <p style="margin: 5px 0; font-size: 14px;">${systemSettings?.address || ''}</p>
                         <p style="margin: 2px 0; font-size: 12px;">
-                            ${systemSettings?.phone ? `Phone: ${systemSettings.phone}` : ''}
+                            ${systemSettings?.phone ? `${t('Phone:')} ${systemSettings.phone}` : ''}
                             ${systemSettings?.phone && systemSettings?.email ? ' | ' : ''}
-                            ${systemSettings?.email ? `Email: ${systemSettings.email}` : ''}
+                            ${systemSettings?.email ? `${t('Email:')} ${systemSettings.email}` : ''}
                         </p>
-                        <h2 style="font-size: 20px; border-top: 1px solid #eee; pt-2; mt-2;">Radiology Report</h2>
+                        <h2 style="font-size: 20px; border-top: 1px solid #eee; pt-2; mt-2;">${t('Radiology Report')}</h2>
                     </div>
                     
                     <div class="info-grid">
                         <div>
-                            <p><strong>Patient Name:</strong> ${order.patient?.name || 'N/A'}</p>
-                            <p><strong>MRN:</strong> ${order.patient?.mrn || 'N/A'}</p>
-                            <p><strong>Age:</strong> ${order.patient?.age || 'N/A'}</p>
+                            <p><strong>${t('Patient Name:')}</strong> ${order.patient?.name || t('N/A')}</p>
+                            <p><strong>${t('MRN:')}</strong> ${order.patient?.mrn || t('N/A')}</p>
+                            <p><strong>${t('Age:')}</strong> ${order.patient?.age || t('N/A')}</p>
                         </div>
                         <div>
-                            <p><strong>Imaging Type:</strong> ${order.scanType}</p>
-                            <p><strong>Date Ordered:</strong> ${new Date(order.createdAt).toLocaleDateString()}</p>
-                            <p><strong>Gender:</strong> ${order.patient?.gender || 'N/A'}</p>
+                            <p><strong>${t('Imaging Type:')}</strong> ${order.scanType}</p>
+                            <p><strong>${t('Date Ordered:')}</strong> ${new Date(order.createdAt).toLocaleDateString(dateLocale)}</p>
+                            <p><strong>${t('Gender:')}</strong> ${formatGender(order.patient?.gender)}</p>
                         </div>
                     </div>
 
                     <div class="results-section">
-                        <h3>Findings & Impression:</h3>
-                        <div class="results-content">${order.report || order.notes || 'No report available'}</div>
+                        <h3>${t('Findings & Impression:')}</h3>
+                        <div class="results-content">${order.report || order.notes || t('No report available')}</div>
                         
                         ${order.images && order.images.length > 0 ? `
                             <div style="margin-top: 30px;">
-                                <h4 style="font-weight: bold; margin-bottom: 15px;">Attached Images:</h4>
+                                <h4 style="font-weight: bold; margin-bottom: 15px;">${t('Attached Images:')}</h4>
                                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
                                     ${order.images.map(img => `
                                         <div style="border: 1px solid #ddd; padding: 10px; border-radius: 4px;">
                                             <p style="font-weight: bold; color: #2563eb; margin-bottom: 8px;">${img.name}</p>
                                             <img src="${backendUrl}/${img.path}" alt="${img.name}" style="width: 100%; max-height: 300px; object-fit: contain; background: #f3f4f6; border-radius: 4px;" />
-                                            <p style="font-size: 11px; color: #666; margin-top: 5px;">Uploaded: ${new Date(img.uploadedAt).toLocaleString()}</p>
+                                            <p style="font-size: 11px; color: #666; margin-top: 5px;">${t('Uploaded:')} ${new Date(img.uploadedAt).toLocaleString(dateLocale)}</p>
                                         </div>
                                     `).join('')}
                                 </div>
                             </div>
                         ` : ''}
                         
-                        ${order.resultImage ? `<div style="margin-top: 20px;"><p><strong>Image Reference:</strong> ${order.resultImage}</p></div>` : ''}
+                        ${order.resultImage ? `<div style="margin-top: 20px;"><p><strong>${t('Image Reference:')}</strong> ${order.resultImage}</p></div>` : ''}
                     </div>
                     
                     <div class="signature-section">
                         <div class="signature-grid">
                             <div>
                                 ${order.signedBy ? `
-                                    <p><strong>Radiologist:</strong> ${order.signedBy.name}</p>
-                                    <p><strong>Date:</strong> ${new Date(order.reportDate || order.updatedAt).toLocaleString()}</p>
+                                    <p><strong>${t('Radiologist:')}</strong> ${order.signedBy.name}</p>
+                                    <p><strong>${t('Date:')}</strong> ${new Date(order.reportDate || order.updatedAt).toLocaleString(dateLocale)}</p>
                                 ` : ''}
                             </div>
                         </div>
                     </div>
 
                     <div class="footer">
-                        <p>This is an electronically signed document. No handwritten signature is required.</p>
+                        <p>${t('This is an electronically signed document. No handwritten signature is required.')}</p>
                     </div>
                 </body>
             </html>
@@ -375,18 +435,18 @@ const RadiologyDashboard = () => {
         <Layout>
             {loading && <LoadingOverlay />}
             <h2 className="text-2xl font-bold text-gray-800 mb-6 flex items-center gap-2">
-                <FaXRay className="text-indigo-600" /> Radiology Dashboard
+                <FaXRay className="text-indigo-600" /> {t('Radiology Dashboard')}
             </h2>
 
             {/* Search */}
             <div className="bg-white p-6 rounded shadow mb-6">
                 <h3 className="text-xl font-bold mb-4 flex items-center gap-2">
-                    <FaSearch /> Search Radiology Orders
+                    <FaSearch /> {t('Search Radiology Orders')}
                 </h3>
                 <div className="flex gap-2">
                     <input
                         type="text"
-                        placeholder="Search by Patient Name, MRN or Phone..."
+                        placeholder={t('Search by Patient Name, MRN or Phone...')}
                         className="flex-1 border p-2 rounded"
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
@@ -396,7 +456,7 @@ const RadiologyDashboard = () => {
                         onClick={searchPatients}
                         className="bg-blue-600 text-white px-6 py-2 rounded hover:bg-blue-700"
                     >
-                        Search
+                        {t('Search')}
                     </button>
                 </div>
             </div>
@@ -405,12 +465,12 @@ const RadiologyDashboard = () => {
             {!selectedOrder && (
                 <div className="bg-white rounded shadow p-6 mb-6">
                     <h3 className="text-xl font-bold mb-6 text-gray-800 border-b pb-4">
-                        Patient Encounters & Imaging Orders
+                        {t('Patient Encounters & Imaging Orders')}
                     </h3>
                     {groupedEncounters.length === 0 ? (
                         <div className="text-center py-12 bg-gray-50 rounded border-2 border-dashed border-gray-200">
                             <FaXRay className="mx-auto text-gray-300 mb-4" size={48} />
-                            <p className="text-gray-500 text-lg">No imaging orders found matching your search</p>
+                            <p className="text-gray-500 text-lg">{t('No imaging orders found matching your search')}</p>
                         </div>
                     ) : (
                         <div className="space-y-4">
@@ -427,30 +487,30 @@ const RadiologyDashboard = () => {
                                             </div>
                                             <div>
                                                 <h4 className="font-bold text-gray-800 text-lg">
-                                                    {group.patient?.name || 'Unknown Patient'}
+                                                    {group.patient?.name || t('Unknown Patient')}
                                                 </h4>
                                                 <p className="text-sm text-gray-600">
                                                     {group.patient?.mrn && (
                                                         <>
-                                                            MRN: <span className="font-semibold">{group.patient.mrn}</span>
+                                                            {t('MRN:')} <span className="font-semibold">{group.patient.mrn}</span>
                                                             <span className="mx-2 text-gray-300">|</span>
                                                         </>
                                                     )}
                                                     {group.patient?.contact && (
                                                         <>
-                                                            Phone: <span className="font-semibold">{group.patient.contact}</span>
+                                                            {t('Phone:')} <span className="font-semibold">{group.patient.contact}</span>
                                                             <span className="mx-2 text-gray-300">|</span>
                                                         </>
                                                     )}
                                                     {group.visit ? (
                                                         <>
-                                                            <span className="text-indigo-600 font-medium">{group.visit.type}</span>
+                                                            <span className="text-indigo-600 font-medium">{formatVisitType(group.visit.type)}</span>
                                                             <span className="mx-2 text-gray-300">•</span>
-                                                            {new Date(group.visit.createdAt).toLocaleDateString()}
+                                                            {new Date(group.visit.createdAt).toLocaleDateString(dateLocale)}
                                                         </>
                                                     ) : (
                                                         <span className="text-blue-600 font-medium italic flex items-center gap-1">
-                                                            Radiology Direct / Walk-in
+                                                            {t('Radiology Direct / Walk-in')}
                                                         </span>
                                                     )}
                                                 </p>
@@ -459,17 +519,17 @@ const RadiologyDashboard = () => {
                                         <div className="flex items-center gap-4">
                                             <div className="text-right mr-4">
                                                 <span className="bg-indigo-600 text-white px-3 py-1 rounded-full text-xs font-bold">
-                                                    {group.orders.length} {group.orders.length === 1 ? 'Study' : 'Studies'}
+                                                    {group.orders.length} {group.orders.length === 1 ? t('Study') : t('Studies')}
                                                 </span>
                                                 <div className="flex flex-col items-end mt-1">
                                                     {group.orders.some(o => o.status === 'pending') && (
                                                         <p className="text-[10px] text-amber-500 uppercase tracking-wider font-bold">
-                                                            {group.orders.filter(o => o.status === 'pending').length} Pending
+                                                            {group.orders.filter(o => o.status === 'pending').length} {t('Pending')}
                                                         </p>
                                                     )}
                                                     {group.orders.some(o => o.status === 'completed') && (
                                                         <p className="text-[10px] text-green-500 uppercase tracking-wider font-bold">
-                                                            {group.orders.filter(o => o.status === 'completed').length} Completed
+                                                            {group.orders.filter(o => o.status === 'completed').length} {t('Completed')}
                                                         </p>
                                                     )}
                                                 </div>
@@ -491,14 +551,14 @@ const RadiologyDashboard = () => {
                                                 >
                                                     <div className="flex-1 text-sm">
                                                         <p className="font-bold text-indigo-900 mb-1">{order.scanType}</p>
-                                                        <p className="text-xs text-gray-500">Ordered: {new Date(order.createdAt).toLocaleString()}</p>
+                                                        <p className="text-xs text-gray-500">{t('Ordered:')} {new Date(order.createdAt).toLocaleString(dateLocale)}</p>
                                                     </div>
                                                     <div className="flex items-center gap-3">
                                                         <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${order.status === 'completed'
                                                             ? 'bg-green-100 text-green-800'
                                                             : 'bg-yellow-100 text-yellow-800'
                                                             }`}>
-                                                            {order.status}
+                                                            {formatStatus(order.status)}
                                                         </span>
                                                         <div className="flex gap-1">
                                                             {order.status === 'completed' ? (
@@ -506,7 +566,7 @@ const RadiologyDashboard = () => {
                                                                     <button
                                                                         onClick={() => setViewResultModal(order)}
                                                                         className="p-1.5 bg-blue-50 text-blue-600 rounded hover:bg-blue-100 transition-colors"
-                                                                        title="View Study/Report"
+                                                                        title={t('View Study/Report')}
                                                                     >
                                                                         <FaFileAlt size={12} />
                                                                     </button>
@@ -518,7 +578,7 @@ const RadiologyDashboard = () => {
                                                                             setEditUploadedImages(order.images || []);
                                                                         }}
                                                                         className="p-1.5 bg-orange-50 text-orange-600 rounded hover:bg-orange-100 transition-colors"
-                                                                        title="Edit"
+                                                                        title={t('Edit')}
                                                                     >
                                                                         <FaEdit size={12} />
                                                                     </button>
@@ -527,7 +587,7 @@ const RadiologyDashboard = () => {
                                                                 <button
                                                                     onClick={() => handleSelectOrder(order)}
                                                                     className="p-1.5 bg-indigo-50 text-indigo-600 rounded hover:bg-indigo-100 transition-colors"
-                                                                    title="Open Study"
+                                                                    title={t('Open Study')}
                                                                 >
                                                                     <FaEdit size={12} />
                                                                 </button>
@@ -552,8 +612,8 @@ const RadiologyDashboard = () => {
                         <div className="flex justify-between items-start">
                             <div>
                                 <p className="font-bold text-lg">{selectedOrder.scanType}</p>
-                                <p className="text-gray-700">Patient: {selectedOrder.patient?.name}</p>
-                                <p className="text-sm text-gray-600">MRN: {selectedOrder.patient?.mrn}</p>
+                                <p className="text-gray-700">{t('Patient:')} {selectedOrder.patient?.name}</p>
+                                <p className="text-sm text-gray-600">{t('MRN:')} {selectedOrder.patient?.mrn}</p>
                             </div>
                             <button
                                 onClick={() => {
@@ -563,7 +623,7 @@ const RadiologyDashboard = () => {
                                 }}
                                 className="text-blue-600 hover:underline text-sm"
                             >
-                                ← Back to List
+                                {t('← Back to List')}
                             </button>
                         </div>
                     </div>
@@ -572,18 +632,18 @@ const RadiologyDashboard = () => {
                     {selectedOrder.charge?.status !== 'paid' ? (
                         <div className="border-2 border-red-300 bg-red-50 p-6 rounded mb-6">
                             <h3 className="text-xl font-bold mb-4 flex items-center gap-2 text-red-800">
-                                <FaCheckCircle /> Payment Pending
+                                <FaCheckCircle /> {t('Payment Pending')}
                             </h3>
                             <p className="text-sm text-gray-700 mb-4">
-                                This imaging study has not been paid for yet. Please ask the patient to pay at the cashier.
+                                {t('This imaging study has not been paid for yet. Please ask the patient to pay at the cashier.')}
                             </p>
                             <div className="flex gap-2 items-center">
-                                <span className="font-bold text-red-600">Status: Unpaid</span>
+                                <span className="font-bold text-red-600">{t('Status: Unpaid')}</span>
                                 <button
                                     onClick={fetchRadiologyOrders}
                                     className="text-blue-600 hover:underline text-sm ml-4"
                                 >
-                                    Refresh Status
+                                    {t('Refresh Status')}
                                 </button>
                             </div>
                         </div>
@@ -591,14 +651,14 @@ const RadiologyDashboard = () => {
                         <div>
                             <div className="bg-green-50 p-4 rounded mb-6">
                                 <p className="text-green-700 font-semibold flex items-center gap-2">
-                                    <FaCheckCircle /> Payment Verified
+                                    <FaCheckCircle /> {t('Payment Verified')}
                                 </p>
                             </div>
 
                             {/* Image Upload */}
                             <div className="mb-6">
                                 <label className="block text-gray-700 mb-2 font-semibold flex items-center gap-2">
-                                    <FaImage /> Upload Images
+                                    <FaImage /> {t('Upload Images')}
                                 </label>
 
                                 {/* File Input */}
@@ -627,7 +687,7 @@ const RadiologyDashboard = () => {
                                                 {img.preview ? (
                                                     <img
                                                         src={img.preview}
-                                                        alt={img.name || 'Preview'}
+                                                        alt={img.name || t('Preview')}
                                                         className="w-16 h-16 object-cover rounded"
                                                     />
                                                 ) : img.path ? (
@@ -641,7 +701,7 @@ const RadiologyDashboard = () => {
                                                 {/* Custom Name Input */}
                                                 <input
                                                     type="text"
-                                                    placeholder={`Image name (e.g., "AP View", "Lateral View")`}
+                                                    placeholder={t('Image name (e.g., "AP View", "Lateral View")')}
                                                     value={img.name}
                                                     onChange={(e) => {
                                                         const updated = [...uploadedImages];
@@ -663,9 +723,9 @@ const RadiologyDashboard = () => {
                                                                     `${backendUrl}/api/radiology/${selectedOrder._id}/images/${img._id}`,
                                                                     config
                                                                 );
-                                                                toast.success('Image deleted');
+                                                                toast.success(t('Image deleted'));
                                                             } catch (error) {
-                                                                toast.error('Error deleting image');
+                                                                toast.error(t('Error deleting image'));
                                                                 return;
                                                             }
                                                         }
@@ -683,45 +743,31 @@ const RadiologyDashboard = () => {
                                 )}
 
                                 <p className="text-xs text-gray-500 mt-2">
-                                    Upload multiple images and assign custom names for better organization
+                                    {t('Upload multiple images and assign custom names for better organization')}
                                 </p>
                             </div>
 
                             {/* Radiology Notes */}
                             <div className="mb-6">
                                 <label className="block text-gray-700 mb-2 font-semibold">
-                                    Radiology Findings / Report
+                                    {t('Radiology Findings / Report')}
                                 </label>
                                 <textarea
                                     className="w-full border p-3 rounded"
                                     rows="8"
                                     value={notes}
                                     onChange={(e) => setNotes(e.target.value)}
-                                    placeholder="Enter radiology findings and impression...
-
-Example:
-CHEST X-RAY PA VIEW
-
-FINDINGS:
-- Heart size is normal
-- Lung fields are clear bilaterally
-- No pleural effusion
-- No pneumothorax
-- Bony thorax is intact
-
-IMPRESSION:
-Normal chest X-ray. No acute cardiopulmonary disease.
-                                    "
+                                    placeholder={findingsPlaceholder}
                                 ></textarea>
 
                                 {/* Signature Display */}
                                 {selectedOrder.signedBy && (
                                     <div className="mt-3 p-3 bg-blue-50 border border-blue-200 rounded">
                                         <p className="text-sm font-semibold text-blue-900">
-                                            Signed by: {selectedOrder.signedBy.name}
+                                            {t('Signed by:')} {selectedOrder.signedBy.name}
                                         </p>
                                         <p className="text-xs text-blue-700">
-                                            Date: {new Date(selectedOrder.updatedAt).toLocaleString()}
+                                            {t('Date:')} {new Date(selectedOrder.updatedAt).toLocaleString(dateLocale)}
                                         </p>
                                     </div>
                                 )}
@@ -734,13 +780,13 @@ Normal chest X-ray. No acute cardiopulmonary disease.
                                         onClick={() => setViewResultModal(selectedOrder)}
                                         className="flex-1 bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 flex items-center justify-center gap-2"
                                     >
-                                        <FaSearch /> View Report
+                                        <FaSearch /> {t('View Report')}
                                     </button>
                                     <button
                                         onClick={() => handleUniversalPrint(selectedOrder)}
                                         className="flex-1 bg-purple-600 text-white px-4 py-2 rounded hover:bg-purple-700 flex items-center justify-center gap-2"
                                     >
-                                        <FaSave /> Print Report
+                                        <FaSave /> {t('Print Report')}
                                     </button>
                                 </div>
                             )}
@@ -749,10 +795,12 @@ Normal chest X-ray. No acute cardiopulmonary disease.
                                 onClick={handleSaveReport}
                                 className="w-full bg-indigo-600 text-white px-6 py-3 rounded hover:bg-indigo-700 font-bold flex items-center justify-center gap-2"
                             >
-                                <FaSave /> {(selectedOrder.report || selectedOrder.notes) ? 'Update & Re-sign Report' : 'Save & Sign Report'}
+                                <FaSave /> {(selectedOrder.report || selectedOrder.notes) ? t('Update & Re-sign Report') : t('Save & Sign Report')}
                             </button>
                             <p className="text-xs text-gray-600 mt-2 text-center">
-                                By saving, you are electronically signing this report as {user.name}
+                                {language === 'fr'
+                                    ? `En enregistrant, vous signez électroniquement ce rapport en tant que ${user.name}`
+                                    : `By saving, you are electronically signing this report as ${user.name}`}
                             </p>
                         </div>
                     )}
@@ -765,7 +813,7 @@ Normal chest X-ray. No acute cardiopulmonary disease.
                 <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 no-print">
                     <div className="bg-white rounded-lg p-8 w-full max-w-4xl max-h-[90vh] overflow-y-auto">
                         <div className="flex justify-between items-center mb-6">
-                            <h3 className="text-2xl font-bold">Radiology Report</h3>
+                            <h3 className="text-2xl font-bold">{t('Radiology Report')}</h3>
                             <button onClick={() => setViewResultModal(null)} className="text-gray-500 hover:text-gray-700">
                                 <span className="text-2xl">×</span>
                             </button>
@@ -775,41 +823,41 @@ Normal chest X-ray. No acute cardiopulmonary disease.
                         <div ref={resultRef} className="print-area">
                             <div className="text-center mb-6">
                                 {systemSettings?.hospitalLogo && (
-                                    <img src={systemSettings.hospitalLogo} alt="Logo" className="h-32 mx-auto mb-0 object-contain" />
+                                    <img src={systemSettings.hospitalLogo} alt={t('Logo')} className="h-32 mx-auto mb-0 object-contain" />
                                 )}
-                                <h1 className="text-3xl font-bold text-gray-800 m-0">{systemSettings?.reportHeader || 'Radiology Report'}</h1>
-                                <p className="text-sm text-gray-600 mt-2">{systemSettings?.address || 'Hospital Name'}</p>
+                                <h1 className="text-3xl font-bold text-gray-800 m-0">{systemSettings?.reportHeader || t('Radiology Report')}</h1>
+                                <p className="text-sm text-gray-600 mt-2">{systemSettings?.address || t('Hospital Name')}</p>
                                 <p className="text-sm text-gray-600">
-                                    {systemSettings?.phone ? `Phone: ${systemSettings.phone}` : ''}
+                                    {systemSettings?.phone ? `${t('Phone:')} ${systemSettings.phone}` : ''}
                                     {systemSettings?.phone && systemSettings?.email ? ' | ' : ''}
-                                    {systemSettings?.email ? `Email: ${systemSettings.email}` : ''}
+                                    {systemSettings?.email ? `${t('Email:')} ${systemSettings.email}` : ''}
                                 </p>
-                                <h2 className="text-xl font-semibold mt-4 border-t pt-2">RADIOLOGY REPORT</h2>
+                                <h2 className="text-xl font-semibold mt-4 border-t pt-2">{t('RADIOLOGY REPORT')}</h2>
                             </div>
 
                             <div className="grid grid-cols-2 gap-4 mb-6 text-sm">
                                 <div>
-                                    <p><strong>Patient Name:</strong> {viewResultModal.patient?.name}</p>
-                                    <p><strong>MRN:</strong> {viewResultModal.patient?.mrn}</p>
-                                    <p><strong>Age:</strong> {viewResultModal.patient?.age || 'N/A'}</p>
+                                    <p><strong>{t('Patient Name:')}</strong> {viewResultModal.patient?.name}</p>
+                                    <p><strong>{t('MRN:')}</strong> {viewResultModal.patient?.mrn}</p>
+                                    <p><strong>{t('Age:')}</strong> {viewResultModal.patient?.age || t('N/A')}</p>
                                 </div>
                                 <div>
-                                    <p><strong>Imaging Type:</strong> {viewResultModal.scanType}</p>
-                                    <p><strong>Date Ordered:</strong> {new Date(viewResultModal.createdAt).toLocaleDateString()}</p>
-                                    <p><strong>Gender:</strong> {viewResultModal.patient?.gender || 'N/A'}</p>
+                                    <p><strong>{t('Imaging Type:')}</strong> {viewResultModal.scanType}</p>
+                                    <p><strong>{t('Date Ordered:')}</strong> {new Date(viewResultModal.createdAt).toLocaleDateString(dateLocale)}</p>
+                                    <p><strong>{t('Gender:')}</strong> {formatGender(viewResultModal.patient?.gender)}</p>
                                 </div>
                             </div>
 
                             <div className="border-t border-b border-gray-300 py-4 mb-6">
-                                <h3 className="font-bold text-lg mb-3">Findings & Impression:</h3>
+                                <h3 className="font-bold text-lg mb-3">{t('Findings & Impression:')}</h3>
                                 <pre className="whitespace-pre-wrap font-mono text-sm bg-gray-50 p-4 rounded">
-                                    {viewResultModal.report || viewResultModal.notes || 'No report available'}
+                                    {viewResultModal.report || viewResultModal.notes || t('No report available')}
                                 </pre>
 
                                 {/* Display uploaded images */}
                                 {viewResultModal.images && viewResultModal.images.length > 0 && (
                                     <div className="mt-6">
-                                        <h4 className="font-bold text-md mb-3">Attached Images:</h4>
+                                        <h4 className="font-bold text-md mb-3">{t('Attached Images:')}</h4>
                                         <div className="grid grid-cols-2 gap-4">
                                             {viewResultModal.images.map((img, index) => (
                                                 <div key={index} className="border rounded p-2">
@@ -821,7 +869,7 @@ Normal chest X-ray. No acute cardiopulmonary disease.
                                                         onClick={() => window.open(`${backendUrl}/${img.path}`, '_blank')}
                                                     />
                                                     <p className="text-xs text-gray-500 mt-1">
-                                                        Uploaded: {new Date(img.uploadedAt).toLocaleString()}
+                                                        {t('Uploaded:')} {new Date(img.uploadedAt).toLocaleString(dateLocale)}
                                                     </p>
                                                 </div>
                                             ))}
@@ -832,7 +880,7 @@ Normal chest X-ray. No acute cardiopulmonary disease.
                                 {/* Legacy image URL support */}
                                 {viewResultModal.resultImage && (
                                     <div className="mt-4">
-                                        <p className="font-bold text-sm mb-2">Image Reference:</p>
+                                        <p className="font-bold text-sm mb-2">{t('Image Reference:')}</p>
                                         <div className="bg-gray-100 p-2 rounded text-xs break-all">
                                             {viewResultModal.resultImage}
                                         </div>
@@ -846,10 +894,10 @@ Normal chest X-ray. No acute cardiopulmonary disease.
                                         {viewResultModal.signedBy && (
                                             <>
                                                 <p className="text-sm mb-1">
-                                                    <strong>Radiologist:</strong> {viewResultModal.signedBy.name}
+                                                    <strong>{t('Radiologist:')}</strong> {viewResultModal.signedBy.name}
                                                 </p>
                                                 <p className="text-sm text-gray-600">
-                                                    <strong>Date:</strong> {new Date(viewResultModal.reportDate || viewResultModal.updatedAt).toLocaleString()}
+                                                    <strong>{t('Date:')}</strong> {new Date(viewResultModal.reportDate || viewResultModal.updatedAt).toLocaleString(dateLocale)}
                                                 </p>
                                             </>
                                         )}
@@ -858,7 +906,7 @@ Normal chest X-ray. No acute cardiopulmonary disease.
                             </div>
 
                             <div className="mt-6 text-xs text-gray-500 text-center">
-                                <p>This is an electronically signed document. No handwritten signature is required.</p>
+                                <p>{t('This is an electronically signed document. No handwritten signature is required.')}</p>
                             </div>
                         </div>
                         {/* PRINT AREA END */}
@@ -868,13 +916,13 @@ Normal chest X-ray. No acute cardiopulmonary disease.
                                 onClick={() => handleUniversalPrint(viewResultModal)}
                                 className="flex-1 bg-purple-600 text-white px-6 py-3 rounded hover:bg-purple-700 font-semibold"
                             >
-                                Print Report
+                                {t('Print Report')}
                             </button>
                             <button
                                 onClick={() => setViewResultModal(null)}
                                 className="flex-1 bg-gray-400 text-white px-6 py-3 rounded hover:bg-gray-500 font-semibold"
                             >
-                                Close
+                                {t('Close')}
                             </button>
                         </div>
                     </div>
@@ -886,7 +934,7 @@ Normal chest X-ray. No acute cardiopulmonary disease.
                 <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
                     <div className="bg-white rounded-lg p-8 w-full max-w-4xl max-h-[90vh] overflow-y-auto">
                         <div className="flex justify-between items-center mb-6">
-                            <h3 className="text-2xl font-bold">Edit Radiology Report</h3>
+                            <h3 className="text-2xl font-bold">{t('Edit Radiology Report')}</h3>
                             <button onClick={() => { setEditResultModal(null); setEditUploadedImages([]); }} className="text-gray-500 hover:text-gray-700">
                                 <FaTimes size={24} />
                             </button>
@@ -895,14 +943,14 @@ Normal chest X-ray. No acute cardiopulmonary disease.
                         {/* Patient & Scan Info */}
                         <div className="bg-indigo-50 p-4 rounded mb-6">
                             <p className="font-bold text-lg">{editResultModal.scanType}</p>
-                            <p className="text-gray-700">Patient: {editResultModal.patient?.name}</p>
-                            <p className="text-sm text-gray-600">MRN: {editResultModal.patient?.mrn}</p>
+                            <p className="text-gray-700">{t('Patient:')} {editResultModal.patient?.name}</p>
+                            <p className="text-sm text-gray-600">{t('MRN:')} {editResultModal.patient?.mrn}</p>
                         </div>
 
                         {/* Image Upload (same as recording form) */}
                         <div className="mb-6">
                             <label className="block text-gray-700 mb-2 font-semibold flex items-center gap-2">
-                                <FaImage /> Upload Images
+                                <FaImage /> {t('Upload Images')}
                             </label>
 
                             <input
@@ -930,7 +978,7 @@ Normal chest X-ray. No acute cardiopulmonary disease.
                                             {img.preview ? (
                                                 <img
                                                     src={img.preview}
-                                                    alt={img.name || 'Preview'}
+                                                    alt={img.name || t('Preview')}
                                                     className="w-16 h-16 object-cover rounded"
                                                 />
                                             ) : img.path ? (
@@ -944,7 +992,7 @@ Normal chest X-ray. No acute cardiopulmonary disease.
                                             {/* Custom Name Input */}
                                             <input
                                                 type="text"
-                                                placeholder={`Image name (e.g., "AP View", "Lateral View")`}
+                                                placeholder={t('Image name (e.g., "AP View", "Lateral View")')}
                                                 value={img.name}
                                                 onChange={(e) => {
                                                     const updated = [...editUploadedImages];
@@ -965,9 +1013,9 @@ Normal chest X-ray. No acute cardiopulmonary disease.
                                                                 `${backendUrl}/api/radiology/${editResultModal._id}/images/${img._id}`,
                                                                 config
                                                             );
-                                                            toast.success('Image deleted');
+                                                            toast.success(t('Image deleted'));
                                                         } catch (error) {
-                                                            toast.error('Error deleting image');
+                                                            toast.error(t('Error deleting image'));
                                                             return;
                                                         }
                                                     }
@@ -983,35 +1031,21 @@ Normal chest X-ray. No acute cardiopulmonary disease.
                             )}
 
                             <p className="text-xs text-gray-500 mt-2">
-                                Upload multiple images and assign custom names for better organization
+                                {t('Upload multiple images and assign custom names for better organization')}
                             </p>
                         </div>
 
                         {/* Findings / Report */}
                         <div className="mb-6">
                             <label className="block text-gray-700 mb-2 font-semibold">
-                                Radiology Findings / Report
+                                {t('Radiology Findings / Report')}
                             </label>
                             <textarea
                                 className="w-full border p-3 rounded"
                                 rows="10"
                                 value={editNotes}
                                 onChange={(e) => setEditNotes(e.target.value)}
-                                placeholder="Enter radiology findings and impression...
-
-Example:
-CHEST X-RAY PA VIEW
-
-FINDINGS:
-- Heart size is normal
-- Lung fields are clear bilaterally
-- No pleural effusion
-- No pneumothorax
-- Bony thorax is intact
-
-IMPRESSION:
-Normal chest X-ray. No acute cardiopulmonary disease.
-                                "
+                                placeholder={findingsPlaceholder}
                             ></textarea>
                         </div>
 
@@ -1021,18 +1055,18 @@ Normal chest X-ray. No acute cardiopulmonary disease.
                                 onClick={handleEditReport}
                                 className="flex-1 bg-indigo-600 text-white px-6 py-3 rounded hover:bg-indigo-700 font-bold flex items-center justify-center gap-2"
                             >
-                                <FaSave /> Save & Re-sign Report
+                                <FaSave /> {t('Save & Re-sign Report')}
                             </button>
                             <button
                                 onClick={() => { setEditResultModal(null); setEditUploadedImages([]); }}
                                 className="flex-1 bg-gray-400 text-white px-6 py-3 rounded hover:bg-gray-500 font-semibold"
                             >
-                                Cancel
+                                {t('Cancel')}
                             </button>
                         </div>
 
                         <p className="text-xs text-gray-600 mt-2 text-center">
-                            <span className="text-orange-600 font-semibold">⚠️ Editing will update the signature timestamp</span>
+                            <span className="text-orange-600 font-semibold">{t('⚠️ Editing will update the signature timestamp')}</span>
                         </p>
                     </div>
                 </div>

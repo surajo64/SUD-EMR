@@ -2,6 +2,7 @@ import { useState, useContext, useEffect, useRef } from 'react';
 import axios from 'axios';
 import { AppContext } from '../context/AppContext';
 import AuthContext from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import Layout from '../components/Layout';
 import {
     FaSearch, FaShoppingCart, FaPlus, FaMinus, FaTrash,
@@ -12,7 +13,33 @@ import { toast } from 'react-toastify';
 const PharmacyPOS = () => {
     const { backendUrl } = useContext(AppContext);
     const { user } = useContext(AuthContext);
+    const { language, t } = useLanguage();
     const prescriptionInputRef = useRef();
+
+    const dateLocale = language === 'fr' ? 'fr-FR' : 'en-GB';
+
+    const formatPaymentMethod = (method) => {
+        if (!method) return '';
+        const map = {
+            cash: t('Cash'),
+            card: t('Card'),
+            deposit: t('Deposit'),
+            insurance: t('Insurance'),
+            retainership: t('Retainership')
+        };
+        return map[method.toLowerCase()] || method;
+    };
+
+    const formatProvider = (provider) => {
+        if (!provider) return '';
+        const map = {
+            'Standard': t('Standard'),
+            'Retainership': t('Retainership'),
+            'Corporate Retainership': t('Corporate Retainership'),
+            'Family Retainership': t('Family Retainership')
+        };
+        return map[provider] || provider;
+    };
 
     // Inventory search
     const [drugSearch, setDrugSearch] = useState('');
@@ -62,7 +89,7 @@ const PharmacyPOS = () => {
                 });
                 setInventoryDrugs(data);
             } catch {
-                toast.error('Failed to load inventory');
+                toast.error(t('Failed to load inventory'));
             }
         };
 
@@ -177,7 +204,7 @@ const PharmacyPOS = () => {
         const existing = cart.find(c => c.name.toLowerCase() === drug.name.toLowerCase());
         if (existing) {
             if (existing.quantity >= drug.quantity) {
-                toast.warning(`Only ${drug.quantity} units available`);
+                toast.warning(language === 'fr' ? `Seulement ${drug.quantity} unités disponibles` : `Only ${drug.quantity} units available`);
                 return;
             }
             setCart(cart.map(c =>
@@ -211,7 +238,7 @@ const PharmacyPOS = () => {
             const newQty = c.quantity + delta;
             if (newQty < 1) return c;
             if (newQty > c.maxQty) {
-                toast.warning(`Only ${c.maxQty} units available`);
+                toast.warning(language === 'fr' ? `Seulement ${c.maxQty} unités disponibles` : `Only ${c.maxQty} units available`);
                 return c;
             }
             return { ...c, quantity: newQty };
@@ -298,11 +325,11 @@ const PharmacyPOS = () => {
 
     const handleCompleteSale = async () => {
         if (!selectedPatient && !customerName.trim()) {
-            toast.error('Customer name is required');
+            toast.error(t('Customer name is required'));
             return;
         }
         if (cart.length === 0) {
-            toast.error('Cart is empty');
+            toast.error(t('Cart is empty'));
             return;
         }
 
@@ -376,7 +403,7 @@ const PharmacyPOS = () => {
             setInventoryDrugs(inv);
 
         } catch (error) {
-            toast.error(error.response?.data?.message || 'Sale failed');
+            toast.error(error.response?.data?.message || t('Sale failed'));
         } finally {
             setLoading(false);
         }
@@ -388,14 +415,14 @@ const PharmacyPOS = () => {
 
         const printWindow = window.open('', '', 'width=600,height=600');
         if (!printWindow) {
-            toast.error('Browser blocked the popup. Please allow popups for this site to print receipts.');
+            toast.error(t('Browser blocked the popup. Please allow popups for this site to print receipts.'));
             return;
         }
 
         printWindow.document.write(`
             <html>
                 <head>
-                    <title>Receipt ${receipt.receiptNumber}</title>
+                    <title>${t('Receipt')} ${receipt.receiptNumber}</title>
                     <style>
                         body { font-family: 'Courier New', monospace; padding: 20px; max-width: 400px; margin: 0 auto; }
                         .header { text-align: center; margin-bottom: 20px; border-bottom: 2px dashed #000; padding-bottom: 10px; }
@@ -413,30 +440,30 @@ const PharmacyPOS = () => {
                         <h2 style="margin: 0 0 5px 0;">${systemSettings?.reportHeader || 'ALJOUD HOSPITAL'}</h2>
                         <p style="margin: 5px 0; font-size: 12px;">${systemSettings?.address || ''}</p>
                         <p style="margin: 2px 0; font-size: 12px;">
-                            ${systemSettings?.phone ? `Phone: ${systemSettings.phone}` : ''}
+                            ${systemSettings?.phone ? `${t('Phone')}: ${systemSettings.phone}` : ''}
                             ${systemSettings?.phone && systemSettings?.email ? ' | ' : ''}
-                            ${systemSettings?.email ? `Email: ${systemSettings.email}` : ''}
+                            ${systemSettings?.email ? `${t('Email')}: ${systemSettings.email}` : ''}
                         </p>
-                        <h3 style="margin-top: 15px; border: 1px solid #000; display: inline-block; padding: 2px 10px;">PHARMACY RECEIPT</h3>
+                        <h3 style="margin-top: 15px; border: 1px solid #000; display: inline-block; padding: 2px 10px;">${t('PHARMACY RECEIPT')}</h3>
                     </div>
-                    <div class="info-row"><span>Receipt #:</span> <strong>${receipt.receiptNumber}</strong></div>
-                    <div class="info-row"><span>Date:</span> <span>${new Date(receipt.createdAt || new Date()).toLocaleString()}</span></div>
-                    <div class="info-row"><span>Customer:</span> <strong>${receipt.patient?.name || 'Walk-in'}</strong></div>
-                    <div class="info-row"><span>Pharmacist:</span> <strong>${receipt.cashier?.name || user.name}</strong></div>
-                    <div class="info-row"><span>Method:</span> <span style="text-transform: uppercase;">${receipt.paymentMethod}</span></div>
+                    <div class="info-row"><span>${t('Receipt #')}:</span> <strong>${receipt.receiptNumber}</strong></div>
+                    <div class="info-row"><span>${t('Date')}:</span> <span>${new Date(receipt.createdAt || new Date()).toLocaleString(dateLocale)}</span></div>
+                    <div class="info-row"><span>${t('Customer')}:</span> <strong>${receipt.patient?.name || t('Walk-in')}</strong></div>
+                    <div class="info-row"><span>${t('Pharmacist')}:</span> <strong>${receipt.cashier?.name || user.name}</strong></div>
+                    <div class="info-row"><span>${t('Method')}:</span> <span style="text-transform: uppercase;">${formatPaymentMethod(receipt.paymentMethod)}</span></div>
 
                     <table class="items-table">
                         <thead>
                             <tr>
-                                <th>Drug Name</th>
-                                <th style="text-align: right;">Amount</th>
+                                <th>${t('Drug Name')}</th>
+                                <th style="text-align: right;">${t('Amount')}</th>
                             </tr>
                         </thead>
                         <tbody>
                             ${receipt.charges?.map(c => `
                                 <tr>
                                     <td>
-                                        ${c.itemName || c.name || 'Drug'} 
+                                        ${c.itemName || c.name || t('Drug')} 
                                         ${c.quantity > 1 ? `(x${c.quantity})` : ''}
                                     </td>
                                     <td style="text-align: right;">₦${(c.totalAmount || c.unitPrice * c.quantity || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</td>
@@ -446,13 +473,13 @@ const PharmacyPOS = () => {
                     </table>
 
                     <div class="total-row">
-                        <span>TOTAL PAID:</span>
+                        <span>${t('TOTAL PAID')}:</span>
                         <span>₦${(receipt.amountPaid || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
                     </div>
 
                     <div class="footer">
-                        <p>Thank you for your purchase!</p>
-                        <p>Drugs sold are not returnable.</p>
+                        <p>${t('Thank you for your purchase!')}</p>
+                        <p>${t('Drugs sold are not returnable.')}</p>
                     </div>
                 </body>
             </html>
@@ -481,10 +508,10 @@ const PharmacyPOS = () => {
             <div className="mb-6 flex items-center justify-between">
                 <div>
                     <h2 className="text-2xl font-bold text-gray-800 flex items-center gap-2">
-                        <FaCashRegister className="text-green-600" /> Point of Sale
+                        <FaCashRegister className="text-green-600" /> {t('Point of Sale')}
                     </h2>
                     <p className="text-gray-500 text-sm mt-1">
-                        Sell drugs directly to walk-in customers — no receptionist or cashier required
+                        {t('Sell drugs directly to walk-in customers — no receptionist or cashier required')}
                     </p>
                 </div>
             </div>
@@ -496,12 +523,12 @@ const PharmacyPOS = () => {
                     {/* Drug Search */}
                     <div className="bg-white rounded-lg shadow p-5">
                         <h3 className="text-lg font-bold text-gray-700 mb-3 flex items-center gap-2">
-                            <FaSearch className="text-blue-500" /> Search Drug / Product
+                            <FaSearch className="text-blue-500" /> {t('Search Drug / Product')}
                         </h3>
                         <div className="relative">
                             <input
                                 type="text"
-                                placeholder="Search product by name or scan barcode..."
+                                placeholder={t('Search product by name or scan barcode...')}
                                 className="w-full border border-gray-300 rounded-lg p-3 pl-10 focus:outline-none focus:ring-2 focus:ring-blue-400 text-sm"
                                 value={drugSearch}
                                 onChange={e => setDrugSearch(e.target.value)}
@@ -524,21 +551,21 @@ const PharmacyPOS = () => {
                                                     {drug.dosage && <span className="text-[10px] bg-blue-50 px-1.5 py-0.5 rounded text-blue-600">{drug.dosage}</span>}
                                                     {drug.expiryDate && (
                                                         <span className={`text-[10px] px-1.5 py-0.5 rounded ${new Date(drug.expiryDate) < new Date() ? 'bg-red-100 text-red-600' : 'bg-green-50 text-green-600'}`}>
-                                                            Exp: {new Date(drug.expiryDate).toLocaleDateString()}
+                                                            {t('Exp')}: {new Date(drug.expiryDate).toLocaleDateString(dateLocale)}
                                                         </span>
                                                     )}
                                                 </div>
                                                 <p className="text-[11px] text-gray-500 mt-1">
-                                                    Stock: <span className="font-bold text-gray-700">{drug.quantity}</span> {drug.drugUnit || 'units'}
-                                                    {drug.batches.length > 1 && <span className="ml-1 italic">({drug.batches.length} batches)</span>}
+                                                    {t('Stock')}: <span className="font-bold text-gray-700">{drug.quantity}</span> {drug.drugUnit || t('units')}
+                                                    {drug.batches.length > 1 && <span className="ml-1 italic">({language === 'fr' ? `${drug.batches.length} lots` : `${drug.batches.length} batches`})</span>}
                                                 </p>
                                             </div>
                                             <div className="text-right">
                                                 <p className="font-bold text-green-600 text-base">₦{getDrugPriceForPatient(drug, selectedPatient).toLocaleString()}</p>
                                                 <div className="flex flex-col items-end gap-0.5 mt-0.5">
-                                                    <span className="text-[9px] bg-green-100 text-green-700 px-2 py-0.5 rounded-full font-bold uppercase tracking-wider">In Stock</span>
-                                                    {drug.retainershipFee > 0 && <span className="text-[9px] text-purple-500 font-medium tracking-tight">Corp: ₦{drug.retainershipFee.toLocaleString()}</span>}
-                                                    {drug.familyRetainershipFee > 0 && <span className="text-[9px] text-pink-500 font-medium tracking-tight">Fam: ₦{drug.familyRetainershipFee.toLocaleString()}</span>}
+                                                    <span className="text-[9px] bg-green-100 text-green-700 px-2 py-0.5 rounded-full font-bold uppercase tracking-wider">{t('In Stock')}</span>
+                                                    {drug.retainershipFee > 0 && <span className="text-[9px] text-purple-500 font-medium tracking-tight">{t('Corp')}: ₦{drug.retainershipFee.toLocaleString()}</span>}
+                                                    {drug.familyRetainershipFee > 0 && <span className="text-[9px] text-pink-500 font-medium tracking-tight">{t('Fam')}: ₦{drug.familyRetainershipFee.toLocaleString()}</span>}
                                                 </div>
                                             </div>
                                         </div>
@@ -547,7 +574,7 @@ const PharmacyPOS = () => {
                             )}
                             {showDropdown && drugSearch && filteredDrugs.length === 0 && (
                                 <div className="absolute z-20 w-full bg-white border rounded-lg shadow mt-1 p-4 text-center text-gray-500 text-sm">
-                                    No matching drugs in inventory
+                                    {t('No matching drugs in inventory')}
                                 </div>
                             )}
                         </div>
@@ -557,13 +584,13 @@ const PharmacyPOS = () => {
                     <div className="bg-white rounded-lg shadow p-5">
                         <h3 className="text-lg font-bold text-gray-700 mb-3 flex items-center gap-2">
                             <FaShoppingCart className="text-indigo-500" />
-                            Cart Items {cart.length > 0 && <span className="bg-indigo-100 text-indigo-700 text-xs px-2 py-0.5 rounded-full">{cart.length}</span>}
+                            {t('Cart Items')} {cart.length > 0 && <span className="bg-indigo-100 text-indigo-700 text-xs px-2 py-0.5 rounded-full">{cart.length}</span>}
                         </h3>
 
                         {cart.length === 0 ? (
                             <div className="text-center py-10 text-gray-400">
                                 <FaShoppingCart className="text-5xl mx-auto mb-3 opacity-30" />
-                                <p>Cart is empty. Search and add drugs above.</p>
+                                <p>{t('Cart is empty. Search and add drugs above.')}</p>
                             </div>
                         ) : (
                             <div className="space-y-3">
@@ -574,7 +601,7 @@ const PharmacyPOS = () => {
                                     >
                                         <div className="flex-1">
                                             <p className="font-semibold text-gray-800">{item.name}</p>
-                                            <p className="text-xs text-gray-500">₦{item.unitPrice.toLocaleString()} each</p>
+                                            <p className="text-xs text-gray-500">₦{item.unitPrice.toLocaleString()} {t('each')}</p>
                                         </div>
                                         <div className="flex items-center gap-2">
                                             <button
@@ -611,7 +638,7 @@ const PharmacyPOS = () => {
                 <div className="lg:col-span-2">
                     <div className="bg-white rounded-lg shadow p-5 sticky top-4">
                         <h3 className="text-lg font-bold text-gray-700 mb-4 flex items-center gap-2">
-                            <FaReceipt className="text-green-600" /> Checkout
+                            <FaReceipt className="text-green-600" /> {t('Checkout')}
                         </h3>
 
                         {/* Checkbox: Is Our Patient? */}
@@ -633,7 +660,7 @@ const PharmacyPOS = () => {
                                 }}
                             />
                             <label htmlFor="isRegisteredPatient" className="text-sm font-semibold text-gray-700 cursor-pointer select-none">
-                                Registered Patient?
+                                {t('Registered Patient?')}
                             </label>
                         </div>
 
@@ -656,15 +683,15 @@ const PharmacyPOS = () => {
                                         <h4 className="font-bold text-gray-800 text-base">{selectedPatient.name}</h4>
                                         <div className="grid grid-cols-2 gap-2 text-xs mt-2 text-gray-600">
                                             <div>
-                                                <span className="font-medium text-gray-500 text-[11px] block">MRN</span>
+                                                <span className="font-medium text-gray-500 text-[11px] block">{t('MRN')}</span>
                                                 <span className="font-semibold text-gray-700 text-xs">{selectedPatient.mrn}</span>
                                             </div>
                                             <div>
-                                                <span className="font-medium text-gray-500 text-[11px] block">Phone</span>
-                                                <span className="font-semibold text-gray-700 text-xs">{selectedPatient.contact || 'N/A'}</span>
+                                                <span className="font-medium text-gray-500 text-[11px] block">{t('Phone')}</span>
+                                                <span className="font-semibold text-gray-700 text-xs">{selectedPatient.contact || t('N/A')}</span>
                                             </div>
                                             <div>
-                                                <span className="font-medium text-gray-500 text-[11px] block">Provider</span>
+                                                <span className="font-medium text-gray-500 text-[11px] block">{t('Provider')}</span>
                                                 <span className={`font-bold uppercase tracking-wider text-[9px] px-1.5 py-0.5 rounded-full inline-block mt-0.5 ${
                                                     ['Retainership', 'Corporate Retainership', 'Family Retainership'].includes(selectedPatient.provider)
                                                         ? 'bg-purple-100 text-purple-800'
@@ -672,11 +699,11 @@ const PharmacyPOS = () => {
                                                         ? 'bg-blue-100 text-blue-800'
                                                         : 'bg-gray-100 text-gray-800'
                                                 }`}>
-                                                    {selectedPatient.provider}
+                                                    {formatProvider(selectedPatient.provider)}
                                                 </span>
                                             </div>
                                             <div>
-                                                <span className="font-medium text-gray-500 text-[11px] block">Wallet Balance</span>
+                                                <span className="font-medium text-gray-500 text-[11px] block">{t('Wallet Balance')}</span>
                                                 <span className={`font-bold text-xs ${selectedPatient.depositBalance > 0 ? 'text-green-600' : 'text-gray-400'}`}>
                                                     ₦{(selectedPatient.depositBalance || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
                                                 </span>
@@ -688,21 +715,29 @@ const PharmacyPOS = () => {
                                             {['Retainership', 'Corporate Retainership', 'Family Retainership'].includes(selectedPatient.provider) ? (
                                                 <div className="flex items-center gap-1.5 text-purple-700 bg-purple-100/50 p-2 rounded">
                                                     <span className="inline-block w-2.5 h-2.5 bg-purple-500 rounded-full animate-pulse" />
-                                                    Retainership detected. Charges will be billed to Retainership account ({selectedPatient.hmo}) — Balance: ₦{(selectedPatient.depositBalance || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}. Overdraft allowed.
+                                                    {language === 'fr'
+                                                        ? `Convention détectée. Les frais seront facturés sur le compte de convention (${selectedPatient.hmo}) — Solde : ₦${(selectedPatient.depositBalance || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}. Découvert autorisé.`
+                                                        : `Retainership detected. Charges will be billed to Retainership account (${selectedPatient.hmo}) — Balance: ₦${(selectedPatient.depositBalance || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}. Overdraft allowed.`}
                                                 </div>
                                             ) : selectedPatient.depositBalance >= total ? (
                                                 <div className="flex items-center gap-1.5 text-green-700 bg-green-100/50 p-2 rounded">
                                                     <span className="inline-block w-2.5 h-2.5 bg-green-500 rounded-full animate-pulse" />
-                                                    Wallet deposit detected. ₦{total.toLocaleString(undefined, { minimumFractionDigits: 2 })} will be deducted from wallet.
+                                                    {language === 'fr'
+                                                        ? `Dépôt portefeuille détecté. ₦${total.toLocaleString(undefined, { minimumFractionDigits: 2 })} sera déduit du portefeuille.`
+                                                        : `Wallet deposit detected. ₦${total.toLocaleString(undefined, { minimumFractionDigits: 2 })} will be deducted from wallet.`}
                                                 </div>
                                             ) : (
                                                 <div className="flex flex-col gap-1 text-orange-700 bg-orange-100/40 p-2 rounded">
                                                     <div className="flex items-center gap-1.5">
                                                         <span className="inline-block w-2.5 h-2.5 bg-orange-500 rounded-full" />
-                                                        No Retainership / Insufficient Deposit (Wallet: ₦{(selectedPatient.depositBalance || 0).toLocaleString()}).
+                                                        {language === 'fr'
+                                                            ? `Aucune convention / Dépôt insuffisant (Portefeuille : ₦${(selectedPatient.depositBalance || 0).toLocaleString()}).`
+                                                            : `No Retainership / Insufficient Deposit (Wallet: ₦${(selectedPatient.depositBalance || 0).toLocaleString()}).`}
                                                     </div>
                                                     <span className="font-normal text-[11px] text-orange-600 pl-4">
-                                                        Customer must pay ₦{total.toLocaleString(undefined, { minimumFractionDigits: 2 })} out of pocket.
+                                                        {language === 'fr'
+                                                            ? `Le client doit payer ₦${total.toLocaleString(undefined, { minimumFractionDigits: 2 })} de sa poche.`
+                                                            : `Customer must pay ₦${total.toLocaleString(undefined, { minimumFractionDigits: 2 })} out of pocket.`}
                                                     </span>
                                                 </div>
                                             )}
@@ -711,12 +746,12 @@ const PharmacyPOS = () => {
                                 ) : (
                                     <div className="relative">
                                          <label className="block text-sm font-semibold text-gray-700 mb-1">
-                                             Search Patient <span className="text-red-500">*</span>
+                                             {t('Search Patient')} <span className="text-red-500">*</span>
                                          </label>
                                          <div className="relative">
                                              <input
                                                  type="text"
-                                                 placeholder="Search by MRN, phone, or name..."
+                                                 placeholder={t('Search by MRN, phone, or name...')}
                                                  className="w-full border rounded-lg p-2.5 pl-10 pr-10 text-sm focus:outline-none focus:ring-2 focus:ring-green-400 border-gray-300"
                                                  value={patientSearch}
                                                  onChange={e => setPatientSearch(e.target.value)}
@@ -734,7 +769,7 @@ const PharmacyPOS = () => {
                                              searchingPatients ? (
                                                  <div className="absolute z-30 w-full bg-white border border-gray-200 rounded-lg shadow-lg mt-1 p-4 text-center text-gray-500 text-sm flex items-center justify-center gap-2">
                                                      <div className="w-4 h-4 border-2 border-green-600 border-t-transparent rounded-full animate-spin" />
-                                                     Searching patients...
+                                                     {t('Searching patients...')}
                                                  </div>
                                              ) : (
                                                  <>
@@ -754,12 +789,12 @@ const PharmacyPOS = () => {
                                                                  >
                                                                      <p className="font-semibold text-gray-800">{patient.name}</p>
                                                                      <div className="flex justify-between text-xs text-gray-500 mt-1">
-                                                                         <span>MRN: <span className="font-semibold text-gray-700">{patient.mrn}</span></span>
-                                                                         <span>Phone: <span className="font-semibold text-gray-700">{patient.contact}</span></span>
+                                                                         <span>{t('MRN')}: <span className="font-semibold text-gray-700">{patient.mrn}</span></span>
+                                                                         <span>{t('Phone')}: <span className="font-semibold text-gray-700">{patient.contact}</span></span>
                                                                      </div>
                                                                      <div className="flex justify-between text-xs text-gray-500 mt-0.5 font-medium">
-                                                                         <span>Provider: <span className="text-purple-600">{patient.provider}</span></span>
-                                                                         <span>Wallet: <span className="text-green-600">₦{(patient.depositBalance || 0).toLocaleString()}</span></span>
+                                                                         <span>{t('Provider')}: <span className="text-purple-600">{formatProvider(patient.provider)}</span></span>
+                                                                         <span>{t('Wallet')}: <span className="text-green-600">₦{(patient.depositBalance || 0).toLocaleString()}</span></span>
                                                                      </div>
                                                                  </div>
                                                              ))}
@@ -767,7 +802,7 @@ const PharmacyPOS = () => {
                                                      )}
                                                      {patientSearchResults.length === 0 && (
                                                          <div className="absolute z-30 w-full bg-white border rounded-lg shadow mt-1 p-4 text-center text-gray-500 text-sm">
-                                                             No matching patients found
+                                                             {t('No matching patients found')}
                                                          </div>
                                                      )}
                                                  </>
@@ -779,17 +814,17 @@ const PharmacyPOS = () => {
                         ) : (
                             <div className="mb-4">
                                 <label className="block text-sm font-semibold text-gray-700 mb-1">
-                                    Customer Name <span className="text-red-500">*</span>
+                                    {t('Customer Name')} <span className="text-red-500">*</span>
                                 </label>
                                 <input
                                     type="text"
-                                    placeholder="Patient's full name"
+                                    placeholder={t("Patient's full name")}
                                     className={`w-full border rounded-lg p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-green-400 ${!customerName && 'border-gray-300'} ${customerName ? 'border-green-400' : ''}`}
                                     value={customerName}
                                     onChange={e => setCustomerName(e.target.value)}
                                 />
                                 {!customerName && (
-                                    <p className="text-xs text-red-400 mt-1">Customer name is required</p>
+                                    <p className="text-xs text-red-400 mt-1">{t('Customer name is required')}</p>
                                 )}
                             </div>
                         )}
@@ -797,7 +832,7 @@ const PharmacyPOS = () => {
                         {/* Prescription Image Upload - OPTIONAL */}
                         <div className="mb-4">
                             <label className="block text-sm font-semibold text-gray-700 mb-1">
-                                Prescription Image <span className="text-gray-400 font-normal">(optional)</span>
+                                {t('Prescription Image')} <span className="text-gray-400 font-normal">({t('optional')})</span>
                             </label>
                             <div
                                 className="border-2 border-dashed border-gray-300 rounded-lg p-3 text-center cursor-pointer hover:border-blue-400 transition"
@@ -805,7 +840,7 @@ const PharmacyPOS = () => {
                             >
                                 {prescriptionPreview ? (
                                     <div className="relative">
-                                        <img src={prescriptionPreview} alt="Prescription" className="max-h-28 mx-auto rounded" />
+                                        <img src={prescriptionPreview} alt={t('Prescription')} className="max-h-28 mx-auto rounded" />
                                         <button
                                             onClick={e => { e.stopPropagation(); setPrescriptionFile(null); setPrescriptionPreview(null); }}
                                             className="absolute top-0 right-0 bg-red-500 text-white rounded-full w-5 h-5 flex items-center justify-center text-xs"
@@ -816,8 +851,8 @@ const PharmacyPOS = () => {
                                 ) : (
                                     <>
                                         <FaUpload className="text-gray-400 text-2xl mx-auto mb-1" />
-                                        <p className="text-xs text-gray-500">Click to upload prescription image</p>
-                                        <p className="text-xs text-gray-400">PNG, JPG up to 5MB</p>
+                                        <p className="text-xs text-gray-500">{t('Click to upload prescription image')}</p>
+                                        <p className="text-xs text-gray-400">{t('PNG, JPG up to 5MB')}</p>
                                     </>
                                 )}
                             </div>
@@ -833,12 +868,12 @@ const PharmacyPOS = () => {
                         {/* Pricing */}
                         <div className="border-t pt-4 space-y-2.5 text-sm">
                             <div className="flex justify-between text-gray-600">
-                                <span>Subtotal</span>
+                                <span>{t('Subtotal')}</span>
                                 <span className="font-semibold">₦{subtotal.toLocaleString()}</span>
                             </div>
 
                             <div className="flex items-center gap-2">
-                                <label className="text-gray-600 w-24 flex-shrink-0">Discount (₦)</label>
+                                <label className="text-gray-600 w-24 flex-shrink-0">{t('Discount (₦)')}</label>
                                 <input
                                     type="number"
                                     min="0"
@@ -849,7 +884,7 @@ const PharmacyPOS = () => {
                             </div>
 
                             <div className="flex items-center gap-2">
-                                <label className="text-gray-600 w-24 flex-shrink-0">Tax (%)</label>
+                                <label className="text-gray-600 w-24 flex-shrink-0">{t('Tax (%)')}</label>
                                 <input
                                     type="number"
                                     min="0"
@@ -862,20 +897,20 @@ const PharmacyPOS = () => {
 
                             {taxAmt > 0 && (
                                 <div className="flex justify-between text-gray-500 text-xs">
-                                    <span>Tax Amount</span>
+                                    <span>{t('Tax Amount')}</span>
                                     <span>₦{taxAmt.toFixed(2)}</span>
                                 </div>
                             )}
 
                             <div className="flex justify-between text-lg font-bold text-green-600 pt-2 border-t">
-                                <span>Total</span>
+                                <span>{t('Total')}</span>
                                 <span>₦{Math.max(0, total).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
                             </div>
                         </div>
 
                         {/* Payment Method */}
                         <div className="mt-4">
-                            <label className="block text-sm font-semibold text-gray-700 mb-1">Payment Method</label>
+                            <label className="block text-sm font-semibold text-gray-700 mb-1">{t('Payment Method')}</label>
                             <select
                                 className="w-full border rounded-lg p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-green-400 disabled:bg-gray-100 disabled:text-gray-500 disabled:cursor-not-allowed"
                                 value={paymentMethod}
@@ -884,12 +919,12 @@ const PharmacyPOS = () => {
                                     setIsManualPaymentMethod(true);
                                 }}
                             >
-                                <option value="cash">Cash</option>
-                                <option value="card">Card</option>
-                                {selectedPatient && <option value="deposit">Deposit</option>}
-                                <option value="insurance">Insurance</option>
+                                <option value="cash">{t('Cash')}</option>
+                                <option value="card">{t('Card')}</option>
+                                {selectedPatient && <option value="deposit">{t('Deposit')}</option>}
+                                <option value="insurance">{t('Insurance')}</option>
                                 {selectedPatient && ['Retainership', 'Corporate Retainership', 'Family Retainership'].includes(selectedPatient.provider) && (
-                                    <option value="retainership">Retainership Deposit</option>
+                                    <option value="retainership">{t('Retainership Deposit')}</option>
                                 )}
                             </select>
                         </div>
@@ -904,12 +939,12 @@ const PharmacyPOS = () => {
                                 {loading ? (
                                     <>
                                         <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                                        Processing...
+                                        {t('Processing...')}
                                     </>
                                 ) : (
                                     <>
                                         <FaCheckCircle />
-                                        Complete Sale
+                                        {t('Complete Sale')}
                                     </>
                                 )}
                             </button>
@@ -918,7 +953,7 @@ const PharmacyPOS = () => {
                                 disabled={loading}
                                 className="w-full bg-red-500 text-white py-2 rounded-lg font-semibold hover:bg-red-600 disabled:opacity-50 transition text-sm"
                             >
-                                Clear Cart
+                                {t('Clear Cart')}
                             </button>
                         </div>
                     </div>
@@ -929,11 +964,11 @@ const PharmacyPOS = () => {
             <div className="mt-12 bg-white p-6 rounded-lg shadow-lg">
                 <div className="flex justify-between items-center mb-6 border-b pb-4">
                     <h3 className="text-xl font-bold flex items-center gap-2 text-gray-800">
-                        <FaReceipt className="text-blue-600" /> Pharmacy Transaction History
+                        <FaReceipt className="text-blue-600" /> {t('Pharmacy Transaction History')}
                     </h3>
                     <div className="flex gap-4 items-center bg-gray-50 p-2 rounded-lg">
                         <div className="flex items-center gap-2">
-                            <label className="text-xs font-bold text-gray-500 uppercase">From:</label>
+                            <label className="text-xs font-bold text-gray-500 uppercase">{t('From:')}</label>
                             <input
                                 type="date"
                                 value={startDate}
@@ -942,7 +977,7 @@ const PharmacyPOS = () => {
                             />
                         </div>
                         <div className="flex items-center gap-2">
-                            <label className="text-xs font-bold text-gray-500 uppercase">To:</label>
+                            <label className="text-xs font-bold text-gray-500 uppercase">{t('To:')}</label>
                             <input
                                 type="date"
                                 value={endDate}
@@ -957,13 +992,13 @@ const PharmacyPOS = () => {
                     <table className="w-full text-left border-collapse">
                         <thead>
                             <tr className="bg-gray-100 text-gray-600 text-xs uppercase font-bold">
-                                <th className="p-3 border-b">Receipt #</th>
-                                <th className="p-3 border-b">Customer</th>
-                                <th className="p-3 border-b">Amount</th>
-                                <th className="p-3 border-b">Method</th>
-                                <th className="p-3 border-b">Pharmacist</th>
-                                <th className="p-3 border-b">Time</th>
-                                <th className="p-3 border-b text-center">Actions</th>
+                                <th className="p-3 border-b">{t('Receipt #')}</th>
+                                <th className="p-3 border-b">{t('Customer')}</th>
+                                <th className="p-3 border-b">{t('Amount')}</th>
+                                <th className="p-3 border-b">{t('Method')}</th>
+                                <th className="p-3 border-b">{t('Pharmacist')}</th>
+                                <th className="p-3 border-b">{t('Time')}</th>
+                                <th className="p-3 border-b text-center">{t('Actions')}</th>
                             </tr>
                         </thead>
                         <tbody className="text-sm">
@@ -975,7 +1010,7 @@ const PharmacyPOS = () => {
                                 .length === 0 ? (
                                 <tr>
                                     <td colSpan="7" className="p-10 text-center text-gray-400 italic">
-                                        No transactions found for the selected period.
+                                        {t('No transactions found for the selected period.')}
                                     </td>
                                 </tr>
                             ) : (
@@ -988,7 +1023,7 @@ const PharmacyPOS = () => {
                                         <tr key={receipt._id} className="hover:bg-blue-50 transition-colors border-b last:border-0 text-gray-700">
                                             <td className="p-3 font-mono font-bold text-blue-600">{receipt.receiptNumber}</td>
                                             <td className="p-3 font-semibold">
-                                                {receipt.patient?.name || 'Walk-in'}
+                                                {receipt.patient?.name || t('Walk-in')}
                                             </td>
                                             <td className="p-3 text-green-600 font-bold">
                                                 ₦{(receipt.amountPaid || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
@@ -1001,16 +1036,16 @@ const PharmacyPOS = () => {
                                                     receipt.paymentMethod === 'retainership' ? 'bg-purple-100 text-purple-800' :
                                                     'bg-indigo-100 text-indigo-800'
                                                 }`}>
-                                                    {receipt.paymentMethod}
+                                                    {formatPaymentMethod(receipt.paymentMethod)}
                                                 </span>
                                             </td>
                                             <td className="p-3 font-medium text-gray-600">{receipt.cashier?.name}</td>
-                                            <td className="p-3 text-xs text-gray-400">{new Date(receipt.createdAt).toLocaleString()}</td>
+                                            <td className="p-3 text-xs text-gray-400">{new Date(receipt.createdAt).toLocaleString(dateLocale)}</td>
                                             <td className="p-3 text-center">
                                                 <button
                                                     onClick={() => handlePrintReceipt(receipt)}
                                                     className="text-blue-500 hover:text-blue-700 p-2 hover:bg-blue-100 rounded-full transition-all"
-                                                    title="Print Receipt"
+                                                    title={t('Print Receipt')}
                                                 >
                                                     <FaPrint />
                                                 </button>
@@ -1025,7 +1060,7 @@ const PharmacyPOS = () => {
                         }).length > 0 && (
                                 <tfoot>
                                     <tr className="bg-gray-50 font-bold text-gray-800">
-                                        <td colSpan="2" className="p-4 text-right uppercase text-xs tracking-wider">Total Revenue:</td>
+                                        <td colSpan="2" className="p-4 text-right uppercase text-xs tracking-wider">{t('Total Revenue:')}</td>
                                         <td className="p-4 text-green-700 text-lg">
                                             ₦{receipts
                                                 .filter(r => {

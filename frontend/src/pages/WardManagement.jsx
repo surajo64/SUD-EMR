@@ -2,6 +2,7 @@ import { useState, useEffect, useContext } from 'react';
 import axios from 'axios';
 import AuthContext from '../context/AuthContext';
 import { AppContext } from '../context/AppContext';
+import { useLanguage } from '../context/LanguageContext';
 import Layout from '../components/Layout';
 import {
     FaHospital, FaBed, FaSearch, FaFilter, FaUser,
@@ -36,6 +37,35 @@ const WardManagement = () => {
 
     const { user } = useContext(AuthContext);
     const { backendUrl } = useContext(AppContext);
+    const { language, t } = useLanguage();
+
+    const formatWardType = (type) => {
+        if (!type) return '';
+        const map = {
+            general: 'General',
+            private: 'Private',
+            icu: 'ICU',
+            emergency: 'Emergency',
+            maternity: 'Maternity',
+            pediatric: 'Pediatric',
+            surgical: 'Surgical',
+            vip: 'VIP'
+        };
+        return t(map[type.toLowerCase()] || type);
+    };
+
+    const formatBedLabel = (bedNumber) => {
+        if (!bedNumber) return '';
+        if (language !== 'fr') return bedNumber;
+        const str = String(bedNumber).trim();
+        if (/^bed\b/i.test(str)) {
+            return str.replace(/^bed\b/i, 'Lit');
+        }
+        if (/^\d+$/.test(str)) {
+            return `Lit ${str}`;
+        }
+        return str;
+    };
 
     useEffect(() => {
         if (user) {
@@ -51,7 +81,7 @@ const WardManagement = () => {
             setWards(data);
         } catch (error) {
             console.error('Error fetching wards:', error);
-            toast.error('Error loading ward data');
+            toast.error(t('Error loading ward data'));
         } finally {
             setLoading(false);
         }
@@ -71,7 +101,7 @@ const WardManagement = () => {
             };
 
             await axios.post(`${backendUrl}/api/wards`, payload, config);
-            toast.success('Ward created successfully!');
+            toast.success(t('Ward created successfully!'));
             setShowModal(false);
             setNewWard({
                 name: '',
@@ -84,24 +114,24 @@ const WardManagement = () => {
             fetchWards();
         } catch (error) {
             console.error(error);
-            toast.error(error.response?.data?.message || 'Error creating ward');
+            toast.error(error.response?.data?.message || t('Error creating ward'));
         } finally {
             setLoading(false);
         }
     };
 
     const handleDeleteWard = async (id) => {
-        if (!window.confirm('Are you sure you want to delete this ward? This will remove all beds associated with it.')) return;
+        if (!window.confirm(t('Are you sure you want to delete this ward? This will remove all beds associated with it.'))) return;
 
         try {
             setLoading(true);
             const config = { headers: { Authorization: `Bearer ${user.token}` } };
             await axios.delete(`${backendUrl}/api/wards/${id}`, config);
-            toast.success('Ward deleted successfully!');
+            toast.success(t('Ward deleted successfully!'));
             fetchWards();
         } catch (error) {
             console.error(error);
-            toast.error('Error deleting ward');
+            toast.error(t('Error deleting ward'));
         } finally {
             setLoading(false);
         }
@@ -119,12 +149,12 @@ const WardManagement = () => {
             };
 
             await axios.put(`${backendUrl}/api/wards/${selectedWard._id}`, payload, config);
-            toast.success('Ward updated successfully!');
+            toast.success(t('Ward updated successfully!'));
             setShowManageModal(false);
             fetchWards();
         } catch (error) {
             console.error(error);
-            toast.error('Error updating ward');
+            toast.error(t('Error updating ward'));
         } finally {
             setLoading(false);
         }
@@ -180,8 +210,8 @@ const WardManagement = () => {
         return (
             <Layout>
                 <div className="bg-red-50 border border-red-200 p-6 rounded">
-                    <h2 className="text-xl font-bold text-red-800">Access Denied</h2>
-                    <p className="text-red-600">You do not have permission to access ward management.</p>
+                    <h2 className="text-xl font-bold text-red-800">{t('Access Denied')}</h2>
+                    <p className="text-red-600">{t('You do not have permission to access ward management.')}</p>
                 </div>
             </Layout>
         );
@@ -195,16 +225,16 @@ const WardManagement = () => {
             <div className="mb-8 flex justify-between items-center">
                 <div>
                     <h2 className="text-3xl font-bold text-gray-800 flex items-center gap-3">
-                        <FaHospital className="text-blue-600" /> Ward Management & Availability
+                        <FaHospital className="text-blue-600" /> {t('Ward Management & Availability')}
                     </h2>
-                    <p className="text-gray-600 mt-2">Monitor occupancy and manage hospital ward configurations.</p>
+                    <p className="text-gray-600 mt-2">{t('Monitor occupancy and manage hospital ward configurations.')}</p>
                 </div>
                 {isAdmin && user?.role !== 'readonly_admin' && (
                     <button
                         onClick={() => setShowModal(true)}
                         className="bg-blue-600 text-white px-6 py-2 rounded-xl hover:bg-blue-700 transition flex items-center gap-2 shadow-lg shadow-blue-200"
                     >
-                        <FaPlus /> Add New Ward
+                        <FaPlus /> {t('Add New Ward')}
                     </button>
                 )}
             </div>
@@ -215,7 +245,7 @@ const WardManagement = () => {
                     <FaSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
                     <input
                         type="text"
-                        placeholder="Search wards..."
+                        placeholder={t('Search wards...')}
                         className="w-full pl-10 pr-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition"
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
@@ -228,7 +258,7 @@ const WardManagement = () => {
                         value={filterWard}
                         onChange={(e) => setFilterWard(e.target.value)}
                     >
-                        <option value="All">All Wards</option>
+                        <option value="All">{t('All Wards')}</option>
                         {wards.map(ward => (
                             <option key={ward._id} value={ward._id}>{ward.name}</option>
                         ))}
@@ -237,7 +267,7 @@ const WardManagement = () => {
                         onClick={fetchWards}
                         className="bg-gray-100 text-gray-700 px-4 py-2 rounded-lg hover:bg-gray-200 transition font-medium"
                     >
-                        Refresh
+                        {t('Refresh')}
                     </button>
                 </div>
             </div>
@@ -245,23 +275,23 @@ const WardManagement = () => {
             {/* Stats Summary */}
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
                 <div className="bg-blue-600 p-4 rounded-xl text-white shadow-lg shadow-blue-200">
-                    <p className="text-blue-100 text-sm font-semibold uppercase tracking-wider">Total Wards</p>
+                    <p className="text-blue-100 text-sm font-semibold uppercase tracking-wider">{t('Total Wards')}</p>
                     <p className="text-3xl font-bold mt-1">{filteredWards.length}</p>
                 </div>
                 <div className="bg-green-600 p-4 rounded-xl text-white shadow-lg shadow-green-200">
-                    <p className="text-green-100 text-sm font-semibold uppercase tracking-wider">Available Beds</p>
+                    <p className="text-green-100 text-sm font-semibold uppercase tracking-wider">{t('Available Beds')}</p>
                     <p className="text-3xl font-bold mt-1">
                         {filteredWards.reduce((sum, w) => sum + w.beds.filter(b => !b.isOccupied).length, 0)}
                     </p>
                 </div>
                 <div className="bg-red-600 p-4 rounded-xl text-white shadow-lg shadow-red-200">
-                    <p className="text-red-100 text-sm font-semibold uppercase tracking-wider">Occupied Beds</p>
+                    <p className="text-red-100 text-sm font-semibold uppercase tracking-wider">{t('Occupied Beds')}</p>
                     <p className="text-3xl font-bold mt-1">
                         {filteredWards.reduce((sum, w) => sum + w.beds.filter(b => b.isOccupied).length, 0)}
                     </p>
                 </div>
                 <div className="bg-indigo-600 p-4 rounded-xl text-white shadow-lg shadow-indigo-200">
-                    <p className="text-indigo-100 text-sm font-semibold uppercase tracking-wider">Occupancy Rate</p>
+                    <p className="text-indigo-100 text-sm font-semibold uppercase tracking-wider">{t('Occupancy Rate')}</p>
                     <p className="text-3xl font-bold mt-1">
                         {filteredWards.length > 0 ? (
                             Math.round((filteredWards.reduce((sum, w) => sum + w.beds.filter(b => b.isOccupied).length, 0) /
@@ -291,15 +321,15 @@ const WardManagement = () => {
                                     <div>
                                         <h3 className="text-xl font-bold text-gray-800">{ward.name}</h3>
                                         <div className="flex items-center gap-2 mt-1 flex-wrap">
-                                            <span className="px-2 py-0.5 bg-gray-100 text-gray-600 rounded text-xs font-bold uppercase tracking-tighter">{ward.type}</span>
+                                            <span className="px-2 py-0.5 bg-gray-100 text-gray-600 rounded text-xs font-bold uppercase tracking-tighter">{formatWardType(ward.type)}</span>
                                             <span className="text-gray-400 text-xs">•</span>
-                                            <span className="text-gray-500 text-xs">{ward.description || 'No description'}</span>
+                                            <span className="text-gray-500 text-xs">{ward.description || t('No description')}</span>
                                             <span className="text-gray-400 text-xs">•</span>
                                             <div className="flex gap-2 text-[10px] font-bold">
-                                                <span className="bg-blue-100 text-blue-700 px-2 py-0.5 rounded">Standard: ₦{ward.rates?.Standard?.toLocaleString() || ward.dailyRate?.toLocaleString() || 0}</span>
-                                                <span className="bg-green-100 text-green-700 px-2 py-0.5 rounded">NHIA: ₦{ward.rates?.NHIA?.toLocaleString() || 0}</span>
-                                                <span className="bg-purple-100 text-purple-700 px-2 py-0.5 rounded">Retainership: ₦{ward.rates?.Retainership?.toLocaleString() || 0}</span>
-                                                <span className="bg-orange-100 text-orange-700 px-2 py-0.5 rounded">State Ins: ₦{ward.rates?.KSCHMA?.toLocaleString() || 0}</span>
+                                                <span className="bg-blue-100 text-blue-700 px-2 py-0.5 rounded">{t('Standard')}: ₦{ward.rates?.Standard?.toLocaleString() || ward.dailyRate?.toLocaleString() || 0}</span>
+                                                <span className="bg-green-100 text-green-700 px-2 py-0.5 rounded">{t('NHIA')}: ₦{ward.rates?.NHIA?.toLocaleString() || 0}</span>
+                                                <span className="bg-purple-100 text-purple-700 px-2 py-0.5 rounded">{t('Retainership')}: ₦{ward.rates?.Retainership?.toLocaleString() || 0}</span>
+                                                <span className="bg-orange-100 text-orange-700 px-2 py-0.5 rounded">{t('State Ins')}: ₦{ward.rates?.KSCHMA?.toLocaleString() || 0}</span>
                                             </div>
                                         </div>
                                     </div>
@@ -308,7 +338,7 @@ const WardManagement = () => {
                                 <div className="flex flex-col md:items-end gap-2">
                                     <div className="flex items-center gap-6">
                                         <div className="text-right">
-                                            <p className="text-xs text-gray-400 font-bold uppercase">Occupancy</p>
+                                            <p className="text-xs text-gray-400 font-bold uppercase">{t('Occupancy')}</p>
                                             <p className="text-lg font-black text-gray-800">{occupiedCount} / {totalCount}</p>
                                         </div>
                                         <div className="w-16 h-16 relative">
@@ -348,14 +378,14 @@ const WardManagement = () => {
                                                         setShowManageModal(true);
                                                     }}
                                                     className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition"
-                                                    title="Edit Ward & Beds"
+                                                    title={t('Edit Ward & Beds')}
                                                 >
                                                     <FaEdit size={20} />
                                                 </button>
                                                 <button
                                                     onClick={() => handleDeleteWard(ward._id)}
                                                     className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition"
-                                                    title="Delete Ward"
+                                                    title={t('Delete Ward')}
                                                 >
                                                     <FaTrash size={20} />
                                                 </button>
@@ -367,7 +397,7 @@ const WardManagement = () => {
 
                             <div className="p-6 bg-gray-50/50">
                                 <h4 className="text-sm font-bold text-gray-400 uppercase tracking-widest mb-4 flex items-center gap-2">
-                                    <FaBed /> Bed Layout & Availability
+                                    <FaBed /> {t('Bed Layout & Availability')}
                                 </h4>
                                 <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-3">
                                     {ward.beds?.map((bed, idx) => (
@@ -379,7 +409,7 @@ const WardManagement = () => {
                                                 }`}
                                         >
                                             <FaBed className={`text-xl ${bed.isOccupied ? 'animate-pulse opacity-40' : ''}`} />
-                                            <span className="text-[10px] font-bold uppercase">{bed.number}</span>
+                                            <span className="text-[10px] font-bold uppercase">{formatBedLabel(bed.number)}</span>
                                             {!bed.isOccupied && (
                                                 <span className="text-[8px] font-bold text-blue-600">₦{ward.dailyRate?.toLocaleString()}</span>
                                             )}
@@ -387,23 +417,23 @@ const WardManagement = () => {
                                             {/* Tooltip on Hover */}
                                             <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-48 bg-gray-900 text-white p-3 rounded-lg text-xs opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-50 shadow-2xl">
                                                 <div className="flex justify-between items-center mb-1 border-b border-gray-700 pb-1">
-                                                    <span className="font-bold">{bed.number}</span>
+                                                    <span className="font-bold">{formatBedLabel(bed.number)}</span>
                                                     <span className={`px-1.5 py-0.5 rounded text-[8px] font-black uppercase ${bed.isOccupied ? 'bg-red-500' : 'bg-green-500'}`}>
-                                                        {bed.isOccupied ? 'Occupied' : 'Available'}
+                                                        {bed.isOccupied ? t('Occupied') : t('Available')}
                                                     </span>
                                                 </div>
                                                 <div className="mt-2 space-y-1">
-                                                    <p className="text-blue-300 font-bold">Standard Rate: ₦{ward.dailyRate?.toLocaleString() || 0}</p>
+                                                    <p className="text-blue-300 font-bold">{t('Standard Rate')}: ₦{ward.dailyRate?.toLocaleString() || 0}</p>
                                                     {bed.isOccupied ? (
                                                         <>
                                                             <div className="flex items-center gap-2">
                                                                 <FaUser className="text-red-400" />
-                                                                <span className="font-bold text-red-100">{bed.occupiedBy?.name || 'Unknown Patient'}</span>
+                                                                <span className="font-bold text-red-100">{bed.occupiedBy?.name || t('Unknown Patient')}</span>
                                                             </div>
-                                                            <p className="text-gray-400 text-[10px]">MRN: {bed.occupiedBy?.mrn || 'N/A'}</p>
+                                                            <p className="text-gray-400 text-[10px]">{t('MRN')}: {bed.occupiedBy?.mrn || t('N/A')}</p>
                                                         </>
                                                     ) : (
-                                                        <p className="text-green-300 font-medium">Ready for admission</p>
+                                                        <p className="text-green-300 font-medium">{t('Ready for admission')}</p>
                                                     )}
                                                 </div>
                                                 <div className="absolute top-full left-1/2 -translate-x-1/2 border-8 border-transparent border-t-gray-900"></div>
@@ -411,19 +441,19 @@ const WardManagement = () => {
                                         </div>
                                     ))}
                                     {(!ward.beds || ward.beds.length === 0) && (
-                                        <p className="col-span-full text-center text-gray-400 text-sm italic py-4">No beds configured for this ward.</p>
+                                        <p className="col-span-full text-center text-gray-400 text-sm italic py-4">{t('No beds configured for this ward.')}</p>
                                     )}
                                 </div>
                                 <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-[10px] text-gray-500 font-bold uppercase tracking-wider">
                                     <div className="flex items-center gap-4">
-                                        <span className="flex items-center gap-1"><div className="w-2 h-2 rounded-full bg-green-500"></div> Available</span>
-                                        <span className="flex items-center gap-1"><div className="w-2 h-2 rounded-full bg-red-500"></div> Occupied</span>
+                                        <span className="flex items-center gap-1"><div className="w-2 h-2 rounded-full bg-green-500"></div> {t('Available')}</span>
+                                        <span className="flex items-center gap-1"><div className="w-2 h-2 rounded-full bg-red-500"></div> {t('Occupied')}</span>
                                     </div>
                                     <div className="ml-auto flex gap-4 text-gray-400">
-                                        <span>Standard: ₦{ward.rates?.Standard?.toLocaleString() || ward.dailyRate?.toLocaleString() || 0}</span>
-                                        <span>NHIA: ₦{ward.rates?.NHIA?.toLocaleString() || 0}</span>
-                                        <span>Retainership: ₦{ward.rates?.Retainership?.toLocaleString() || 0}</span>
-                                        <span>State Ins: ₦{ward.rates?.KSCHMA?.toLocaleString() || 0}</span>
+                                        <span>{t('Standard')}: ₦{ward.rates?.Standard?.toLocaleString() || ward.dailyRate?.toLocaleString() || 0}</span>
+                                        <span>{t('NHIA')}: ₦{ward.rates?.NHIA?.toLocaleString() || 0}</span>
+                                        <span>{t('Retainership')}: ₦{ward.rates?.Retainership?.toLocaleString() || 0}</span>
+                                        <span>{t('State Ins')}: ₦{ward.rates?.KSCHMA?.toLocaleString() || 0}</span>
                                     </div>
                                 </div>
                             </div>
@@ -437,7 +467,7 @@ const WardManagement = () => {
                 <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4 backdrop-blur-sm">
                     <div className="bg-white rounded-2xl p-8 w-full max-w-2xl max-h-[90vh] overflow-y-auto shadow-2xl">
                         <div className="flex justify-between items-center mb-6">
-                            <h3 className="text-2xl font-bold text-gray-800">Add New Ward</h3>
+                            <h3 className="text-2xl font-bold text-gray-800">{t('Add New Ward')}</h3>
                             <button onClick={() => setShowModal(false)} className="text-gray-400 hover:text-gray-600 transition">
                                 <FaTimes size={24} />
                             </button>
@@ -445,30 +475,30 @@ const WardManagement = () => {
                         <form onSubmit={handleCreateWard} className="space-y-6">
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                 <div>
-                                    <label className="block text-xs font-black uppercase text-gray-400 mb-2">Ward Name</label>
+                                    <label className="block text-xs font-black uppercase text-gray-400 mb-2">{t('Ward Name')}</label>
                                     <input
                                         type="text"
                                         className="w-full border-2 border-gray-100 p-3 rounded-xl focus:border-blue-500 outline-none transition"
                                         value={newWard.name}
                                         onChange={(e) => setNewWard({ ...newWard, name: e.target.value })}
-                                        placeholder="e.g., Male Surgical Ward"
+                                        placeholder={t('e.g., Male Surgical Ward')}
                                         required
                                     />
                                 </div>
                                 <div>
-                                    <label className="block text-xs font-black uppercase text-gray-400 mb-2">Type</label>
+                                    <label className="block text-xs font-black uppercase text-gray-400 mb-2">{t('Type')}</label>
                                     <select
                                         className="w-full border-2 border-gray-100 p-3 rounded-xl focus:border-blue-500 outline-none transition"
                                         value={newWard.type}
                                         onChange={(e) => setNewWard({ ...newWard, type: e.target.value })}
                                     >
-                                        {wardTypes.filter(t => t !== 'All').map(type => (
-                                            <option key={type} value={type}>{type}</option>
+                                        {wardTypes.filter(wt => wt !== 'All').map(type => (
+                                            <option key={type} value={type}>{t(type)}</option>
                                         ))}
                                     </select>
                                 </div>
                                 <div>
-                                    <label className="block text-xs font-black uppercase text-gray-400 mb-2">Initial Bed Count</label>
+                                    <label className="block text-xs font-black uppercase text-gray-400 mb-2">{t('Initial Bed Count')}</label>
                                     <input
                                         type="number"
                                         className="w-full border-2 border-gray-100 p-3 rounded-xl focus:border-blue-500 outline-none transition"
@@ -481,12 +511,12 @@ const WardManagement = () => {
 
                             <div className="bg-gray-50 p-6 rounded-2xl">
                                 <h4 className="text-xs font-black uppercase text-gray-400 mb-4 flex items-center gap-2">
-                                    <FaSave className="text-blue-500" /> Daily Rates Configuration
+                                    <FaSave className="text-blue-500" /> {t('Daily Rates Configuration')}
                                 </h4>
                                 <div className="grid grid-cols-2 gap-4">
                                     {Object.keys(newWard.rates).map(provider => (
                                         <div key={provider}>
-                                            <label className="block text-[10px] font-bold text-gray-500 mb-1">{provider === 'Standard' ? 'Standard (Cash)' : provider}</label>
+                                            <label className="block text-[10px] font-bold text-gray-500 mb-1">{provider === 'Standard' ? t('Standard (Cash)') : t(provider)}</label>
                                             <div className="relative">
                                                 <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm">₦</span>
                                                 <input
@@ -503,13 +533,13 @@ const WardManagement = () => {
                             </div>
 
                             <div>
-                                <label className="block text-xs font-black uppercase text-gray-400 mb-2">Description</label>
+                                <label className="block text-xs font-black uppercase text-gray-400 mb-2">{t('Description')}</label>
                                 <textarea
                                     className="w-full border-2 border-gray-100 p-3 rounded-xl focus:border-blue-500 outline-none transition"
                                     rows="3"
                                     value={newWard.description}
                                     onChange={(e) => setNewWard({ ...newWard, description: e.target.value })}
-                                    placeholder="Optional description of the ward..."
+                                    placeholder={t('Optional description of the ward...')}
                                 />
                             </div>
                             <div className="flex gap-4 mt-8">
@@ -518,13 +548,13 @@ const WardManagement = () => {
                                     onClick={() => setShowModal(false)}
                                     className="flex-1 bg-gray-100 text-gray-600 py-3 rounded-xl hover:bg-gray-200 transition font-bold"
                                 >
-                                    Cancel
+                                    {t('Cancel')}
                                 </button>
                                 <button
                                     type="submit"
                                     className="flex-1 bg-blue-600 text-white py-3 rounded-xl hover:bg-blue-700 transition font-bold shadow-lg shadow-blue-200"
                                 >
-                                    Create Ward
+                                    {t('Create Ward')}
                                 </button>
                             </div>
                         </form>
@@ -538,8 +568,10 @@ const WardManagement = () => {
                     <div className="bg-white rounded-2xl p-8 w-full max-w-3xl max-h-[90vh] overflow-y-auto shadow-2xl">
                         <div className="flex justify-between items-center mb-6">
                             <div>
-                                <h3 className="text-2xl font-bold text-gray-800">Manage {selectedWard.name}</h3>
-                                <p className="text-gray-500 text-sm">Update configuration and manage beds.</p>
+                                <h3 className="text-2xl font-bold text-gray-800">
+                                    {language === 'fr' ? `Gérer ${selectedWard.name}` : `Manage ${selectedWard.name}`}
+                                </h3>
+                                <p className="text-gray-500 text-sm">{t('Update configuration and manage beds.')}</p>
                             </div>
                             <button onClick={() => setShowManageModal(false)} className="text-gray-400 hover:text-gray-600 transition">
                                 <FaTimes size={24} />
@@ -549,7 +581,7 @@ const WardManagement = () => {
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mb-8">
                             <div className="space-y-4">
                                 <div>
-                                    <label className="block text-xs font-black uppercase text-gray-400 mb-2">Ward Name</label>
+                                    <label className="block text-xs font-black uppercase text-gray-400 mb-2">{t('Ward Name')}</label>
                                     <input
                                         type="text"
                                         className="w-full border-2 border-gray-100 p-3 rounded-xl focus:border-blue-500 outline-none transition"
@@ -558,14 +590,14 @@ const WardManagement = () => {
                                     />
                                 </div>
                                 <div>
-                                    <label className="block text-xs font-black uppercase text-gray-400 mb-2">Ward Type</label>
+                                    <label className="block text-xs font-black uppercase text-gray-400 mb-2">{t('Ward Type')}</label>
                                     <select
                                         className="w-full border-2 border-gray-100 p-3 rounded-xl focus:border-blue-500 outline-none transition"
                                         value={selectedWard.type}
                                         onChange={(e) => setSelectedWard({ ...selectedWard, type: e.target.value })}
                                     >
-                                        {wardTypes.filter(t => t !== 'All').map(type => (
-                                            <option key={type} value={type}>{type}</option>
+                                        {wardTypes.filter(wt => wt !== 'All').map(type => (
+                                            <option key={type} value={type}>{t(type)}</option>
                                         ))}
                                     </select>
                                 </div>
@@ -573,12 +605,12 @@ const WardManagement = () => {
 
                             <div className="bg-blue-50 p-6 rounded-2xl border border-blue-100">
                                 <h4 className="text-xs font-black uppercase text-blue-600 mb-4 flex items-center gap-2">
-                                    <FaSave /> Rates Configuration
+                                    <FaSave /> {t('Rates Configuration')}
                                 </h4>
                                 <div className="grid grid-cols-2 gap-4">
                                     {['Standard', 'NHIA', 'Retainership', 'KSCHMA'].map(provider => (
                                         <div key={provider}>
-                                            <label className="block text-[10px] font-bold text-blue-800/60 mb-1">{provider === 'Standard' ? 'Standard (Cash)' : provider}</label>
+                                            <label className="block text-[10px] font-bold text-blue-800/60 mb-1">{provider === 'Standard' ? t('Standard (Cash)') : t(provider)}</label>
                                             <div className="relative">
                                                 <span className="absolute left-3 top-1/2 -translate-y-1/2 text-blue-400 text-sm font-bold">₦</span>
                                                 <input
@@ -598,18 +630,18 @@ const WardManagement = () => {
                         <div className="mb-8">
                             <div className="flex justify-between items-center mb-4">
                                 <h4 className="font-bold text-lg text-gray-800 flex items-center gap-2">
-                                    <FaBed className="text-blue-600" /> Bed Configuration
+                                    <FaBed className="text-blue-600" /> {t('Bed Configuration')}
                                 </h4>
                                 <button
                                     onClick={handleAddBed}
                                     className="bg-green-100 text-green-700 px-4 py-2 rounded-xl hover:bg-green-200 transition flex items-center gap-2 font-bold text-sm"
                                 >
-                                    <FaPlus /> Add Bed
+                                    <FaPlus /> {t('Add Bed')}
                                 </button>
                             </div>
                             <div className="bg-gray-50 p-6 rounded-2xl border border-gray-100">
                                 {(!selectedWard.beds || selectedWard.beds.length === 0) ? (
-                                    <p className="text-gray-500 text-center py-8 italic">No beds configured for this ward.</p>
+                                    <p className="text-gray-500 text-center py-8 italic">{t('No beds configured for this ward.')}</p>
                                 ) : (
                                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
                                         {selectedWard.beds.map((bed, index) => (
@@ -622,18 +654,18 @@ const WardManagement = () => {
                                                     value={bed.number}
                                                     onChange={(e) => handleBedNumberChange(index, e.target.value)}
                                                     className="flex-1 bg-transparent border-b-2 border-transparent focus:border-blue-500 outline-none text-sm font-bold py-1"
-                                                    placeholder="Bed Name/No"
+                                                    placeholder={t('Bed Name/No')}
                                                 />
                                                 {!bed.isOccupied ? (
                                                     <button
                                                         onClick={() => handleRemoveBed(index)}
                                                         className="p-1.5 text-gray-300 hover:text-red-500 transition"
-                                                        title="Remove Bed"
+                                                        title={t('Remove Bed')}
                                                     >
                                                         <FaTrash size={14} />
                                                     </button>
                                                 ) : (
-                                                    <span className="text-[8px] font-black uppercase bg-red-100 text-red-600 px-1.5 py-0.5 rounded" title="Cannot remove occupied bed">Occupied</span>
+                                                    <span className="text-[8px] font-black uppercase bg-red-100 text-red-600 px-1.5 py-0.5 rounded" title={t('Cannot remove occupied bed')}>{t('Occupied')}</span>
                                                 )}
                                             </div>
                                         ))}
@@ -647,13 +679,13 @@ const WardManagement = () => {
                                 onClick={() => setShowManageModal(false)}
                                 className="flex-1 bg-gray-100 text-gray-600 py-3 rounded-xl hover:bg-gray-200 transition font-bold"
                             >
-                                Cancel
+                                {t('Cancel')}
                             </button>
                             <button
                                 onClick={handleUpdateWard}
                                 className="flex-2 bg-blue-600 text-white py-3 px-8 rounded-xl hover:bg-blue-700 transition font-bold shadow-lg shadow-blue-200 flex items-center justify-center gap-2"
                             >
-                                <FaSave /> Save Changes
+                                <FaSave /> {t('Save Changes')}
                             </button>
                         </div>
                     </div>

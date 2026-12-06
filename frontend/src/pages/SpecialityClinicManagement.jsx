@@ -2,6 +2,7 @@ import { useState, useEffect, useContext } from 'react';
 import axios from 'axios';
 import AuthContext from '../context/AuthContext';
 import { AppContext } from '../context/AppContext';
+import { useLanguage } from '../context/LanguageContext';
 import Layout from '../components/Layout';
 import { FaHospital, FaPlus, FaEdit, FaSave, FaTimes } from 'react-icons/fa';
 import { toast } from 'react-toastify';
@@ -9,6 +10,7 @@ import { toast } from 'react-toastify';
 const SpecialityClinicManagement = () => {
     const { user } = useContext(AuthContext);
     const { backendUrl } = useContext(AppContext);
+    const { language, t } = useLanguage();
     const [clinics, setClinics] = useState([]);
     const [standardClinics, setStandardClinics] = useState([]);
     const [showForm, setShowForm] = useState(false);
@@ -32,7 +34,7 @@ const SpecialityClinicManagement = () => {
             setClinics(data);
         } catch (error) {
             console.error(error);
-            toast.error('Error fetching speciality clinics');
+            toast.error(t('Error fetching speciality clinics'));
         }
     };
 
@@ -43,7 +45,7 @@ const SpecialityClinicManagement = () => {
             setStandardClinics(data);
         } catch (error) {
             console.error(error);
-            toast.error('Error fetching clinics for departments');
+            toast.error(t('Error fetching clinics for departments'));
         }
     };
 
@@ -59,7 +61,7 @@ const SpecialityClinicManagement = () => {
         e.preventDefault();
 
         if (!formData.name || !formData.department) {
-            toast.error('Please fill in clinic name and department');
+            toast.error(t('Please fill in clinic name and department'));
             return;
         }
 
@@ -72,17 +74,17 @@ const SpecialityClinicManagement = () => {
                     formData,
                     config
                 );
-                toast.success('Speciality clinic updated successfully!');
+                toast.success(t('Speciality clinic updated successfully!'));
             } else {
                 await axios.post(`${backendUrl}/api/speciality-clinics`, formData, config);
-                toast.success('Speciality clinic created successfully!');
+                toast.success(t('Speciality clinic created successfully!'));
             }
 
             resetForm();
             fetchClinics();
         } catch (error) {
             console.error(error);
-            toast.error(error.response?.data?.message || 'Error saving clinic');
+            toast.error(error.response?.data?.message || t('Error saving clinic'));
         }
     };
 
@@ -97,30 +99,30 @@ const SpecialityClinicManagement = () => {
     };
 
     const handleDeactivate = async (clinicId) => {
-        if (!window.confirm('Are you sure you want to deactivate this speciality clinic?')) return;
+        if (!window.confirm(t('Are you sure you want to deactivate this speciality clinic?'))) return;
 
         try {
             const config = { headers: { Authorization: `Bearer ${user.token}` } };
             await axios.delete(`${backendUrl}/api/speciality-clinics/${clinicId}`, config);
-            toast.success('Speciality clinic deactivated');
+            toast.success(t('Speciality clinic deactivated'));
             fetchClinics();
         } catch (error) {
             console.error(error);
-            toast.error('Error deactivating speciality clinic');
+            toast.error(t('Error deactivating speciality clinic'));
         }
     };
 
     const handleActivate = async (clinicId) => {
-        if (!window.confirm('Are you sure you want to activate this speciality clinic?')) return;
+        if (!window.confirm(t('Are you sure you want to activate this speciality clinic?'))) return;
 
         try {
             const config = { headers: { Authorization: `Bearer ${user.token}` } };
             await axios.put(`${backendUrl}/api/speciality-clinics/${clinicId}`, { active: true }, config);
-            toast.success('Speciality clinic activated');
+            toast.success(t('Speciality clinic activated'));
             fetchClinics();
         } catch (error) {
             console.error(error);
-            toast.error('Error activating speciality clinic');
+            toast.error(t('Error activating speciality clinic'));
         }
     };
 
@@ -152,8 +154,8 @@ const SpecialityClinicManagement = () => {
         return (
             <Layout>
                 <div className="bg-red-50 border border-red-200 p-6 rounded">
-                    <h2 className="text-xl font-bold text-red-800">Access Denied</h2>
-                    <p className="text-red-600">You do not have permission to access speciality clinic management.</p>
+                    <h2 className="text-xl font-bold text-red-800">{t('Access Denied')}</h2>
+                    <p className="text-red-600">{t('You do not have permission to access speciality clinic management.')}</p>
                 </div>
             </Layout>
         );
@@ -164,16 +166,16 @@ const SpecialityClinicManagement = () => {
             <div className="mb-6 flex justify-between items-center">
                 <div>
                     <h2 className="text-2xl font-bold text-gray-800 flex items-center gap-2">
-                        <FaHospital className="text-blue-600" /> Speciality Clinic Management
+                        <FaHospital className="text-blue-600" /> {t('Speciality Clinic Management')}
                     </h2>
-                    <p className="text-gray-600 text-sm">Manage hospital speciality clinics and departments</p>
+                    <p className="text-gray-600 text-sm">{t('Manage hospital speciality clinics and departments')}</p>
                 </div>
                 {user?.role !== 'readonly_admin' && (
                     <button
                         onClick={() => setShowForm(!showForm)}
                         className="bg-blue-600 text-white px-6 py-2 rounded hover:bg-blue-700 flex items-center gap-2"
                     >
-                        {showForm ? <><FaTimes /> Cancel</> : <><FaPlus /> Add New Speciality Clinic</>}
+                        {showForm ? <><FaTimes /> {t('Cancel')}</> : <><FaPlus /> {t('Add New Speciality Clinic')}</>}
                     </button>
                 )}
             </div>
@@ -182,13 +184,13 @@ const SpecialityClinicManagement = () => {
             {showForm && (
                 <div className="bg-white p-6 rounded shadow mb-6">
                     <h3 className="text-xl font-bold mb-4">
-                        {editingClinic ? 'Edit Speciality Clinic' : 'Create New Speciality Clinic'}
+                        {editingClinic ? t('Edit Speciality Clinic') : t('Create New Speciality Clinic')}
                     </h3>
                     <form onSubmit={handleSubmit}>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
                             <div>
                                 <label className="block text-gray-700 mb-2 font-semibold">
-                                    Clinic Name <span className="text-red-500">*</span>
+                                    {t('Clinic Name')} <span className="text-red-500">*</span>
                                 </label>
                                 <input
                                     type="text"
@@ -196,13 +198,13 @@ const SpecialityClinicManagement = () => {
                                     value={formData.name}
                                     onChange={handleInputChange}
                                     className="w-full border p-2 rounded"
-                                    placeholder="e.g., Cardiology, Neurology"
+                                    placeholder={t('e.g., Cardiology, Neurology')}
                                     required
                                 />
                             </div>
                             <div>
                                 <label className="block text-gray-700 mb-2 font-semibold">
-                                    Department <span className="text-red-500">*</span>
+                                    {t('Department')} <span className="text-red-500">*</span>
                                 </label>
                                 <select
                                     name="department"
@@ -211,7 +213,7 @@ const SpecialityClinicManagement = () => {
                                     className="w-full border p-2 rounded"
                                     required
                                 >
-                                    <option value="">-- Select Department/Clinic --</option>
+                                    <option value="">{t('-- Select Department/Clinic --')}</option>
                                     {standardClinics.map(c => (
                                         <option key={c._id} value={c.name}>
                                             {c.name}
@@ -223,7 +225,7 @@ const SpecialityClinicManagement = () => {
 
                         <div className="mb-4">
                             <label className="block text-gray-700 mb-2 font-semibold">
-                                Description (Optional)
+                                {t('Description (Optional)')}
                             </label>
                             <textarea
                                 name="description"
@@ -231,7 +233,7 @@ const SpecialityClinicManagement = () => {
                                 onChange={handleInputChange}
                                 className="w-full border p-2 rounded"
                                 rows="3"
-                                placeholder="Brief description of the speciality clinic"
+                                placeholder={t('Brief description of the speciality clinic')}
                             ></textarea>
                         </div>
 
@@ -240,14 +242,14 @@ const SpecialityClinicManagement = () => {
                                 type="submit"
                                 className="bg-green-600 text-white px-6 py-2 rounded hover:bg-green-700 flex items-center gap-2"
                             >
-                                <FaSave /> {editingClinic ? 'Update Clinic' : 'Create Clinic'}
+                                <FaSave /> {editingClinic ? t('Update Clinic') : t('Create Clinic')}
                             </button>
                             <button
                                 type="button"
                                 onClick={resetForm}
                                 className="bg-gray-400 text-white px-6 py-2 rounded hover:bg-gray-500"
                             >
-                                Cancel
+                                {t('Cancel')}
                             </button>
                         </div>
                     </form>
@@ -261,24 +263,28 @@ const SpecialityClinicManagement = () => {
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                     className="w-full border p-2 rounded"
-                    placeholder="Search clinic by name or department..."
+                    placeholder={t('Search clinic by name or department...')}
                 />
             </div>
 
             {/* Active Clinics List */}
             <div className="bg-white p-6 rounded shadow mb-6">
-                <h3 className="text-xl font-bold mb-4">Active Speciality Clinics ({activeClinics.length})</h3>
+                <h3 className="text-xl font-bold mb-4">
+                    {language === 'fr'
+                        ? `Cliniques spécialisées actives (${activeClinics.length})`
+                        : `Active Speciality Clinics (${activeClinics.length})`}
+                </h3>
                 {activeClinics.length === 0 ? (
-                    <p className="text-gray-500">No active speciality clinics. Create one to get started.</p>
+                    <p className="text-gray-500">{t('No active speciality clinics. Create one to get started.')}</p>
                 ) : (
                     <div className="overflow-x-auto">
                         <table className="w-full">
                             <thead className="bg-gray-50">
                                 <tr>
-                                    <th className="text-left p-3 font-semibold">Clinic Name</th>
-                                    <th className="text-left p-3 font-semibold">Department</th>
-                                    <th className="text-left p-3 font-semibold">Description</th>
-                                    <th className="text-left p-3 font-semibold">Actions</th>
+                                    <th className="text-left p-3 font-semibold">{t('Clinic Name')}</th>
+                                    <th className="text-left p-3 font-semibold">{t('Department')}</th>
+                                    <th className="text-left p-3 font-semibold">{t('Description')}</th>
+                                    <th className="text-left p-3 font-semibold">{t('Actions')}</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -302,17 +308,17 @@ const SpecialityClinicManagement = () => {
                                                         onClick={() => handleEdit(clinic)}
                                                         className="text-blue-600 hover:text-blue-800 flex items-center gap-1 text-sm"
                                                     >
-                                                        <FaEdit /> Edit
+                                                        <FaEdit /> {t('Edit')}
                                                     </button>
                                                     <button
                                                         onClick={() => handleDeactivate(clinic._id)}
                                                         className="text-red-600 hover:text-red-800 text-sm"
                                                     >
-                                                        Deactivate
+                                                        {t('Deactivate')}
                                                     </button>
                                                 </div>
                                             ) : (
-                                                <span className="text-gray-400 text-xs font-semibold">Read Only</span>
+                                                <span className="text-gray-400 text-xs font-semibold">{t('Read Only')}</span>
                                             )}
                                         </td>
                                     </tr>
@@ -327,7 +333,9 @@ const SpecialityClinicManagement = () => {
             {inactiveClinics.length > 0 && (
                 <div className="bg-gray-50 p-6 rounded shadow">
                     <h3 className="text-xl font-bold mb-4 text-gray-600">
-                        Inactive Speciality Clinics ({inactiveClinics.length})
+                        {language === 'fr'
+                            ? `Cliniques spécialisées inactives (${inactiveClinics.length})`
+                            : `Inactive Speciality Clinics (${inactiveClinics.length})`}
                     </h3>
                     <div className="space-y-2">
                         {inactiveClinics.map(clinic => (
@@ -338,14 +346,14 @@ const SpecialityClinicManagement = () => {
                                 </div>
                                 <div className="flex items-center gap-3">
                                     <span className="text-xs bg-red-100 text-red-700 px-3 py-1 rounded">
-                                        Inactive
+                                        {t('Inactive')}
                                     </span>
                                     {user?.role !== 'readonly_admin' && (
                                         <button
                                             onClick={() => handleActivate(clinic._id)}
                                             className="text-green-600 hover:text-green-800 text-sm font-semibold"
                                         >
-                                            Activate
+                                            {t('Activate')}
                                         </button>
                                     )}
                                 </div>

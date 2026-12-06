@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useContext } from 'react';
 import axios from 'axios';
 import { AppContext } from '../context/AppContext';
+import { useLanguage } from '../context/LanguageContext';
 import { toast } from 'react-toastify';
 import { FaTimes, FaCalendarAlt, FaClock, FaUserMd, FaUser } from 'react-icons/fa';
 
@@ -14,6 +15,7 @@ const AppointmentModal = ({ isOpen, onClose, onSuccess, patientId, doctorId, use
         reason: ''
     });
     const { backendUrl } = useContext(AppContext);
+    const { language, t } = useLanguage();
 
     const [patients, setPatients] = useState([]);
     const [doctors, setDoctors] = useState([]);
@@ -90,12 +92,12 @@ const AppointmentModal = ({ isOpen, onClose, onSuccess, patientId, doctorId, use
         try {
             const config = { headers: { Authorization: `Bearer ${user.token}` } };
             await axios.post(`${backendUrl}/api/appointments`, formData, config);
-            toast.success('Appointment scheduled successfully!');
+            toast.success(t('Appointment scheduled successfully!'));
             onSuccess();
             onClose();
         } catch (error) {
             console.error(error);
-            toast.error(error.response?.data?.message || 'Error scheduling appointment');
+            toast.error(error.response?.data?.message || t('Error scheduling appointment'));
         } finally {
             setLoading(false);
         }
@@ -107,7 +109,7 @@ const AppointmentModal = ({ isOpen, onClose, onSuccess, patientId, doctorId, use
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
             <div className="bg-white rounded-lg p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
                 <div className="flex justify-between items-center mb-4">
-                    <h3 className="text-xl font-bold">Schedule Appointment</h3>
+                    <h3 className="text-xl font-bold">{t('Schedule Appointment')}</h3>
                     <button onClick={onClose} className="text-gray-500 hover:text-gray-700">
                         <FaTimes size={24} />
                     </button>
@@ -117,12 +119,12 @@ const AppointmentModal = ({ isOpen, onClose, onSuccess, patientId, doctorId, use
                     {/* Patient Selection (if not provided) */}
                     {!patientId && (
                         <div>
-                            <label className="block text-gray-700 mb-2 font-semibold">Patient</label>
+                            <label className="block text-gray-700 mb-2 font-semibold">{t('Patient')}</label>
                             <div className="relative">
                                 <input
                                     type="text"
                                     className="w-full border p-2 rounded pl-10"
-                                    placeholder="Search by Name or MRN..."
+                                    placeholder={t('Search by Name or MRN...')}
                                     value={patientSearchTerm}
                                     onChange={(e) => setPatientSearchTerm(e.target.value)}
                                 />
@@ -152,7 +154,7 @@ const AppointmentModal = ({ isOpen, onClose, onSuccess, patientId, doctorId, use
                     {/* Doctor Selection (if admin/receptionist) */}
                     {user.role !== 'doctor' && (!doctorId || user.role === 'admin' || user.role === 'receptionist') && (
                         <div>
-                            <label className="block text-gray-700 mb-2 font-semibold">Doctor</label>
+                            <label className="block text-gray-700 mb-2 font-semibold">{t('Doctor')}</label>
                             <div className="relative">
                                 <select
                                     className="w-full border p-2 rounded pl-10"
@@ -160,7 +162,7 @@ const AppointmentModal = ({ isOpen, onClose, onSuccess, patientId, doctorId, use
                                     onChange={(e) => setFormData({ ...formData, doctorId: e.target.value })}
                                     required
                                 >
-                                    <option value="">-- Select Doctor --</option>
+                                    <option value="">{t('-- Select Doctor --')}</option>
                                     {doctors.map(doc => (
                                         <option key={doc._id} value={doc._id}>{doc.name}</option>
                                     ))}
@@ -172,7 +174,7 @@ const AppointmentModal = ({ isOpen, onClose, onSuccess, patientId, doctorId, use
 
                     <div className="grid grid-cols-2 gap-4">
                         <div>
-                            <label className="block text-gray-700 mb-2 font-semibold">Date</label>
+                            <label className="block text-gray-700 mb-2 font-semibold">{t('Date')}</label>
                             <div className="relative">
                                 <input
                                     type="date"
@@ -186,7 +188,7 @@ const AppointmentModal = ({ isOpen, onClose, onSuccess, patientId, doctorId, use
                             </div>
                         </div>
                         <div>
-                            <label className="block text-gray-700 mb-2 font-semibold">Time</label>
+                            <label className="block text-gray-700 mb-2 font-semibold">{t('Time')}</label>
                             <div className="relative">
                                 <input
                                     type="time"
@@ -201,26 +203,26 @@ const AppointmentModal = ({ isOpen, onClose, onSuccess, patientId, doctorId, use
                     </div>
 
                     <div>
-                        <label className="block text-gray-700 mb-2 font-semibold">Type</label>
+                        <label className="block text-gray-700 mb-2 font-semibold">{t('Type')}</label>
                         <select
                             className="w-full border p-2 rounded"
                             value={formData.type}
                             onChange={(e) => setFormData({ ...formData, type: e.target.value })}
                         >
-                            <option value="Checkup">Checkup</option>
-                            <option value="Follow-up">Follow-up</option>
-                            <option value="Emergency">Emergency</option>
+                            <option value="Checkup">{t('Checkup')}</option>
+                            <option value="Follow-up">{t('Follow-up')}</option>
+                            <option value="Emergency">{t('Emergency')}</option>
                         </select>
                     </div>
 
                     <div>
-                        <label className="block text-gray-700 mb-2 font-semibold">Reason</label>
+                        <label className="block text-gray-700 mb-2 font-semibold">{t('Reason')}</label>
                         <textarea
                             className="w-full border p-2 rounded"
                             rows="3"
                             value={formData.reason}
                             onChange={(e) => setFormData({ ...formData, reason: e.target.value })}
-                            placeholder="Reason for appointment..."
+                            placeholder={t('Reason for appointment...')}
                         ></textarea>
                     </div>
 
@@ -230,14 +232,14 @@ const AppointmentModal = ({ isOpen, onClose, onSuccess, patientId, doctorId, use
                             disabled={loading || !formData.patientId || (!formData.doctorId && user.role !== 'doctor')}
                             className="flex-1 bg-blue-600 text-white py-2 rounded hover:bg-blue-700 disabled:bg-gray-400 font-bold"
                         >
-                            {loading ? 'Scheduling...' : 'Schedule Appointment'}
+                            {loading ? t('Scheduling...') : t('Schedule Appointment')}
                         </button>
                         <button
                             type="button"
                             onClick={onClose}
                             className="px-4 py-2 bg-gray-200 text-gray-700 rounded hover:bg-gray-300 font-semibold"
                         >
-                            Cancel
+                            {t('Cancel')}
                         </button>
                     </div>
                 </form>

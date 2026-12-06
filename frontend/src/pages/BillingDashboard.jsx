@@ -2,6 +2,7 @@ import { useState, useEffect, useContext } from 'react';
 import axios from 'axios';
 import AuthContext from '../context/AuthContext';
 import { AppContext } from '../context/AppContext';
+import { useLanguage } from '../context/LanguageContext';
 import Layout from '../components/Layout';
 import { FaDollarSign, FaFileInvoiceDollar, FaCheckCircle, FaUndo, FaWallet, FaPrint, FaSearch, FaUser, FaExclamationTriangle, FaBuilding, FaHistory, FaPlus, FaEdit, FaTrash, FaReceipt, FaUsers, FaArrowCircleDown, FaClock } from 'react-icons/fa';
 import { toast } from 'react-toastify';
@@ -65,6 +66,82 @@ const BillingDashboard = () => {
 
     const { user } = useContext(AuthContext);
     const { backendUrl } = useContext(AppContext);
+    const { language, t } = useLanguage();
+    const dateLocale = language === 'fr' ? 'fr-FR' : 'en-GB';
+
+    const translatePaymentMethod = (method) => {
+        if (!method) return t('N/A');
+        const map = {
+            cash: t('Cash'),
+            card: t('Card'),
+            transfer: t('Transfer'),
+            bank_transfer: t('Bank Transfer'),
+            pos: t('POS'),
+            deposit: t('Deposit'),
+            wallet: t('Wallet'),
+            insurance: t('Insurance'),
+            hmo: t('HMO'),
+            retainership: t('Retainership'),
+            refund: t('Refund'),
+            cheque: t('Cheque'),
+            check: t('Cheque')
+        };
+        return map[method.toLowerCase()] || method;
+    };
+
+    const translateGender = (gender) => {
+        if (!gender) return t('N/A');
+        const lower = gender.toLowerCase();
+        if (lower === 'male') return t('Male');
+        if (lower === 'female') return t('Female');
+        if (lower === 'other') return t('Other');
+        return gender;
+    };
+
+    const translateTransactionType = (type) => {
+        if (!type) return t('N/A');
+        const map = {
+            deposit: t('Deposit'),
+            utilization: t('Utilization'),
+            charge: t('Charge'),
+            debit: t('Debit'),
+            credit: t('Credit'),
+            refund: t('Refund'),
+            payment: t('Payment'),
+            reversal: t('Reversal')
+        };
+        return map[type.toLowerCase()] || type;
+    };
+
+    const translateCategory = (category) => {
+        if (!category) return '';
+        const map = {
+            retainership: t('Retainership'),
+            insurance: t('Insurance'),
+            private: t('Private'),
+            corporate: t('Corporate')
+        };
+        return map[category.toLowerCase()] || category;
+    };
+
+    const translateItemType = (type) => {
+        if (!type) return t('Other');
+        const map = {
+            pharmacy: t('Pharmacy'),
+            drugs: t('Drugs'),
+            drug: t('Drug'),
+            lab: t('Lab'),
+            laboratory: t('Laboratory'),
+            radiology: t('Radiology'),
+            consultation: t('Consultation'),
+            nursing: t('Nursing'),
+            procedure: t('Procedure'),
+            admission: t('Admission'),
+            registration: t('Registration'),
+            other: t('Other')
+        };
+        return map[type.toLowerCase()] || type;
+    };
 
     useEffect(() => {
         const fetchSystemSettings = async () => {
@@ -96,7 +173,7 @@ const BillingDashboard = () => {
             setInvoices(data);
         } catch (error) {
             console.error(error);
-            toast.error('Error fetching invoices');
+            toast.error(t('Error fetching invoices'));
         } finally {
             setLoading(false);
         }
@@ -147,30 +224,30 @@ const BillingDashboard = () => {
                 date: editDate
             }, config);
 
-            toast.success('Transaction updated successfully');
+            toast.success(t('Transaction updated successfully'));
             setShowHMOEditModal(false);
             fetchHMOStatement(selectedHMO._id);
             fetchTotalRetainershipBalance();
         } catch (error) {
             console.error(error);
-            toast.error(error.response?.data?.message || 'Error updating transaction');
+            toast.error(error.response?.data?.message || t('Error updating transaction'));
         } finally {
             setLoading(false);
         }
     };
 
     const handleDeleteTransaction = async (tx) => {
-        if (!window.confirm('Are you sure you want to delete this transaction? This action cannot be undone.')) return;
+        if (!window.confirm(t('Are you sure you want to delete this transaction? This action cannot be undone.'))) return;
         try {
             setLoading(true);
             const config = { headers: { Authorization: `Bearer ${user.token}` } };
             await axios.delete(`${backendUrl}/api/hmo-transactions/${tx._id}`, config);
-            toast.success('Transaction deleted');
+            toast.success(t('Transaction deleted'));
             fetchHMOStatement(selectedHMO._id);
             fetchTotalRetainershipBalance();
         } catch (error) {
             console.error(error);
-            toast.error(error.response?.data?.message || 'Error deleting transaction');
+            toast.error(error.response?.data?.message || t('Error deleting transaction'));
         } finally {
             setLoading(false);
         }
@@ -184,7 +261,7 @@ const BillingDashboard = () => {
             setReceipts(data);
         } catch (error) {
             console.error(error);
-            toast.error('Error fetching receipts');
+            toast.error(t('Error fetching receipts'));
         } finally {
             setLoading(false);
         }
@@ -206,7 +283,7 @@ const BillingDashboard = () => {
             setRetainershipHMOs(filtered);
         } catch (error) {
             console.error(error);
-            toast.error('Error fetching HMOs');
+            toast.error(t('Error fetching HMOs'));
         } finally {
             setLoading(false);
         }
@@ -234,7 +311,7 @@ const BillingDashboard = () => {
             setHmoStatement(response.data);
         } catch (error) {
             console.error(error);
-            toast.error('Error fetching HMO statement');
+            toast.error(t('Error fetching HMO statement'));
         } finally {
             setLoading(false);
         }
@@ -243,7 +320,7 @@ const BillingDashboard = () => {
     const handleAddHMODeposit = async (e) => {
         e.preventDefault();
         if (!hmoDepositAmount || isNaN(hmoDepositAmount) || Number(hmoDepositAmount) <= 0) {
-            toast.error('Please enter a valid amount');
+            toast.error(t('Please enter a valid amount'));
             return;
         }
 
@@ -257,7 +334,7 @@ const BillingDashboard = () => {
                 reference: hmoDepositReference
             }, config);
 
-            toast.success('Deposit added successfully');
+            toast.success(t('Deposit added successfully'));
             setShowHMODepositModal(false);
             setHmoDepositAmount('');
             setHmoDepositDescription('Deposit');
@@ -268,7 +345,7 @@ const BillingDashboard = () => {
             fetchTotalRetainershipBalance();
         } catch (error) {
             console.error(error);
-            toast.error(error.response?.data?.message || 'Error adding deposit');
+            toast.error(error.response?.data?.message || t('Error adding deposit'));
         } finally {
             setLoading(false);
         }
@@ -285,7 +362,7 @@ const BillingDashboard = () => {
                     amount: parseFloat(depositAmount),
                     paymentMethod: depositPaymentMethod
                 }, config);
-            toast.success('Deposit added successfully!');
+            toast.success(t('Deposit added successfully!'));
             setShowDepositModal(false);
             setDepositAmount('');
             setDepositPaymentMethod('cash');
@@ -294,7 +371,7 @@ const BillingDashboard = () => {
             fetchReceipts();
         } catch (error) {
             console.error(error);
-            toast.error(error.response?.data?.message || 'Error adding deposit');
+            toast.error(error.response?.data?.message || t('Error adding deposit'));
         } finally {
             setLoading(false);
         }
@@ -303,12 +380,12 @@ const BillingDashboard = () => {
     const handleRefundDeposit = async (e) => {
         e.preventDefault();
         if (!refundAmount || isNaN(refundAmount) || Number(refundAmount) <= 0) {
-            toast.error('Please enter a valid amount');
+            toast.error(t('Please enter a valid amount'));
             return;
         }
 
         if (Number(refundAmount) > (viewingPatient?.depositBalance || 0)) {
-            toast.error('Refund amount cannot exceed available balance');
+            toast.error(t('Refund amount cannot exceed available balance'));
             return;
         }
 
@@ -319,7 +396,7 @@ const BillingDashboard = () => {
                 amount: Number(refundAmount)
             }, config);
 
-            toast.success('Deposit refunded successfully!');
+            toast.success(t('Deposit refunded successfully!'));
             setShowRefundModal(false);
             setRefundAmount('');
 
@@ -337,7 +414,7 @@ const BillingDashboard = () => {
             fetchReceipts();
         } catch (error) {
             console.error(error);
-            toast.error(error.response?.data?.message || 'Error processing refund');
+            toast.error(error.response?.data?.message || t('Error processing refund'));
         } finally {
             setLoading(false);
         }
@@ -351,7 +428,7 @@ const BillingDashboard = () => {
             setViewingPatient({ ...patient, depositBalance: depositRes.data.balance, lowDepositThreshold: depositRes.data.threshold });
         } catch (error) {
             console.error(error);
-            toast.error('Error fetching patient details');
+            toast.error(t('Error fetching patient details'));
         } finally {
             setLoading(false);
         }
@@ -392,7 +469,7 @@ const BillingDashboard = () => {
         printWindow.document.write(`
             <html>
                 <head>
-                    <title>Patient Statement - ${patient.name}</title>
+                    <title>${t('Patient Statement')} - ${patient.name}</title>
                     <style>
                         @import url('https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap');
                         
@@ -630,51 +707,51 @@ const BillingDashboard = () => {
                             <h1>${systemSettings?.reportHeader || 'MedKare EMR SYSTEM'}</h1>
                             <div class="address">${systemSettings?.address || ''}</div>
                             <div class="contact">
-                                ${systemSettings?.phone ? `Tel: ${systemSettings.phone}` : ''} 
+                                ${systemSettings?.phone ? `${t('Tel')}: ${systemSettings.phone}` : ''} 
                                 ${systemSettings?.phone && systemSettings?.email ? '<span class="spacer">|</span>' : ''} 
-                                ${systemSettings?.email ? `Email: ${systemSettings.email}` : ''}
+                                ${systemSettings?.email ? `${t('Email')}: ${systemSettings.email}` : ''}
                             </div>
                         </div>
                         
                         <div class="statement-title-section">
-                            <h2>Statement of Account</h2>
+                            <h2>${t('Statement of Account')}</h2>
                             <div class="statement-meta">
-                                <div>Date Range: ${patientStatementStartDate || 'Beginning'} - ${patientStatementEndDate || 'Present'}</div>
-                                <div>Print Date: ${new Date().toLocaleDateString()}</div>
-                                <div>Generated By: Cashier ${user.name}</div>
+                                <div>${t('Date Range')}: ${patientStatementStartDate || t('Beginning')} - ${patientStatementEndDate || t('Present')}</div>
+                                <div>${t('Print Date')}: ${new Date().toLocaleDateString(dateLocale)}</div>
+                                <div>${t('Generated By')}: ${t('Cashier')} ${user.name}</div>
                             </div>
                         </div>
                     </div>
                     <div class="patient-section">
                         <div style="flex: 1; padding-right: 40px;">
                             <div class="patient-details">
-                                <h3>Patient Information</h3>
+                                <h3>${t('Patient Information')}</h3>
                                 <div class="info-grid">
-                                    <span class="info-label">Name:</span>
+                                    <span class="info-label">${t('Name')}:</span>
                                     <span class="info-value" style="font-size: 16px;">${patient.name}</span>
                                     
-                                    <span class="info-label">MRN:</span>
+                                    <span class="info-label">${t('MRN')}:</span>
                                     <span class="info-value">${patient.mrn}</span>
                                     
-                                    <span class="info-label">Gender / Age:</span>
-                                    <span class="info-value" style="text-transform: capitalize;">${patient.gender} / ${formatAge(patient.age)}</span>
+                                    <span class="info-label">${t('Gender / Age')}:</span>
+                                    <span class="info-value" style="text-transform: capitalize;">${translateGender(patient.gender)} / ${formatAge(patient.age, language)}</span>
                                 </div>
                             </div>
                         </div>
                         <div style="flex: 1;">
                             <div class="patient-details">
-                                <h3>Account Summary</h3>
+                                <h3>${t('Account Summary')}</h3>
                                 <div class="info-grid">
-                                    <span class="info-label">Wallet Balance:</span>
+                                    <span class="info-label">${t('Wallet Balance')}:</span>
                                     <span class="info-value" style="color: ${(patient.depositBalance || 0) < 0 ? '#e53e3e' : '#2f855a'}; font-size: 16px;">
                                         ₦${(patient.depositBalance || 0).toLocaleString()}
                                     </span>
 
-                                    <span class="info-label">Last Activity:</span>
-                                    <span class="info-value">${patientReceipts.length > 0 ? new Date(patientReceipts[0].createdAt).toLocaleDateString() : 'N/A'}</span>
+                                    <span class="info-label">${t('Last Activity')}:</span>
+                                    <span class="info-value">${patientReceipts.length > 0 ? new Date(patientReceipts[0].createdAt).toLocaleDateString(dateLocale) : t('N/A')}</span>
                                     
-                                    <span class="info-label">Contact:</span>
-                                    <span class="info-value">${patient.contact || 'N/A'}</span>
+                                    <span class="info-label">${t('Contact')}:</span>
+                                    <span class="info-value">${patient.contact || t('N/A')}</span>
                                 </div>
                             </div>
                         </div>
@@ -683,39 +760,39 @@ const BillingDashboard = () => {
                     <table>
                         <thead>
                             <tr>
-                                <th>Date</th>
-                                <th>Receipt #</th>
-                                <th>Description / Services</th>
-                                <th>Method</th>
-                                <th class="text-right">Amount Paid</th>
+                                <th>${t('Date')}</th>
+                                <th>${t('Receipt #')}</th>
+                                <th>${t('Description / Services')}</th>
+                                <th>${t('Method')}</th>
+                                <th class="text-right">${t('Amount Paid')}</th>
                             </tr>
                         </thead>
                         <tbody>
                             ${patientReceipts.map(r => `
                                 <tr>
-                                    <td>${new Date(r.createdAt).toLocaleDateString()}</td>
+                                    <td>${new Date(r.createdAt).toLocaleDateString(dateLocale)}</td>
                                     <td><span style="font-family: monospace; background: #eee; padding: 2px 5px; border-radius: 3px;">${r.receiptNumber}</span></td>
                                     <td>
-                                        ${r.receiptNumber?.startsWith('DEP-') ? 'Patient Deposit' : (r.receiptNumber?.startsWith('RFD-') ? '<span style="color: #e53e3e; font-weight: bold;">Deposit Refund</span>' : (r.charges?.map(c => c.itemName || c.charge?.name || 'Service').join(', ') || 'Payment on Account'))}
+                                        ${r.receiptNumber?.startsWith('DEP-') ? t('Patient Deposit') : (r.receiptNumber?.startsWith('RFD-') ? `<span style="color: #e53e3e; font-weight: bold;">${t('Deposit Refund')}</span>` : (r.charges?.map(c => c.itemName || c.charge?.name || t('Service')).join(', ') || t('Payment on Account')))}
                                     </td>
-                                    <td style="text-transform: capitalize;">${r.paymentMethod}</td>
+                                    <td style="text-transform: capitalize;">${translatePaymentMethod(r.paymentMethod)}</td>
                                     <td class="text-right font-bold ${r.amountPaid < 0 ? 'text-red-600' : ''}">
                                         ${r.amountPaid < 0 ? `-₦${Math.abs(r.amountPaid).toLocaleString()}` : `₦${r.amountPaid.toLocaleString()}`}
                                     </td>
                                 </tr>
                             `).join('')}
-                            ${patientReceipts.length === 0 ? '<tr><td colspan="5" class="text-center" style="padding: 30px; color: #888;">No transaction history found for this patient.</td></tr>' : ''}
+                            ${patientReceipts.length === 0 ? `<tr><td colspan="5" class="text-center" style="padding: 30px; color: #888;">${t('No transaction history found for this patient.')}</td></tr>` : ''}
                         </tbody>
                     </table>
 
                     <div class="summary-section">
                         <div class="summary-box">
                             <div class="summary-row">
-                                <span>Total Transactions:</span>
+                                <span>${t('Total Transactions')}:</span>
                                 <span>${patientReceipts.length}</span>
                             </div>
                             <div class="summary-row">
-                                <span>Total Paid:</span>
+                                <span>${t('Total Paid')}:</span>
                                 <span style="color: #2f855a;">₦${totalSpent.toLocaleString()}</span>
                             </div>
                             <!-- 
@@ -725,16 +802,16 @@ const BillingDashboard = () => {
                             </div> 
                             -->
                             <div class="summary-row total">
-                                <span>Current Wallet Balance:</span>
+                                <span>${t('Current Wallet Balance')}:</span>
                                 <span>₦${(patient.depositBalance || 0).toLocaleString()}</span>
                             </div>
                         </div>
                     </div>
 
                     <div class="footer">
-                        <p>Thank you for choosing ${systemSettings?.reportHeader || 'SUD EMR Medical Center'}.</p>
-                        <p>For billing inquiries, please contact our accounts department.</p>
-                        <p style="margin-top: 10px; font-style: italic;">This is a computer-generated document and does not require a signature.</p>
+                        <p>${language === 'fr' ? `Merci d’avoir choisi ${systemSettings?.reportHeader || 'SUD EMR Medical Center'}.` : `Thank you for choosing ${systemSettings?.reportHeader || 'SUD EMR Medical Center'}.`}</p>
+                        <p>${t('For billing inquiries, please contact our accounts department.')}</p>
+                        <p style="margin-top: 10px; font-style: italic;">${t('This is a computer-generated document and does not require a signature.')}</p>
                     </div>
 
                     <script>
@@ -755,14 +832,16 @@ const BillingDashboard = () => {
 
     const confirmReverseReceipt = async () => {
         if (selectedChargesToReverse.length === 0) {
-            toast.error('Please select at least one item to reverse');
+            toast.error(t('Please select at least one item to reverse'));
             return;
         }
 
         const isFullReversal = selectedChargesToReverse.length === reversingReceipt.charges.length;
         const confirmMsg = isFullReversal
-            ? 'Are you sure you want to reverse this entire payment?'
-            : `Are you sure you want to reverse ${selectedChargesToReverse.length} selected item(s)?`;
+            ? t('Are you sure you want to reverse this entire payment?')
+            : (language === 'fr'
+                ? `Êtes-vous sûr de vouloir annuler ${selectedChargesToReverse.length} élément(s) sélectionné(s) ?`
+                : `Are you sure you want to reverse ${selectedChargesToReverse.length} selected item(s)?`);
 
         if (!window.confirm(confirmMsg)) {
             return;
@@ -783,7 +862,7 @@ const BillingDashboard = () => {
                 returnDetails
             }, config);
 
-            toast.success(isFullReversal ? 'Payment reversed successfully!' : 'Selected items reversed successfully!');
+            toast.success(isFullReversal ? t('Payment reversed successfully!') : t('Selected items reversed successfully!'));
             setShowReverseModal(false);
             setReversingReceipt(null);
             setSelectedChargesToReverse([]);
@@ -791,7 +870,7 @@ const BillingDashboard = () => {
             fetchPatients(); // In case deposit balance changed
         } catch (error) {
             console.error(error);
-            toast.error(error.response?.data?.message || 'Error reversing payment');
+            toast.error(error.response?.data?.message || t('Error reversing payment'));
         } finally {
             setLoading(false);
         }
@@ -802,7 +881,7 @@ const BillingDashboard = () => {
         printWindow.document.write(`
             <html>
                 <head>
-                    <title>Receipt ${receipt.receiptNumber}</title>
+                    <title>${t('Receipt')} ${receipt.receiptNumber}</title>
                     <style>
                         body { font-family: 'Courier New', monospace; padding: 20px; max-width: 400px; margin: 0 auto; }
                         .header { text-align: center; margin-bottom: 20px; border-bottom: 2px dashed #000; padding-bottom: 10px; }
@@ -820,44 +899,44 @@ const BillingDashboard = () => {
                         <h2 style="margin: 0 0 5px 0;">${systemSettings?.reportHeader || 'SUD EMR'}</h2>
                         <p style="margin: 5px 0; font-size: 12px;">${systemSettings?.address || ''}</p>
                         <p style="margin: 2px 0; font-size: 12px;">
-                            ${systemSettings?.phone ? `Phone: ${systemSettings.phone}` : ''}
+                            ${systemSettings?.phone ? `${t('Phone')}: ${systemSettings.phone}` : ''}
                             ${systemSettings?.phone && systemSettings?.email ? ' | ' : ''}
-                            ${systemSettings?.email ? `Email: ${systemSettings.email}` : ''}
+                            ${systemSettings?.email ? `${t('Email')}: ${systemSettings.email}` : ''}
                         </p>
-                        <h3>PAYMENT RECEIPT</h3>
+                        <h3>${t('PAYMENT RECEIPT')}</h3>
                     </div>
                     
-                    <div class="info-row"><span>Receipt #:</span> <strong>${receipt.receiptNumber}</strong></div>
-                    <div class="info-row"><span>Date:</span> <span>${new Date(receipt.paymentDate).toLocaleString()}</span></div>
-                    <div class="info-row"><span>${receipt.familyFile ? 'Family' : 'Patient'}:</span> <strong>${receipt.patient?.name || receipt.familyFile?.familyName || 'N/A'}</strong></div>
-                    <div class="info-row"><span>${receipt.familyFile ? 'File #' : 'MRN'}:</span> <span>${receipt.patient?.mrn || receipt.familyFile?.fileNumber || 'N/A'}</span></div>
-                    <div class="info-row"><span>Cashier:</span> <strong>${receipt.cashier?.name || 'Unknown'}</strong></div>
-                    <div class="info-row"><span>Method:</span> <span style="text-transform: uppercase;">${receipt.paymentMethod}</span></div>
+                    <div class="info-row"><span>${t('Receipt #')}:</span> <strong>${receipt.receiptNumber}</strong></div>
+                    <div class="info-row"><span>${t('Date')}:</span> <span>${new Date(receipt.paymentDate).toLocaleString(dateLocale)}</span></div>
+                    <div class="info-row"><span>${receipt.familyFile ? t('Family') : t('Patient')}:</span> <strong>${receipt.patient?.name || receipt.familyFile?.familyName || t('N/A')}</strong></div>
+                    <div class="info-row"><span>${receipt.familyFile ? t('File #') : t('MRN')}:</span> <span>${receipt.patient?.mrn || receipt.familyFile?.fileNumber || t('N/A')}</span></div>
+                    <div class="info-row"><span>${t('Cashier')}:</span> <strong>${receipt.cashier?.name || t('Unknown')}</strong></div>
+                    <div class="info-row"><span>${t('Method')}:</span> <span style="text-transform: uppercase;">${translatePaymentMethod(receipt.paymentMethod)}</span></div>
 
                     <table class="items-table">
                         <thead>
                             <tr>
-                                <th>Item / Service</th>
-                                <th style="text-align: right;">Amount</th>
+                                <th>${t('Item / Service')}</th>
+                                <th style="text-align: right;">${t('Amount')}</th>
                             </tr>
                         </thead>
                         <tbody>
                             ${receipt.familyFile ? `
                                 <tr>
-                                    <td>Family Registration</td>
+                                    <td>${t('Family Registration')}</td>
                                     <td style="text-align: right;">₦${receipt.amountPaid.toFixed(2)}</td>
                                 </tr>
                             ` : (receipt.charges?.map(c => `
                                 <tr>
                                     <td>
-                                        ${c.itemName || c.charge?.name || 'Service'} 
+                                        ${c.itemName || c.charge?.name || t('Service')} 
                                         ${c.quantity > 1 ? `(x${c.quantity})` : ''}
                                     </td>
                                     <td style="text-align: right;">₦${c.totalAmount.toFixed(2)}</td>
                                 </tr>
                             `).join('') || `
                                 <tr>
-                                    <td>${receipt.receiptNumber?.startsWith('DEP-') ? 'Patient Deposit' : (receipt.receiptNumber?.startsWith('RFD-') ? 'Deposit Refund' : 'Payment on Account')}</td>
+                                    <td>${receipt.receiptNumber?.startsWith('DEP-') ? t('Patient Deposit') : (receipt.receiptNumber?.startsWith('RFD-') ? t('Deposit Refund') : t('Payment on Account'))}</td>
                                     <td style="text-align: right;">
                                         ${receipt.amountPaid < 0 ? `-₦${Math.abs(receipt.amountPaid).toFixed(2)}` : `₦${receipt.amountPaid.toFixed(2)}`}
                                     </td>
@@ -867,13 +946,13 @@ const BillingDashboard = () => {
                     </table>
 
                     <div class="total-row">
-                        <span>TOTAL PAID:</span>
+                        <span>${t('TOTAL PAID')}:</span>
                         <span>₦${receipt.amountPaid.toFixed(2)}</span>
                     </div>
 
                     <div class="footer">
-                        <p>Thank you for your payment!</p>
-                        <p>Please retain this receipt for your records.</p>
+                        <p>${t('Thank you for your payment!')}</p>
+                        <p>${t('Please retain this receipt for your records.')}</p>
                     </div>
                 </body>
             </html>
@@ -917,7 +996,7 @@ const BillingDashboard = () => {
             {loading && <LoadingOverlay />}
             <div className="flex justify-between items-center mb-6">
                 <h2 className="text-2xl font-bold text-gray-800 flex items-center gap-2">
-                    <FaFileInvoiceDollar className="text-green-600" /> Billing & Receipts
+                    <FaFileInvoiceDollar className="text-green-600" /> {t('Billing & Receipts')}
                 </h2>
 
                 {/* Tabs */}
@@ -929,7 +1008,7 @@ const BillingDashboard = () => {
                             : 'text-gray-600 hover:text-gray-800'
                             }`}
                     >
-                        General Billing
+                        {t('General Billing')}
                     </button>
                     <button
                         onClick={() => setActiveTab('retainership')}
@@ -938,7 +1017,7 @@ const BillingDashboard = () => {
                             : 'text-gray-600 hover:text-gray-800'
                             }`}
                     >
-                        Retainership Billing
+                        {t('Retainership Billing')}
                     </button>
                 </div>
 
@@ -948,14 +1027,14 @@ const BillingDashboard = () => {
                             onClick={() => setShowPatientSearch(true)}
                             className="bg-purple-600 text-white px-4 py-2 rounded hover:bg-purple-700 flex items-center gap-2"
                         >
-                            <FaSearch /> Patient Wallet
+                            <FaSearch /> {t('Patient Wallet')}
                         </button>
                         {user.role !== 'readonly_admin' && (
                             <button
                                 onClick={() => setShowDepositModal(true)}
                                 className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 flex items-center gap-2"
                             >
-                                <FaWallet /> Add Deposit
+                                <FaWallet /> {t('Add Deposit')}
                             </button>
                         )}
                     </div>
@@ -969,15 +1048,15 @@ const BillingDashboard = () => {
                     {showDepositModal && (
                         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
                             <div className="bg-white p-6 rounded-lg w-96 max-h-[90vh] overflow-y-auto">
-                                <h3 className="text-xl font-bold mb-4">Add Patient Deposit</h3>
+                                <h3 className="text-xl font-bold mb-4">{t('Add Patient Deposit')}</h3>
 
                                 {!selectedPatient ? (
                                     <div>
                                         <div className="mb-4">
-                                            <label className="block text-gray-700 mb-2">Search Patient</label>
+                                            <label className="block text-gray-700 mb-2">{t('Search Patient')}</label>
                                             <input
                                                 type="text"
-                                                placeholder="Name, MRN or Phone..."
+                                                placeholder={t('Name, MRN or Phone...')}
                                                 className="w-full border p-2 rounded"
                                                 value={depositSearchTerm}
                                                 onChange={(e) => setDepositSearchTerm(e.target.value)}
@@ -1004,7 +1083,7 @@ const BillingDashboard = () => {
                                                             <p className="text-xs text-gray-500">{p.mrn}</p>
                                                         </div>
                                                         <div className="text-right">
-                                                            <p className="text-xs text-gray-500">Bal:</p>
+                                                            <p className="text-xs text-gray-500">{t('Bal:')}</p>
                                                             <p className="font-bold text-green-600">₦{p.depositBalance || 0}</p>
                                                         </div>
                                                     </div>
@@ -1015,7 +1094,7 @@ const BillingDashboard = () => {
                                     <form onSubmit={handleAddDeposit}>
                                         <div className="mb-4 p-3 bg-blue-50 rounded flex justify-between items-center">
                                             <div>
-                                                <p className="text-sm text-gray-500">Selected Patient</p>
+                                                <p className="text-sm text-gray-500">{t('Selected Patient')}</p>
                                                 <p className="font-bold">
                                                     {patients.find(p => p._id === selectedPatient)?.name}
                                                 </p>
@@ -1025,12 +1104,12 @@ const BillingDashboard = () => {
                                                 onClick={() => setSelectedPatient(null)}
                                                 className="text-blue-600 text-sm hover:underline"
                                             >
-                                                Change
+                                                {t('Change')}
                                             </button>
                                         </div>
 
                                         <div className="mb-4">
-                                             <label className="block text-gray-700 mb-2">Amount (₦)</label>
+                                             <label className="block text-gray-700 mb-2">{t('Amount (₦)')}</label>
                                              <input
                                                  type="number"
                                                  className="w-full border p-2 rounded mb-4"
@@ -1040,14 +1119,14 @@ const BillingDashboard = () => {
                                                  min="0"
                                                  autoFocus
                                              />
-                                             <label className="block text-gray-700 mb-2">Payment Method</label>
+                                             <label className="block text-gray-700 mb-2">{t('Payment Method')}</label>
                                              <select
                                                  className="w-full border p-2 rounded bg-white"
                                                  value={depositPaymentMethod}
                                                  onChange={(e) => setDepositPaymentMethod(e.target.value)}
                                              >
-                                                 <option value="cash">Cash</option>
-                                                 <option value="card">Card</option>
+                                                 <option value="cash">{t('Cash')}</option>
+                                                 <option value="card">{t('Card')}</option>
                                              </select>
                                          </div>
                                         <div className="flex justify-end gap-2">
@@ -1060,13 +1139,13 @@ const BillingDashboard = () => {
                                                 }}
                                                 className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded"
                                             >
-                                                Cancel
+                                                {t('Cancel')}
                                             </button>
                                             <button
                                                 type="submit"
                                                 className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
                                             >
-                                                Add Deposit
+                                                {t('Add Deposit')}
                                             </button>
                                         </div>
                                     </form>
@@ -1079,19 +1158,19 @@ const BillingDashboard = () => {
                     {showRefundModal && (
                         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[60]">
                             <div className="bg-white p-6 rounded-lg shadow-xl w-[400px]">
-                                <h3 className="text-xl font-bold mb-4">Refund Patient Deposit</h3>
+                                <h3 className="text-xl font-bold mb-4">{t('Refund Patient Deposit')}</h3>
                                 <div className="mb-4 p-3 bg-orange-50 border border-orange-200 rounded text-sm text-orange-800">
-                                    Available Balance: <strong>₦{(viewingPatient?.depositBalance || 0).toLocaleString()}</strong>
+                                    {t('Available Balance')}: <strong>₦{(viewingPatient?.depositBalance || 0).toLocaleString()}</strong>
                                 </div>
                                 <form onSubmit={handleRefundDeposit}>
                                     <div className="mb-4">
-                                        <label className="block text-sm font-semibold mb-1">Refund Amount (₦)</label>
+                                        <label className="block text-sm font-semibold mb-1">{t('Refund Amount (₦)')}</label>
                                         <input
                                             type="number"
                                             className="w-full border p-2 rounded"
                                             value={refundAmount}
                                             onChange={(e) => setRefundAmount(e.target.value)}
-                                            placeholder="Enter amount to refund"
+                                            placeholder={t('Enter amount to refund')}
                                             max={viewingPatient?.depositBalance || 0}
                                             required
                                         />
@@ -1102,13 +1181,13 @@ const BillingDashboard = () => {
                                             onClick={() => setShowRefundModal(false)}
                                             className="flex-1 bg-gray-300 text-gray-800 px-4 py-2 rounded hover:bg-gray-400"
                                         >
-                                            Cancel
+                                            {t('Cancel')}
                                         </button>
                                         <button
                                             type="submit"
                                             className="flex-1 bg-orange-600 text-white px-4 py-2 rounded hover:bg-orange-700 font-bold"
                                         >
-                                            Process Refund
+                                            {t('Process Refund')}
                                         </button>
                                     </div>
                                 </form>
@@ -1122,11 +1201,11 @@ const BillingDashboard = () => {
                         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
                             <div className="bg-white p-6 rounded-lg w-[600px] max-h-[80vh] overflow-y-auto">
                                 <h3 className="text-xl font-bold mb-4 flex items-center gap-2">
-                                    <FaSearch /> Search Patient
+                                    <FaSearch /> {t('Search Patient')}
                                 </h3>
                                 <input
                                     type="text"
-                                    placeholder="Search by Name, MRN or Phone..."
+                                    placeholder={t('Search by Name, MRN or Phone...')}
                                     className="w-full border p-2 rounded mb-4"
                                     value={patientSearchTerm}
                                     onChange={(e) => setPatientSearchTerm(e.target.value)}
@@ -1150,7 +1229,7 @@ const BillingDashboard = () => {
                                             >
                                                 <p className="font-semibold">{patient.name}</p>
                                                 <p className="text-sm text-gray-600">
-                                                    MRN: {patient.mrn} | Age: {formatAge(patient.age)} | {patient.gender}
+                                                    {t('MRN')}: {patient.mrn} | {t('Age')}: {formatAge(patient.age, language)} | {translateGender(patient.gender)}
                                                 </p>
                                             </div>
                                         ))}
@@ -1159,7 +1238,7 @@ const BillingDashboard = () => {
                                         (p.mrn && p.mrn.toLowerCase().includes(patientSearchTerm.toLowerCase())) ||
                                         (p.contact && p.contact.includes(patientSearchTerm))
                                     ).length === 0 && (
-                                            <p className="text-gray-500 text-center py-4">No patients found</p>
+                                            <p className="text-gray-500 text-center py-4">{t('No patients found')}</p>
                                         )}
                                 </div>
                                 <button
@@ -1169,7 +1248,7 @@ const BillingDashboard = () => {
                                     }}
                                     className="w-full px-4 py-2 bg-gray-200 text-gray-700 rounded hover:bg-gray-300"
                                 >
-                                    Close
+                                    {t('Close')}
                                 </button>
                             </div>
                         </div>
@@ -1181,7 +1260,7 @@ const BillingDashboard = () => {
                             <div className="bg-white p-6 rounded-lg w-[700px] max-h-[80vh] overflow-y-auto">
                                 <div className="flex justify-between items-start mb-4">
                                     <h3 className="text-xl font-bold flex items-center gap-2">
-                                        <FaUser /> Patient Details
+                                        <FaUser /> {t('Patient Details')}
                                     </h3>
                                     <button
                                         onClick={() => setViewingPatient(null)}
@@ -1194,20 +1273,20 @@ const BillingDashboard = () => {
                                 <div className="bg-gray-50 p-4 rounded mb-4">
                                     <div className="grid grid-cols-2 gap-3">
                                         <div>
-                                            <p className="text-sm text-gray-600">Name</p>
+                                            <p className="text-sm text-gray-600">{t('Name')}</p>
                                             <p className="font-semibold">{viewingPatient.name}</p>
                                         </div>
                                         <div>
-                                            <p className="text-sm text-gray-600">MRN</p>
+                                            <p className="text-sm text-gray-600">{t('MRN')}</p>
                                             <p className="font-semibold">{viewingPatient.mrn}</p>
                                         </div>
                                         <div>
-                                            <p className="text-sm text-gray-600">Age / Gender</p>
-                                            <p className="font-semibold">{formatAge(viewingPatient.age)} / {viewingPatient.gender}</p>
+                                            <p className="text-sm text-gray-600">{t('Age / Gender')}</p>
+                                            <p className="font-semibold">{formatAge(viewingPatient.age, language)} / {translateGender(viewingPatient.gender)}</p>
                                         </div>
                                         <div>
-                                            <p className="text-sm text-gray-600">Contact</p>
-                                            <p className="font-semibold">{viewingPatient.contact || 'N/A'}</p>
+                                            <p className="text-sm text-gray-600">{t('Contact')}</p>
+                                            <p className="font-semibold">{viewingPatient.contact || t('N/A')}</p>
                                         </div>
                                     </div>
                                 </div>
@@ -1235,7 +1314,9 @@ const BillingDashboard = () => {
                                             let type = 'Deposit';
                                             let amountClass = 'text-green-600 font-semibold text-right';
                                             let displayAmount = `+₦${r.amountPaid.toLocaleString()}`;
-                                            let desc = `Deposit added via ${r.paymentMethod || 'cash'}`;
+                                            let desc = language === 'fr'
+                                                ? `Dépôt ajouté par ${translatePaymentMethod(r.paymentMethod || 'cash')}`
+                                                : `Deposit added via ${r.paymentMethod || 'cash'}`;
 
                                             if (r.paymentMethod === 'deposit') {
                                                 type = 'Utilization';
@@ -1244,12 +1325,12 @@ const BillingDashboard = () => {
                                                 const serviceNames = r.charges && r.charges.length > 0 
                                                     ? r.charges.map(c => c.itemName || c.charge?.name).filter(Boolean).join(', ')
                                                     : '';
-                                                desc = serviceNames || r.notes || 'Payment for services';
+                                                desc = serviceNames || r.notes || t('Payment for services');
                                             } else if (r.paymentMethod === 'refund') {
                                                 type = 'Refund';
                                                 amountClass = 'text-orange-600 font-semibold text-right';
                                                 displayAmount = `-₦${Math.abs(r.amountPaid).toLocaleString()}`;
-                                                desc = r.notes || 'Deposit refunded';
+                                                desc = r.notes || t('Deposit refunded');
                                             }
 
                                             return {
@@ -1259,7 +1340,7 @@ const BillingDashboard = () => {
                                                 description: desc,
                                                 amount: displayAmount,
                                                 amountClass,
-                                                cashier: r.cashier?.name || 'N/A'
+                                                cashier: r.cashier?.name || t('N/A')
                                             };
                                         })
                                         .sort((a, b) => new Date(b.date) - new Date(a.date));
@@ -1271,26 +1352,26 @@ const BillingDashboard = () => {
                                             {/* Wallet Balance Cards (3-column layout matching retainership style) */}
                                             <div className="grid grid-cols-3 gap-3 mb-5">
                                                 <div className="bg-green-50 border border-green-200 p-4 rounded-lg shadow-sm">
-                                                    <p className="text-[10px] font-bold text-green-700 uppercase tracking-wider mb-1">Total Deposits</p>
+                                                    <p className="text-[10px] font-bold text-green-700 uppercase tracking-wider mb-1">{t('Total Deposits')}</p>
                                                     <p className="text-xl font-bold text-green-800">
                                                         ₦{totalDeposits.toLocaleString()}
                                                     </p>
                                                 </div>
                                                 <div className="bg-red-50 border border-red-200 p-4 rounded-lg shadow-sm">
-                                                    <p className="text-[10px] font-bold text-red-700 uppercase tracking-wider mb-1">Total Utilized</p>
+                                                    <p className="text-[10px] font-bold text-red-700 uppercase tracking-wider mb-1">{t('Total Utilized')}</p>
                                                     <p className="text-xl font-bold text-red-800">
                                                         ₦{totalUtilized.toLocaleString()}
                                                     </p>
                                                 </div>
                                                 <div className="bg-blue-50 border border-blue-200 p-4 rounded-lg shadow-sm relative">
-                                                    <p className="text-[10px] font-bold text-blue-700 uppercase tracking-wider mb-1">Current Balance</p>
+                                                    <p className="text-[10px] font-bold text-blue-700 uppercase tracking-wider mb-1">{t('Current Balance')}</p>
                                                     <div className="flex justify-between items-center">
                                                         <p className="text-xl font-bold text-blue-800">
                                                             ₦{currentBalance.toLocaleString()}
                                                         </p>
                                                         {currentBalance < (viewingPatient.lowDepositThreshold || 5000) && (
                                                             <span className="text-yellow-600 text-[10px] flex items-center gap-1 font-bold animate-pulse">
-                                                                <FaExclamationTriangle /> Low
+                                                                <FaExclamationTriangle /> {t('Low')}
                                                             </span>
                                                         )}
                                                     </div>
@@ -1300,33 +1381,33 @@ const BillingDashboard = () => {
                                             {/* Wallet Transaction History Table */}
                                             <div className="mb-5 bg-white p-4 border rounded-lg shadow-sm">
                                                 <h4 className="font-bold text-sm text-gray-700 mb-3 flex items-center gap-2">
-                                                    <FaHistory className="text-blue-600" /> Wallet Transaction History (Last 5)
+                                                    <FaHistory className="text-blue-600" /> {t('Wallet Transaction History (Last 5)')}
                                                 </h4>
                                                 {last5Transactions.length === 0 ? (
-                                                    <p className="text-xs text-gray-500 bg-gray-50 p-4 rounded border text-center font-medium">No wallet activity recorded yet.</p>
+                                                    <p className="text-xs text-gray-500 bg-gray-50 p-4 rounded border text-center font-medium">{t('No wallet activity recorded yet.')}</p>
                                                 ) : (
                                                     <div className="overflow-x-auto border rounded-md">
                                                         <table className="w-full text-xs text-left text-gray-600 border-collapse">
                                                             <thead className="bg-gray-50 text-gray-700 border-b uppercase text-[9px] tracking-wider font-semibold">
                                                                 <tr>
-                                                                    <th className="p-2 border-r font-semibold">Date</th>
-                                                                    <th className="p-2 border-r font-semibold">Type</th>
-                                                                    <th className="p-2 border-r font-semibold">Description</th>
-                                                                    <th className="p-2 border-r font-semibold">Cashier</th>
-                                                                    <th className="p-2 text-right font-semibold">Amount</th>
+                                                                    <th className="p-2 border-r font-semibold">{t('Date')}</th>
+                                                                    <th className="p-2 border-r font-semibold">{t('Type')}</th>
+                                                                    <th className="p-2 border-r font-semibold">{t('Description')}</th>
+                                                                    <th className="p-2 border-r font-semibold">{t('Cashier')}</th>
+                                                                    <th className="p-2 text-right font-semibold">{t('Amount')}</th>
                                                                 </tr>
                                                             </thead>
                                                             <tbody>
                                                                 {last5Transactions.map((tx) => (
                                                                     <tr key={tx.id} className="border-b hover:bg-gray-50 bg-white">
-                                                                        <td className="p-2 border-r text-gray-500">{new Date(tx.date).toLocaleDateString()}</td>
+                                                                        <td className="p-2 border-r text-gray-500">{new Date(tx.date).toLocaleDateString(dateLocale)}</td>
                                                                         <td className="p-2 border-r">
                                                                             <span className={`inline-block px-2 py-0.5 rounded-full text-[9px] font-bold ${
                                                                                 tx.type === 'Deposit' ? 'bg-green-100 text-green-800' :
                                                                                 tx.type === 'Utilization' ? 'bg-red-100 text-red-800' :
                                                                                 'bg-orange-100 text-orange-800'
                                                                             }`}>
-                                                                                {tx.type}
+                                                                                {translateTransactionType(tx.type)}
                                                                             </span>
                                                                         </td>
                                                                         <td className="p-2 border-r truncate max-w-[200px]" title={tx.description}>{tx.description}</td>
@@ -1343,11 +1424,11 @@ const BillingDashboard = () => {
                                     );
                                 })()}
 
-                                <div class="bg-gray-50 p-4 rounded mb-4 border border-gray-200">
-                                    <h4 className="font-bold mb-3 text-sm text-gray-700 uppercase tracking-wider">Statement Date Range (Optional)</h4>
+                                <div className="bg-gray-50 p-4 rounded mb-4 border border-gray-200">
+                                    <h4 className="font-bold mb-3 text-sm text-gray-700 uppercase tracking-wider">{t('Statement Date Range (Optional)')}</h4>
                                     <div className="grid grid-cols-2 gap-4">
                                         <div>
-                                            <label className="block text-xs font-semibold text-gray-600 mb-1">Start Date</label>
+                                            <label className="block text-xs font-semibold text-gray-600 mb-1">{t('Start Date')}</label>
                                             <input
                                                 type="date"
                                                 value={patientStatementStartDate}
@@ -1356,7 +1437,7 @@ const BillingDashboard = () => {
                                             />
                                         </div>
                                         <div>
-                                            <label className="block text-xs font-semibold text-gray-600 mb-1">End Date</label>
+                                            <label className="block text-xs font-semibold text-gray-600 mb-1">{t('End Date')}</label>
                                             <input
                                                 type="date"
                                                 value={patientStatementEndDate}
@@ -1373,7 +1454,7 @@ const BillingDashboard = () => {
                                             }}
                                             className="mt-2 text-xs text-blue-600 hover:underline font-medium"
                                         >
-                                            Clear Date Range
+                                            {t('Clear Date Range')}
                                         </button>
                                     )}
                                 </div>
@@ -1383,7 +1464,7 @@ const BillingDashboard = () => {
                                         onClick={() => handlePrintPatientStatement(viewingPatient)}
                                         className="flex-1 bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700 flex items-center justify-center gap-2 shadow-sm transition-all"
                                     >
-                                        <FaPrint /> Print Statement
+                                        <FaPrint /> {t('Print Statement')}
                                     </button>
                                     {(user?.role === 'admin' || user?.role === 'super_admin') && user?.role !== 'readonly_admin' && (
                                         <button
@@ -1396,7 +1477,7 @@ const BillingDashboard = () => {
                                             disabled={(viewingPatient.depositBalance || 0) <= 0}
                                             className={`flex-1 px-4 py-2 rounded flex items-center justify-center gap-2 ${(viewingPatient.depositBalance || 0) <= 0 ? 'bg-gray-300 text-gray-500 cursor-not-allowed' : 'bg-orange-600 text-white hover:bg-orange-700'}`}
                                         >
-                                            <FaUndo /> Refund
+                                            <FaUndo /> {t('Refund')}
                                         </button>
                                     )}
                                     {user.role !== 'readonly_admin' && (
@@ -1408,7 +1489,7 @@ const BillingDashboard = () => {
                                             }}
                                             className="flex-1 bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 flex items-center justify-center gap-2"
                                         >
-                                            <FaWallet /> Add Deposit
+                                            <FaWallet /> {t('Add Deposit')}
                                         </button>
                                     )}
                                 </div>
@@ -1423,11 +1504,11 @@ const BillingDashboard = () => {
                                 <div className="flex justify-between items-start mb-4">
                                     <div>
                                         <h3 className="text-xl font-bold flex items-center gap-2">
-                                            <FaUndo className="text-red-600" /> Reverse Payment
+                                            <FaUndo className="text-red-600" /> {t('Reverse Payment')}
                                         </h3>
                                         <p className="text-sm text-gray-500 mt-1">
-                                            Receipt: <span className="font-mono font-bold">{reversingReceipt.receiptNumber}</span> |
-                                            Patient: <span className="font-bold">{reversingReceipt.patient?.name || reversingReceipt.familyFile?.familyName || 'N/A'}</span>
+                                            {t('Receipt')}: <span className="font-mono font-bold">{reversingReceipt.receiptNumber}</span> |{' '}
+                                            {t('Patient')}: <span className="font-bold">{reversingReceipt.patient?.name || reversingReceipt.familyFile?.familyName || t('N/A')}</span>
                                         </p>
                                     </div>
                                     <button
@@ -1443,7 +1524,7 @@ const BillingDashboard = () => {
 
                                 <div className="bg-blue-50 p-3 rounded mb-4 text-sm text-blue-700 flex items-center gap-2">
                                     <FaExclamationTriangle />
-                                    <span>Select the items you want to reverse. For pharmacy items, you can also select the quantity to return to inventory.</span>
+                                    <span>{t('Select the items you want to reverse. For pharmacy items, you can also select the quantity to return to inventory.')}</span>
                                 </div>
 
                                 <div className="flex-1 overflow-y-auto mb-4 border rounded">
@@ -1464,9 +1545,9 @@ const BillingDashboard = () => {
                                                         className="w-4 h-4 rounded text-blue-600"
                                                     />
                                                 </th>
-                                                <th className="p-3 border-b text-sm font-bold uppercase">Item / Service</th>
-                                                <th className="p-3 border-b text-sm font-bold uppercase text-center">Return Qty</th>
-                                                <th className="p-3 border-b text-sm font-bold uppercase text-right">Amount</th>
+                                                <th className="p-3 border-b text-sm font-bold uppercase">{t('Item / Service')}</th>
+                                                <th className="p-3 border-b text-sm font-bold uppercase text-center">{t('Return Qty')}</th>
+                                                <th className="p-3 border-b text-sm font-bold uppercase text-right">{t('Amount')}</th>
                                             </tr>
                                         </thead>
                                         <tbody>
@@ -1488,10 +1569,10 @@ const BillingDashboard = () => {
                                                     </td>
                                                     <td className="p-3 border-b text-sm">
                                                         <div className="font-semibold">
-                                                            {item.itemName || item.charge?.name || 'Service'}
-                                                            {item.quantity > 0 && <span className="text-gray-500 text-xs ml-1 font-normal">(Sold: {item.quantity})</span>}
+                                                            {item.itemName || item.charge?.name || t('Service')}
+                                                            {item.quantity > 0 && <span className="text-gray-500 text-xs ml-1 font-normal">({t('Sold')}: {item.quantity})</span>}
                                                         </div>
-                                                        <div className="text-[10px] text-gray-500 italic uppercase">{item.itemType || item.charge?.type || 'Other'}</div>
+                                                        <div className="text-[10px] text-gray-500 italic uppercase">{translateItemType(item.itemType || item.charge?.type || 'Other')}</div>
                                                     </td>
                                                     <td className="p-3 border-b text-sm text-center">
                                                         {(
@@ -1534,7 +1615,7 @@ const BillingDashboard = () => {
                                             {(!reversingReceipt.charges || reversingReceipt.charges.length === 0) && (
                                                 <tr>
                                                     <td colSpan="4" className="p-4 text-center text-gray-500">
-                                                        No individual items found on this receipt. Reversing will process the full amount.
+                                                        {t('No individual items found on this receipt. Reversing will process the full amount.')}
                                                     </td>
                                                 </tr>
                                             )}
@@ -1544,7 +1625,7 @@ const BillingDashboard = () => {
 
                                 <div className="bg-gray-50 p-4 rounded-lg flex justify-between items-center border border-gray-200">
                                     <div>
-                                        <p className="text-xs text-gray-500 uppercase font-bold tracking-wider">Amount to Reverse</p>
+                                        <p className="text-xs text-gray-500 uppercase font-bold tracking-wider">{t('Amount to Reverse')}</p>
                                         <p className="text-2xl font-black text-red-600">
                                             ₦{reversingReceipt.charges?.filter(c => selectedChargesToReverse.includes(c._id)).reduce((sum, c) => {
                                                 const isPharm = (
@@ -1571,7 +1652,7 @@ const BillingDashboard = () => {
                                             }}
                                             className="px-6 py-2 bg-white border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition font-bold"
                                         >
-                                            Cancel
+                                            {t('Cancel')}
                                         </button>
                                         {user.role !== 'readonly_admin' && (
                                             <button
@@ -1582,7 +1663,7 @@ const BillingDashboard = () => {
                                                     : 'bg-red-600 text-white hover:bg-red-700'
                                                     }`}
                                             >
-                                                <FaUndo /> Confirm Reverse
+                                                <FaUndo /> {t('Confirm Reverse')}
                                             </button>
                                         )}
                                     </div>
@@ -1597,17 +1678,17 @@ const BillingDashboard = () => {
                     <div className="bg-white p-6 rounded shadow">
                         <div className="flex justify-between items-center mb-4">
                             <h3 className="text-xl font-bold flex items-center gap-2">
-                                <FaDollarSign className="text-green-600" /> Receipts
+                                <FaDollarSign className="text-green-600" /> {t('Receipts')}
                             </h3>
                             <div className="flex gap-2 items-center">
-                                <label className="text-sm font-semibold">From:</label>
+                                <label className="text-sm font-semibold">{t('From:')}</label>
                                 <input
                                     type="date"
                                     value={startDate}
                                     onChange={(e) => setStartDate(e.target.value)}
                                     className="border p-2 rounded text-sm"
                                 />
-                                <label className="text-sm font-semibold">To:</label>
+                                <label className="text-sm font-semibold">{t('To:')}</label>
                                 <input
                                     type="date"
                                     value={endDate}
@@ -1620,14 +1701,14 @@ const BillingDashboard = () => {
                             <table className="w-full text-left border-collapse">
                                 <thead className="bg-gray-100">
                                     <tr>
-                                        <th className="p-3 border-b">Receipt #</th>
-                                        <th className="p-3 border-b">Patient</th>
-                                        <th className="p-3 border-b">Services</th>
-                                        <th className="p-3 border-b">Amount</th>
-                                        <th className="p-3 border-b">Method</th>
-                                        <th className="p-3 border-b">Received By</th>
-                                        <th className="p-3 border-b">Time</th>
-                                        <th className="p-3 border-b">Actions</th>
+                                        <th className="p-3 border-b">{t('Receipt #')}</th>
+                                        <th className="p-3 border-b">{t('Patient')}</th>
+                                        <th className="p-3 border-b">{t('Services')}</th>
+                                        <th className="p-3 border-b">{t('Amount')}</th>
+                                        <th className="p-3 border-b">{t('Method')}</th>
+                                        <th className="p-3 border-b">{t('Received By')}</th>
+                                        <th className="p-3 border-b">{t('Time')}</th>
+                                        <th className="p-3 border-b">{t('Actions')}</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -1647,38 +1728,38 @@ const BillingDashboard = () => {
                                             <tr key={receipt._id} className="hover:bg-gray-50">
                                                 <td className="p-3 border-b font-mono text-sm">{receipt.receiptNumber}</td>
                                                 <td className="p-3 border-b font-semibold">
-                                                    {receipt.patient?.name || receipt.familyFile?.familyName || 'N/A'}
+                                                    {receipt.patient?.name || receipt.familyFile?.familyName || t('N/A')}
                                                 </td>
                                                 <td className="p-3 border-b text-sm">
-                                                    {receipt.familyFile ? 'Family Registration' : (receipt.receiptNumber?.startsWith('DEP-') ? 'Patient Deposit' : (receipt.receiptNumber?.startsWith('RFD-') ? 'Deposit Refund' : (receipt.charges?.map(c => c.itemName || c.charge?.name || 'Service').join(', ') || 'N/A')))}
+                                                    {receipt.familyFile ? t('Family Registration') : (receipt.receiptNumber?.startsWith('DEP-') ? t('Patient Deposit') : (receipt.receiptNumber?.startsWith('RFD-') ? t('Deposit Refund') : (receipt.charges?.map(c => c.itemName || c.charge?.name || t('Service')).join(', ') || t('N/A'))))}
                                                 </td>
                                                 <td className="p-3 border-b text-green-600 font-bold">₦{receipt.amountPaid.toFixed(2)}</td>
                                                 <td className="p-3 border-b capitalize">
-                                                    {receipt.paymentMethod}
+                                                    {translatePaymentMethod(receipt.paymentMethod)}
                                                     {receipt.paymentMethod === 'insurance' && receipt.claimStatus !== 'paid' && (
                                                         <span className="ml-2 bg-yellow-100 text-yellow-800 text-xs font-semibold px-2 py-1 rounded">
-                                                            Pending HMO
+                                                            {t('Pending HMO')}
                                                         </span>
                                                     )}
                                                 </td>
-                                                <td className="p-3 border-b text-sm">{receipt.cashier?.name || 'N/A'}</td>
-                                                <td className="p-3 border-b text-sm">{new Date(receipt.paymentDate).toLocaleTimeString()}</td>
+                                                <td className="p-3 border-b text-sm">{receipt.cashier?.name || t('N/A')}</td>
+                                                <td className="p-3 border-b text-sm">{new Date(receipt.paymentDate).toLocaleTimeString(dateLocale)}</td>
                                                 <td className="p-3 border-b">
                                                     <div className="flex gap-2">
                                                         <button
                                                             onClick={() => handlePrintReceipt(receipt)}
                                                             className="text-blue-600 hover:underline flex items-center gap-1 text-sm"
-                                                            title="Print Receipt"
+                                                            title={t('Print Receipt')}
                                                         >
-                                                            <FaPrint /> Print
+                                                            <FaPrint /> {t('Print')}
                                                         </button>
                                                         {(user?.role === 'admin' || user?.role === 'super_admin') && user?.role !== 'readonly_admin' && (
                                                             <button
                                                                 onClick={() => handleReverseReceipt(receipt)}
                                                                 className="text-red-600 hover:underline flex items-center gap-1 text-sm"
-                                                                title="Reverse Payment"
+                                                                title={t('Reverse Payment')}
                                                             >
-                                                                <FaUndo /> Reverse
+                                                                <FaUndo /> {t('Reverse')}
                                                             </button>
                                                         )}
                                                     </div>
@@ -1697,7 +1778,7 @@ const BillingDashboard = () => {
                                     }).length === 0 && (
                                             <tr>
                                                 <td colSpan="7" className="p-4 text-center text-gray-500">
-                                                    No receipts today
+                                                    {t('No receipts today')}
                                                 </td>
                                             </tr>
                                         )}
@@ -1712,12 +1793,12 @@ const BillingDashboard = () => {
                     {/* Search Retainership HMO */}
                     <div className="bg-white p-6 rounded shadow">
                         <h3 className="text-xl font-bold mb-4 flex items-center gap-2">
-                            <FaBuilding /> Find Retainership HMO
+                            <FaBuilding /> {t('Find Retainership HMO')}
                         </h3>
                         <div className="flex gap-2 mb-4">
                             <input
                                 type="text"
-                                placeholder="Search Retainership HMO by Name..."
+                                placeholder={t('Search Retainership HMO by Name...')}
                                 className="flex-1 border p-2 rounded"
                                 value={retainershipSearchTerm}
                                 onChange={(e) => setRetainershipSearchTerm(e.target.value)}
@@ -1727,7 +1808,7 @@ const BillingDashboard = () => {
                                 onClick={searchRetainershipHMOs}
                                 className="bg-purple-600 text-white px-6 py-2 rounded hover:bg-purple-700"
                             >
-                                Search
+                                {t('Search')}
                             </button>
                         </div>
 
@@ -1736,12 +1817,14 @@ const BillingDashboard = () => {
                             <div className="space-y-4">
                                 <div className="flex justify-between items-center mb-2">
                                     <p className="font-semibold text-gray-700">
-                                        {retainershipSearchTerm ? `Search Results (${retainershipHMOs.length}):` : `All Retainership HMOs (${retainershipHMOs.length}):`}
+                                        {retainershipSearchTerm
+                                            ? (language === 'fr' ? `Résultats de recherche (${retainershipHMOs.length}) :` : `Search Results (${retainershipHMOs.length}):`)
+                                            : (language === 'fr' ? `Toutes les AMO sous convention (${retainershipHMOs.length}) :` : `All Retainership HMOs (${retainershipHMOs.length}):`)}
                                     </p>
                                 </div>
 
                                 {retainershipHMOs.length === 0 ? (
-                                    <p className="text-gray-500 text-center py-4 italic">No retainership entities found.</p>
+                                    <p className="text-gray-500 text-center py-4 italic">{t('No retainership entities found.')}</p>
                                 ) : (
                                     <>
                                         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -1755,11 +1838,11 @@ const BillingDashboard = () => {
                                                     >
                                                         <div>
                                                             <p className="font-bold text-gray-800 group-hover:text-blue-700">{hmo.name}</p>
-                                                            <p className="text-xs text-gray-500 mt-1">Contact: {hmo.contactPerson || 'N/A'}</p>
+                                                            <p className="text-xs text-gray-500 mt-1">{t('Contact')}: {hmo.contactPerson || t('N/A')}</p>
                                                         </div>
                                                         <div className="text-right">
                                                             <span className="bg-purple-100 text-purple-800 text-[10px] font-black uppercase px-2 py-1 rounded">
-                                                                {hmo.category}
+                                                                {translateCategory(hmo.category)}
                                                             </span>
                                                             <p className="text-[10px] text-gray-400 mt-1 font-mono">{hmo.code}</p>
                                                         </div>
@@ -1771,7 +1854,9 @@ const BillingDashboard = () => {
                                         {retainershipHMOs.length > hmoItemsPerPage && (
                                             <div className="flex items-center justify-between border-t border-gray-100 pt-4 mt-4">
                                                 <p className="text-xs text-gray-500">
-                                                    Showing {(hmoCurrentPage - 1) * hmoItemsPerPage + 1} to {Math.min(hmoCurrentPage * hmoItemsPerPage, retainershipHMOs.length)} of {retainershipHMOs.length}
+                                                    {language === 'fr'
+                                                        ? `Affichage de ${(hmoCurrentPage - 1) * hmoItemsPerPage + 1} à ${Math.min(hmoCurrentPage * hmoItemsPerPage, retainershipHMOs.length)} sur ${retainershipHMOs.length}`
+                                                        : `Showing ${(hmoCurrentPage - 1) * hmoItemsPerPage + 1} to ${Math.min(hmoCurrentPage * hmoItemsPerPage, retainershipHMOs.length)} of ${retainershipHMOs.length}`}
                                                 </p>
                                                 <div className="flex gap-2">
                                                     <button
@@ -1779,17 +1864,19 @@ const BillingDashboard = () => {
                                                         disabled={hmoCurrentPage === 1}
                                                         className="px-3 py-1 border rounded text-xs disabled:opacity-50 hover:bg-gray-50"
                                                     >
-                                                        Previous
+                                                        {t('Previous')}
                                                     </button>
                                                     <span className="text-xs flex items-center px-2 font-bold text-gray-600">
-                                                        Page {hmoCurrentPage} of {Math.ceil(retainershipHMOs.length / hmoItemsPerPage)}
+                                                        {language === 'fr'
+                                                            ? `Page ${hmoCurrentPage} sur ${Math.ceil(retainershipHMOs.length / hmoItemsPerPage)}`
+                                                            : `Page ${hmoCurrentPage} of ${Math.ceil(retainershipHMOs.length / hmoItemsPerPage)}`}
                                                     </span>
                                                     <button
                                                         onClick={() => setHmoCurrentPage(p => Math.min(Math.ceil(retainershipHMOs.length / hmoItemsPerPage), p + 1))}
                                                         disabled={hmoCurrentPage === Math.ceil(retainershipHMOs.length / hmoItemsPerPage)}
                                                         className="px-3 py-1 border rounded text-xs disabled:opacity-50 hover:bg-gray-50"
                                                     >
-                                                        Next
+                                                        {t('Next')}
                                                     </button>
                                                 </div>
                                             </div>
@@ -1808,7 +1895,7 @@ const BillingDashboard = () => {
                                 <div className="flex justify-between items-start mb-6">
                                     <div>
                                         <h2 className="text-2xl font-bold text-gray-800">{selectedHMO.name}</h2>
-                                        <p className="text-gray-600">Retainership Account</p>
+                                        <p className="text-gray-600">{t('Retainership Account')}</p>
                                         <button
                                             onClick={() => {
                                                 setSelectedHMO(null);
@@ -1816,7 +1903,7 @@ const BillingDashboard = () => {
                                             }}
                                             className="text-purple-600 text-sm mt-2 hover:underline"
                                         >
-                                            ← Change HMO
+                                            ← {t('Change HMO')}
                                         </button>
                                     </div>
                                     {user.role !== 'readonly_admin' && (
@@ -1824,7 +1911,7 @@ const BillingDashboard = () => {
                                             onClick={() => setShowHMODepositModal(true)}
                                             className="bg-green-600 text-white px-6 py-2 rounded hover:bg-green-700 flex items-center gap-2 shadow-lg"
                                         >
-                                            <FaPlus /> Add Deposit
+                                            <FaPlus /> {t('Add Deposit')}
                                         </button>
                                     )}
                                 </div>
@@ -1832,7 +1919,7 @@ const BillingDashboard = () => {
                                 {/* Date Range Filter */}
                                 <div className="flex gap-4 items-end mb-6 bg-gray-50 p-4 rounded border">
                                     <div>
-                                        <label className="block text-sm font-semibold text-gray-700 mb-1">Start Date</label>
+                                        <label className="block text-sm font-semibold text-gray-700 mb-1">{t('Start Date')}</label>
                                         <input
                                             type="date"
                                             value={statementStartDate}
@@ -1841,7 +1928,7 @@ const BillingDashboard = () => {
                                         />
                                     </div>
                                     <div>
-                                        <label className="block text-sm font-semibold text-gray-700 mb-1">End Date</label>
+                                        <label className="block text-sm font-semibold text-gray-700 mb-1">{t('End Date')}</label>
                                         <input
                                             type="date"
                                             value={statementEndDate}
@@ -1853,7 +1940,7 @@ const BillingDashboard = () => {
                                         onClick={() => fetchHMOStatement(selectedHMO._id)}
                                         className="bg-purple-600 text-white px-4 py-2 rounded hover:bg-purple-700 text-sm font-semibold h-10"
                                     >
-                                        Filter Statement
+                                        {t('Filter Statement')}
                                     </button>
                                     <button
                                         onClick={() => {
@@ -1863,7 +1950,7 @@ const BillingDashboard = () => {
                                         }}
                                         className="bg-gray-500 text-white px-4 py-2 rounded hover:bg-gray-600 text-sm font-semibold h-10"
                                     >
-                                        Clear
+                                        {t('Clear')}
                                     </button>
                                     <div className="flex-1 text-right">
                                         <button
@@ -1872,7 +1959,7 @@ const BillingDashboard = () => {
                                                 printWindow.document.write(`
                                                     <html>
                                                         <head>
-                                                            <title>Retainership Statement - ${selectedHMO.name}</title>
+                                                            <title>${t('Retainership Statement')} - ${selectedHMO.name}</title>
                                                             <style>
                                                                 body { font-family: sans-serif; padding: 20px; }
                                                                 .header { text-align: center; margin-bottom: 30px; border-bottom: 2px solid #333; padding-bottom: 10px; }
@@ -1892,47 +1979,47 @@ const BillingDashboard = () => {
                                                                 <h1 style="margin: 0 0 5px 0;">${systemSettings?.reportHeader || 'SUD EMR'}</h1>
                                                                 <p style="margin: 5px 0; font-size: 14px;">${systemSettings?.address || ''}</p>
                                                                 <p style="margin: 2px 0; font-size: 12px;">
-                                                                    ${systemSettings?.phone ? `Phone: ${systemSettings.phone}` : ''}
+                                                                    ${systemSettings?.phone ? `${t('Phone')}: ${systemSettings.phone}` : ''}
                                                                     ${systemSettings?.phone && systemSettings?.email ? ' | ' : ''}
-                                                                    ${systemSettings?.email ? `Email: ${systemSettings.email}` : ''}
+                                                                    ${systemSettings?.email ? `${t('Email')}: ${systemSettings.email}` : ''}
                                                                 </p>
-                                                                <h2>Retainership Account Statement</h2>
-                                                                ${statementStartDate && statementEndDate ? `<p>Period: ${new Date(statementStartDate).toLocaleDateString()} to ${new Date(statementEndDate).toLocaleDateString()}</p>` : ''}
+                                                                <h2>${t('Retainership Account Statement')}</h2>
+                                                                ${statementStartDate && statementEndDate ? `<p>${language === 'fr' ? `Période : du ${new Date(statementStartDate).toLocaleDateString(dateLocale)} au ${new Date(statementEndDate).toLocaleDateString(dateLocale)}` : `Period: ${new Date(statementStartDate).toLocaleDateString(dateLocale)} to ${new Date(statementEndDate).toLocaleDateString(dateLocale)}`}</p>` : ''}
                                                             </div>
                                                             
                                                             <div class="hmo-info">
                                                                 <h3>${selectedHMO.name}</h3>
-                                                                <p>Category: ${selectedHMO.category}</p>
-                                                                <p>Contact: ${selectedHMO.contactPerson || 'N/A'}</p>
+                                                                <p>${t('Category')}: ${translateCategory(selectedHMO.category)}</p>
+                                                                <p>${t('Contact')}: ${selectedHMO.contactPerson || t('N/A')}</p>
                                                             </div>
 
                                                             <div class="summary-box">
-                                                                <div><strong>Total Deposits:</strong> ₦${hmoStatement.summary.totalDeposits.toLocaleString()}</div>
-                                                                <div><strong>Total Utilized:</strong> ₦${hmoStatement.summary.totalCharges.toLocaleString()}</div>
-                                                                <div><strong>Balance:</strong> ₦${hmoStatement.summary.balance.toLocaleString()}</div>
+                                                                <div><strong>${t('Total Deposits')}:</strong> ₦${hmoStatement.summary.totalDeposits.toLocaleString()}</div>
+                                                                <div><strong>${t('Total Utilized')}:</strong> ₦${hmoStatement.summary.totalCharges.toLocaleString()}</div>
+                                                                <div><strong>${t('Balance')}:</strong> ₦${hmoStatement.summary.balance.toLocaleString()}</div>
                                                             </div>
 
-                                                            <h3>Transaction History</h3>
+                                                            <h3>${t('Transaction History')}</h3>
                                                             <table>
                                                                 <thead>
                                                                     <tr>
-                                                                        <th>Date</th>
-                                                                        <th>Type</th>
-                                                                        <th>Patient</th>
-                                                                        <th>Service Name</th>
-                                                                        <th>Description</th>
-                                                                        <th>Reference</th>
-                                                                        <th class="text-right">Amount</th>
+                                                                        <th>${t('Date')}</th>
+                                                                        <th>${t('Type')}</th>
+                                                                        <th>${t('Patient')}</th>
+                                                                        <th>${t('Service Name')}</th>
+                                                                        <th>${t('Description')}</th>
+                                                                        <th>${t('Reference')}</th>
+                                                                        <th class="text-right">${t('Amount')}</th>
                                                                     </tr>
                                                                 </thead>
                                                                 <tbody>
                                                                     ${hmoStatement.transactions.map(tx => `
                                                                         <tr>
-                                                                            <td>${new Date(tx.date).toLocaleDateString()}</td>
-                                                                            <td><strong>${tx.type}</strong></td>
+                                                                            <td>${new Date(tx.date).toLocaleDateString(dateLocale)}</td>
+                                                                            <td><strong>${translateTransactionType(tx.type)}</strong></td>
                                                                             <td>${tx.patientName}</td>
-                                                                            <td><strong>${tx.serviceName || 'Deposit'}</strong></td>
-                                                                            <td>${tx.description || 'Service'}</td>
+                                                                            <td><strong>${tx.serviceName || t('Deposit')}</strong></td>
+                                                                            <td>${tx.description || t('Service')}</td>
                                                                             <td>${tx.reference || '-'}</td>
                                                                             <td class="text-right ${tx.isCredit ? 'credit' : 'debit'}">
                                                                                 ${tx.isCredit ? '+' : '-'}₦${tx.amount.toLocaleString()}
@@ -1942,7 +2029,7 @@ const BillingDashboard = () => {
                                                                 </tbody>
                                                             </table>
                                                             
-                                                            <p style="margin-top: 30px; font-size: 12px; text-align: center;">Generated on ${new Date().toLocaleString()}</p>
+                                                            <p style="margin-top: 30px; font-size: 12px; text-align: center;">${language === 'fr' ? `Généré le ${new Date().toLocaleString(dateLocale)}` : `Generated on ${new Date().toLocaleString(dateLocale)}`}</p>
                                                         </body>
                                                     </html>
                                                 `);
@@ -1951,7 +2038,7 @@ const BillingDashboard = () => {
                                             }}
                                             className="bg-gray-800 text-white px-4 py-2 rounded hover:bg-gray-900 text-sm font-semibold h-10 flex items-center gap-2 ml-auto"
                                         >
-                                            <FaPrint /> Print Statement
+                                            <FaPrint /> {t('Print Statement')}
                                         </button>
                                     </div>
                                 </div>
@@ -1959,7 +2046,7 @@ const BillingDashboard = () => {
                                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                                     <div className="bg-green-50 p-6 rounded shadow border-l-4 border-green-500">
                                         <p className="text-green-700 text-sm font-semibold flex items-center gap-2">
-                                            <FaWallet /> Total Deposits
+                                            <FaWallet /> {t('Total Deposits')}
                                         </p>
                                         <p className="text-3xl font-bold text-green-800">
                                             ₦{hmoStatement.summary.totalDeposits.toLocaleString()}
@@ -1967,7 +2054,7 @@ const BillingDashboard = () => {
                                     </div>
                                     <div className="bg-red-50 p-6 rounded shadow border-l-4 border-red-500">
                                         <p className="text-red-700 text-sm font-semibold flex items-center gap-2">
-                                            <FaFileInvoiceDollar /> Total Utilized
+                                            <FaFileInvoiceDollar /> {t('Total Utilized')}
                                         </p>
                                         <p className="text-3xl font-bold text-red-800">
                                             ₦{hmoStatement.summary.totalCharges.toLocaleString()}
@@ -1975,7 +2062,7 @@ const BillingDashboard = () => {
                                     </div>
                                     <div className="bg-blue-50 p-6 rounded shadow border-l-4 border-blue-500">
                                         <p className="text-blue-700 text-sm font-semibold flex items-center gap-2">
-                                            <FaDollarSign /> Current Balance
+                                            <FaDollarSign /> {t('Current Balance')}
                                         </p>
                                         <p className={`text-3xl font-bold ${hmoStatement.summary.balance >= 0 ? 'text-blue-800' : 'text-red-600'}`}>
                                             ₦{hmoStatement.summary.balance.toLocaleString()}
@@ -1987,21 +2074,21 @@ const BillingDashboard = () => {
                             {/* Transaction History */}
                             <div className="bg-white p-6 rounded shadow">
                                 <h3 className="text-xl font-bold mb-4 flex items-center gap-2">
-                                    <FaHistory /> Transaction History
+                                    <FaHistory /> {t('Transaction History')}
                                 </h3>
                                 <div className="overflow-x-auto">
                                     <table className="w-full text-left border-collapse">
                                         <thead className="bg-gray-100">
                                             <tr>
-                                                <th className="p-3 border-b">Date</th>
-                                                <th className="p-3 border-b">Type</th>
-                                                <th className="p-3 border-b">Patient</th>
-                                                <th className="p-3 border-b">Service Name</th>
-                                                <th className="p-3 border-b">Description</th>
-                                                <th className="p-3 border-b">Reference</th>
-                                                <th className="p-3 border-b text-right">Amount</th>
+                                                <th className="p-3 border-b">{t('Date')}</th>
+                                                <th className="p-3 border-b">{t('Type')}</th>
+                                                <th className="p-3 border-b">{t('Patient')}</th>
+                                                <th className="p-3 border-b">{t('Service Name')}</th>
+                                                <th className="p-3 border-b">{t('Description')}</th>
+                                                <th className="p-3 border-b">{t('Reference')}</th>
+                                                <th className="p-3 border-b text-right">{t('Amount')}</th>
                                                 {(user?.role === 'admin' || user?.role === 'super_admin') && (
-                                                    <th className="p-3 border-b text-center">Actions</th>
+                                                    <th className="p-3 border-b text-center">{t('Actions')}</th>
                                                 )}
 
                                             </tr>
@@ -2010,26 +2097,26 @@ const BillingDashboard = () => {
                                             {hmoStatement.transactions.length === 0 ? (
                                                 <tr>
                                                     <td colSpan="7" className="p-8 text-center text-gray-500">
-                                                        No transactions found
+                                                        {t('No transactions found')}
                                                     </td>
                                                 </tr>
                                             ) : (
                                                 hmoStatement.transactions.map((tx) => (
                                                     <tr key={tx._id} className="hover:bg-gray-50">
                                                         <td className="p-3 border-b text-sm">
-                                                            {new Date(tx.date).toLocaleDateString()}
+                                                            {new Date(tx.date).toLocaleDateString(dateLocale)}
                                                         </td>
                                                         <td className="p-3 border-b">
                                                             <span className={`px-2 py-1 rounded text-xs font-semibold ${tx.isCredit ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
                                                                 }`}>
-                                                                {tx.type}
+                                                                {translateTransactionType(tx.type)}
                                                             </span>
                                                         </td>
                                                         <td className="p-3 border-b font-semibold text-gray-700">
                                                             {tx.patientName}
                                                         </td>
                                                         <td className="p-3 border-b text-sm font-bold text-blue-700">
-                                                            {tx.serviceName || 'Deposit'}
+                                                            {tx.serviceName || t('Deposit')}
                                                         </td>
                                                         <td className="p-3 border-b text-sm text-gray-600">
                                                             {tx.description}
@@ -2048,20 +2135,20 @@ const BillingDashboard = () => {
                                                                         <button
                                                                             onClick={() => handleEditTransaction(tx)}
                                                                             className="text-blue-600 hover:text-blue-800"
-                                                                            title="Edit Transaction"
+                                                                            title={t('Edit Transaction')}
                                                                         >
                                                                             <FaEdit />
                                                                         </button>
                                                                         <button
                                                                             onClick={() => handleDeleteTransaction(tx)}
                                                                             className="text-red-600 hover:text-red-800"
-                                                                            title="Delete Transaction"
+                                                                            title={t('Delete Transaction')}
                                                                         >
                                                                             <FaTrash />
                                                                         </button>
                                                                     </div>
                                                                 ) : (
-                                                                    <span className="text-gray-300 text-[10px] font-bold">LOCKED</span>
+                                                                    <span className="text-gray-300 text-[10px] font-bold">{t('LOCKED')}</span>
                                                                 )}
                                                             </td>
                                                         )}
@@ -2079,10 +2166,10 @@ const BillingDashboard = () => {
                     {showHMODepositModal && (
                         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
                             <div className="bg-white p-6 rounded-lg w-96">
-                                <h3 className="text-xl font-bold mb-4">Add Retainership Deposit</h3>
+                                <h3 className="text-xl font-bold mb-4">{t('Add Retainership Deposit')}</h3>
                                 <form onSubmit={handleAddHMODeposit}>
                                     <div className="mb-4">
-                                        <label className="block text-gray-700 mb-2">Amount (₦)</label>
+                                        <label className="block text-gray-700 mb-2">{t('Amount (₦)')}</label>
                                         <input
                                             type="number"
                                             className="w-full border p-2 rounded"
@@ -2093,7 +2180,7 @@ const BillingDashboard = () => {
                                         />
                                     </div>
                                     <div className="mb-4">
-                                        <label className="block text-gray-700 mb-2">Description</label>
+                                        <label className="block text-gray-700 mb-2">{t('Description')}</label>
                                         <input
                                             type="text"
                                             className="w-full border p-2 rounded"
@@ -2103,7 +2190,7 @@ const BillingDashboard = () => {
                                         />
                                     </div>
                                     <div className="mb-4">
-                                        <label className="block text-gray-700 mb-2">Reference (e.g., Check #)</label>
+                                        <label className="block text-gray-700 mb-2">{t('Reference (e.g., Check #)')}</label>
                                         <input
                                             type="text"
                                             className="w-full border p-2 rounded"
@@ -2117,13 +2204,13 @@ const BillingDashboard = () => {
                                             onClick={() => setShowHMODepositModal(false)}
                                             className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded"
                                         >
-                                            Cancel
+                                            {t('Cancel')}
                                         </button>
                                         <button
                                             type="submit"
                                             className="px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700"
                                         >
-                                            Add Deposit
+                                            {t('Add Deposit')}
                                         </button>
                                     </div>
                                 </form>
@@ -2135,15 +2222,15 @@ const BillingDashboard = () => {
                         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
                             <div className="bg-white p-6 rounded-lg w-[400px] shadow-2xl">
                                 <h3 className="text-xl font-bold mb-4 flex items-center gap-2">
-                                    <FaEdit className="text-blue-600" /> Edit Transaction
+                                    <FaEdit className="text-blue-600" /> {t('Edit Transaction')}
                                 </h3>
                                 <div className="mb-4 text-xs bg-blue-50 p-3 rounded-lg text-blue-700 border border-blue-100 flex items-center gap-2">
                                     <FaExclamationTriangle />
-                                    <span>Updating this transaction will affect the current balance.</span>
+                                    <span>{t('Updating this transaction will affect the current balance.')}</span>
                                 </div>
                                 <form onSubmit={handleUpdateHMOTransaction}>
                                     <div className="mb-4">
-                                        <label className="block text-gray-700 text-sm font-semibold mb-1">Date</label>
+                                        <label className="block text-gray-700 text-sm font-semibold mb-1">{t('Date')}</label>
                                         <input
                                             type="date"
                                             className="w-full border p-2 rounded focus:ring-2 focus:ring-blue-500 outline-none"
@@ -2153,7 +2240,7 @@ const BillingDashboard = () => {
                                         />
                                     </div>
                                     <div className="mb-4">
-                                        <label className="block text-gray-700 text-sm font-semibold mb-1">Amount (₦)</label>
+                                        <label className="block text-gray-700 text-sm font-semibold mb-1">{t('Amount (₦)')}</label>
                                         <input
                                             type="number"
                                             className="w-full border p-2 rounded focus:ring-2 focus:ring-blue-500 outline-none"
@@ -2164,7 +2251,7 @@ const BillingDashboard = () => {
                                         />
                                     </div>
                                     <div className="mb-4">
-                                        <label className="block text-gray-700 text-sm font-semibold mb-1">Description</label>
+                                        <label className="block text-gray-700 text-sm font-semibold mb-1">{t('Description')}</label>
                                         <input
                                             type="text"
                                             className="w-full border p-2 rounded focus:ring-2 focus:ring-blue-500 outline-none"
@@ -2174,7 +2261,7 @@ const BillingDashboard = () => {
                                         />
                                     </div>
                                     <div className="mb-6">
-                                        <label className="block text-gray-700 text-sm font-semibold mb-1">Reference</label>
+                                        <label className="block text-gray-700 text-sm font-semibold mb-1">{t('Reference')}</label>
                                         <input
                                             type="text"
                                             className="w-full border p-2 rounded focus:ring-2 focus:ring-blue-500 outline-none"
@@ -2188,13 +2275,13 @@ const BillingDashboard = () => {
                                             onClick={() => setShowHMOEditModal(false)}
                                             className="px-6 py-2 text-gray-600 hover:bg-gray-100 rounded-lg font-bold"
                                         >
-                                            Cancel
+                                            {t('Cancel')}
                                         </button>
                                         <button
                                             type="submit"
                                             className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-bold shadow-md"
                                         >
-                                            Save Changes
+                                            {t('Save Changes')}
                                         </button>
                                     </div>
                                 </form>

@@ -7,6 +7,7 @@ import { FaUsers, FaPlus, FaEdit, FaTrash, FaKey, FaSearch, FaTimes, FaCheckCirc
 import { toast } from 'react-toastify';
 import StaffIDCard from '../components/StaffIDCard';
 import useHospitalSettings from '../hooks/useHospitalSettings';
+import { useLanguage } from '../context/LanguageContext';
 
 const UserManagement = () => {
     const [users, setUsers] = useState([]);
@@ -33,6 +34,25 @@ const UserManagement = () => {
     const { user } = useContext(AuthContext);
     const { backendUrl } = useContext(AppContext);
     const { settings: hospitalSettings } = useHospitalSettings();
+    const { language, t } = useLanguage();
+
+    const getRoleLabel = (role) => {
+        const roleLabels = {
+            super_admin: t('Super Admin'),
+            admin: t('Admin'),
+            readonly_admin: t('Readonly Admin'),
+            doctor: t('Doctor'),
+            nurse: t('Nurse'),
+            pharmacist: t('Pharmacist'),
+            lab_technician: t('Lab Technician'),
+            lab_scientist: t('Lab Scientist'),
+            radiologist: t('Radiologist'),
+            cashier: t('Cashier'),
+            receptionist: t('Receptionist'),
+            claim_officer: t('Claim Officer')
+        };
+        return roleLabels[role] || (role ? role.replace(/_/g, ' ') : '');
+    };
 
     // Card Modal State
     const [showCardModal, setShowCardModal] = useState(false);
@@ -58,7 +78,7 @@ const UserManagement = () => {
             setFilteredUsers(data);
         } catch (error) {
             console.error(error);
-            toast.error('Error fetching users');
+            toast.error(t('Error fetching users'));
         }
     };
 
@@ -105,13 +125,13 @@ const UserManagement = () => {
             setSubmitting(true);
             const config = { headers: { Authorization: `Bearer ${user.token}` } };
             await axios.post(`${backendUrl}/api/users`, newUser, config);
-            toast.success('User created successfully!');
+            toast.success(t('User created successfully!'));
             setShowAddModal(false);
             setNewUser({ name: '', email: '', password: '', role: '', assignedPharmacy: '', labSpecialization: '', assignedSpecialityClinic: '' });
             fetchUsers();
         } catch (error) {
             console.error(error);
-            toast.error(error.response?.data?.message || 'Error creating user');
+            toast.error(error.response?.data?.message || t('Error creating user'));
         } finally {
             setSubmitting(false);
         }
@@ -123,43 +143,43 @@ const UserManagement = () => {
             setSubmitting(true);
             const config = { headers: { Authorization: `Bearer ${user.token}` } };
             await axios.put(`${backendUrl}/api/users/${selectedUser._id}`, selectedUser, config);
-            toast.success('User updated successfully!');
+            toast.success(t('User updated successfully!'));
             setShowEditModal(false);
             setSelectedUser(null);
             fetchUsers();
         } catch (error) {
             console.error(error);
-            toast.error(error.response?.data?.message || 'Error updating user');
+            toast.error(error.response?.data?.message || t('Error updating user'));
         } finally {
             setSubmitting(false);
         }
     };
 
     const handleDeleteUser = async (userId) => {
-        if (!window.confirm('Are you sure you want to deactivate this user?')) return;
+        if (!window.confirm(t('Are you sure you want to deactivate this user?'))) return;
 
         try {
             const config = { headers: { Authorization: `Bearer ${user.token}` } };
             await axios.delete(`${backendUrl}/api/users/${userId}`, config);
-            toast.success('User deactivated successfully!');
+            toast.success(t('User deactivated successfully!'));
             fetchUsers();
         } catch (error) {
             console.error(error);
-            toast.error(error.response?.data?.message || 'Error deactivating user');
+            toast.error(error.response?.data?.message || t('Error deactivating user'));
         }
     };
 
     const handleActivateUser = async (userId) => {
-        if (!window.confirm('Are you sure you want to activate this user?')) return;
+        if (!window.confirm(t('Are you sure you want to activate this user?'))) return;
 
         try {
             const config = { headers: { Authorization: `Bearer ${user.token}` } };
             await axios.put(`${backendUrl}/api/users/${userId}/activate`, {}, config);
-            toast.success('User activated successfully!');
+            toast.success(t('User activated successfully!'));
             fetchUsers();
         } catch (error) {
             console.error(error);
-            toast.error(error.response?.data?.message || 'Error activating user');
+            toast.error(error.response?.data?.message || t('Error activating user'));
         }
     };
 
@@ -171,7 +191,7 @@ const UserManagement = () => {
         printWindow.document.write(`
             <html>
                 <head>
-                    <title>Staff ID Card - ${cardStaff.name}</title>
+                    <title>${language === 'fr' ? `Carte d’identité du personnel - ${cardStaff.name}` : `Staff ID Card - ${cardStaff.name}`}</title>
                     <link rel="preconnect" href="https://fonts.googleapis.com">
                     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
                     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
@@ -222,8 +242,8 @@ const UserManagement = () => {
         return (
             <Layout>
                 <div className="bg-red-50 border border-red-200 p-6 rounded">
-                    <h2 className="text-xl font-bold text-red-800">Access Denied</h2>
-                    <p className="text-red-600">You do not have permission to access user management.</p>
+                    <h2 className="text-xl font-bold text-red-800">{t('Access Denied')}</h2>
+                    <p className="text-red-600">{t('You do not have permission to access user management.')}</p>
                 </div>
             </Layout>
         );
@@ -235,9 +255,9 @@ const UserManagement = () => {
                 {/* Header */}
                 <div className="bg-gradient-to-r from-purple-600 to-blue-600 text-white p-6 rounded-lg shadow-lg">
                     <h1 className="text-3xl font-bold mb-2 flex items-center gap-3">
-                        <FaUsers /> User Management
+                        <FaUsers /> {t('User Management')}
                     </h1>
-                    <p className="text-purple-100">Manage system users and permissions</p>
+                    <p className="text-purple-100">{t('Manage system users and permissions')}</p>
                 </div>
 
                 {/* Search and Filters */}
@@ -248,7 +268,7 @@ const UserManagement = () => {
                                 <FaSearch className="absolute left-3 top-3 text-gray-400" />
                                 <input
                                     type="text"
-                                    placeholder="Search by name or email..."
+                                    placeholder={t('Search by name or email...')}
                                     className="w-full pl-10 pr-4 py-2 border rounded-lg"
                                     value={searchTerm}
                                     onChange={(e) => setSearchTerm(e.target.value)}
@@ -260,19 +280,19 @@ const UserManagement = () => {
                             value={roleFilter}
                             onChange={(e) => setRoleFilter(e.target.value)}
                         >
-                            <option value="all">All Roles</option>
-                            <option value="super_admin">Super Admins</option>
-                            <option value="admin">Admin Level 1</option>
-                            <option value="readonly_admin">Admin Level 2</option>
-                            <option value="doctor">Doctors</option>
-                            <option value="nurse">Nurses</option>
-                            <option value="pharmacist">Pharmacists</option>
-                            <option value="lab_technician">Lab Technicians</option>
-                            <option value="lab_scientist">Lab Scientist</option>
-                            <option value="radiologist">Radiologists</option>
-                            <option value="cashier">Cashiers</option>
-                            <option value="receptionist">Receptionists</option>
-                            <option value="claim_officer">Claim Officers</option>
+                            <option value="all">{t('All Roles')}</option>
+                            <option value="super_admin">{t('Super Admins')}</option>
+                            <option value="admin">{t('Admin Level 1')}</option>
+                            <option value="readonly_admin">{t('Admin Level 2')}</option>
+                            <option value="doctor">{t('Doctors')}</option>
+                            <option value="nurse">{t('Nurses')}</option>
+                            <option value="pharmacist">{t('Pharmacists')}</option>
+                            <option value="lab_technician">{t('Lab Technicians')}</option>
+                            <option value="lab_scientist">{t('Lab Scientist')}</option>
+                            <option value="radiologist">{t('Radiologists')}</option>
+                            <option value="cashier">{t('Cashiers')}</option>
+                            <option value="receptionist">{t('Receptionists')}</option>
+                            <option value="claim_officer">{t('Claim Officers')}</option>
                         </select>
                     </div>
                     {user.role !== 'readonly_admin' && (
@@ -280,7 +300,7 @@ const UserManagement = () => {
                             onClick={() => setShowAddModal(true)}
                             className="mt-4 bg-green-600 text-white px-6 py-2 rounded-lg hover:bg-green-700 flex items-center gap-2"
                         >
-                            <FaPlus /> Add New User
+                            <FaPlus /> {t('Add New User')}
                         </button>
                     )}
                 </div>
@@ -290,12 +310,12 @@ const UserManagement = () => {
                     <table className="w-full">
                         <thead className="bg-gray-100">
                             <tr>
-                                <th className="p-4 text-left">Name</th>
-                                <th className="p-4 text-left">Email</th>
-                                <th className="p-4 text-left">Role</th>
-                                <th className="p-4 text-left">Status</th>
-                                <th className="p-4 text-left">Created</th>
-                                <th className="p-4 text-left">Actions</th>
+                                <th className="p-4 text-left">{t('Name')}</th>
+                                <th className="p-4 text-left">{t('Email')}</th>
+                                <th className="p-4 text-left">{t('Role')}</th>
+                                <th className="p-4 text-left">{t('Status')}</th>
+                                <th className="p-4 text-left">{t('Created')}</th>
+                                <th className="p-4 text-left">{t('Actions')}</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -311,19 +331,19 @@ const UserManagement = () => {
                                                         u.role === 'pharmacist' ? 'bg-purple-100 text-purple-800' :
                                                             'bg-gray-100 text-gray-800'
                                             }`}>
-                                            {u.role.replace('_', ' ').toUpperCase()}
-                                            {u.labSpecialization && ` (${u.labSpecialization})`}
+                                            {getRoleLabel(u.role).toUpperCase()}
+                                            {u.labSpecialization && ` (${t(u.labSpecialization)})`}
                                             {u.assignedSpecialityClinic && ` (${u.assignedSpecialityClinic.name || u.assignedSpecialityClinic})`}
                                         </span>
                                     </td>
                                     <td className="p-4">
                                         <span className={`px-3 py-1 rounded-full text-xs font-semibold ${u.isActive ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
                                             }`}>
-                                            {u.isActive ? 'Active' : 'Inactive'}
+                                            {u.isActive ? t('Active') : t('Inactive')}
                                         </span>
                                     </td>
                                     <td className="p-4 text-sm text-gray-600">
-                                        {new Date(u.createdAt).toLocaleDateString()}
+                                        {new Date(u.createdAt).toLocaleDateString(language === 'fr' ? 'fr-FR' : 'en-GB')}
                                     </td>
                                     <td className="p-4">
                                         {user.role !== 'readonly_admin' ? (
@@ -334,7 +354,7 @@ const UserManagement = () => {
                                                         setShowEditModal(true);
                                                     }}
                                                     className="text-blue-600 hover:text-blue-800"
-                                                    title="Edit"
+                                                    title={t('Edit')}
                                                 >
                                                     <FaEdit />
                                                 </button>
@@ -344,7 +364,7 @@ const UserManagement = () => {
                                                         setShowResetModal(true);
                                                     }}
                                                     className="text-orange-600 hover:text-orange-800"
-                                                    title="Reset Password"
+                                                    title={t('Reset Password')}
                                                 >
                                                     <FaKey />
                                                 </button>
@@ -352,7 +372,7 @@ const UserManagement = () => {
                                                     <button
                                                         onClick={() => handleDeleteUser(u._id)}
                                                         className="text-red-600 hover:text-red-800"
-                                                        title="Deactivate"
+                                                        title={t('Deactivate')}
                                                     >
                                                         <FaTrash />
                                                     </button>
@@ -360,7 +380,7 @@ const UserManagement = () => {
                                                     <button
                                                         onClick={() => handleActivateUser(u._id)}
                                                         className="text-green-600 hover:text-green-800"
-                                                        title="Activate"
+                                                        title={t('Activate')}
                                                     >
                                                         <FaCheckCircle />
                                                     </button>
@@ -371,13 +391,13 @@ const UserManagement = () => {
                                                         setShowCardModal(true);
                                                     }}
                                                     className="text-orange-600 hover:text-orange-800"
-                                                    title="Generate Staff ID"
+                                                    title={t('Generate Staff ID')}
                                                 >
                                                     <FaIdCard />
                                                 </button>
                                             </div>
                                         ) : (
-                                            <span className="text-gray-400 text-xs italic">View Only</span>
+                                            <span className="text-gray-400 text-xs italic">{t('View Only')}</span>
                                         )}
                                     </td>
                                 </tr>
@@ -386,7 +406,7 @@ const UserManagement = () => {
                     </table>
                     {filteredUsers.length === 0 && (
                         <div className="p-8 text-center text-gray-500">
-                            No users found
+                            {t('No users found')}
                         </div>
                     )}
                 </div>
@@ -394,23 +414,23 @@ const UserManagement = () => {
                 {/* Summary */}
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                     <div className="bg-white p-4 rounded-lg shadow text-center">
-                        <p className="text-gray-600 text-sm">Total Users</p>
+                        <p className="text-gray-600 text-sm">{t('Total Users')}</p>
                         <p className="text-3xl font-bold text-blue-600">{users.length}</p>
                     </div>
                     <div className="bg-white p-4 rounded-lg shadow text-center">
-                        <p className="text-gray-600 text-sm">Active Users</p>
+                        <p className="text-gray-600 text-sm">{t('Active Users')}</p>
                         <p className="text-3xl font-bold text-green-600">
                             {users.filter(u => u.isActive).length}
                         </p>
                     </div>
                     <div className="bg-white p-4 rounded-lg shadow text-center">
-                        <p className="text-gray-600 text-sm">Doctors</p>
+                        <p className="text-gray-600 text-sm">{t('Doctors')}</p>
                         <p className="text-3xl font-bold text-purple-600">
                             {users.filter(u => u.role === 'doctor').length}
                         </p>
                     </div>
                     <div className="bg-white p-4 rounded-lg shadow text-center">
-                        <p className="text-gray-600 text-sm">Nurses</p>
+                        <p className="text-gray-600 text-sm">{t('Nurses')}</p>
                         <p className="text-3xl font-bold text-pink-600">
                             {users.filter(u => u.role === 'nurse').length}
                         </p>
@@ -423,14 +443,14 @@ const UserManagement = () => {
                 <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
                     <div className="bg-white rounded-lg p-6 w-full max-w-md">
                         <div className="flex justify-between items-center mb-4">
-                            <h3 className="text-xl font-bold">Add New User</h3>
+                            <h3 className="text-xl font-bold">{t('Add New User')}</h3>
                             <button onClick={() => setShowAddModal(false)}>
                                 <FaTimes className="text-gray-500 hover:text-gray-700" />
                             </button>
                         </div>
                         <form onSubmit={handleAddUser} className="space-y-4">
                             <div>
-                                <label className="block text-sm font-semibold mb-1">Name</label>
+                                <label className="block text-sm font-semibold mb-1">{t('Name')}</label>
                                 <input
                                     type="text"
                                     className="w-full border p-2 rounded"
@@ -440,7 +460,7 @@ const UserManagement = () => {
                                 />
                             </div>
                             <div>
-                                <label className="block text-sm font-semibold mb-1">Email</label>
+                                <label className="block text-sm font-semibold mb-1">{t('Email')}</label>
                                 <input
                                     type="email"
                                     className="w-full border p-2 rounded"
@@ -450,7 +470,7 @@ const UserManagement = () => {
                                 />
                             </div>
                             <div>
-                                <label className="block text-sm font-semibold mb-1">Password</label>
+                                <label className="block text-sm font-semibold mb-1">{t('Password')}</label>
                                 <input
                                     type="password"
                                     className="w-full border p-2 rounded"
@@ -461,62 +481,62 @@ const UserManagement = () => {
                                 />
                             </div>
                             <div>
-                                <label className="block text-sm font-semibold mb-1">Role</label>
+                                <label className="block text-sm font-semibold mb-1">{t('Role')}</label>
                                 <select
                                     className="w-full border p-2 rounded"
                                     value={newUser.role}
                                     onChange={(e) => setNewUser({ ...newUser, role: e.target.value })}
                                 >
-                                    <option value="">-- Select Role --</option>
+                                    <option value="">{t('-- Select Role --')}</option>
                                     {user.role === 'super_admin' && (
-                                        <option value="super_admin">Super Admin</option>
+                                        <option value="super_admin">{t('Super Admin')}</option>
                                     )}
-                                    <option value="admin">Admin Level 1</option>
-                                    <option value="readonly_admin">Admin Level 2</option>
-                                    <option value="doctor">Doctor</option>
-                                    <option value="nurse">Nurse</option>
-                                    <option value="pharmacist">Pharmacist</option>
-                                    <option value="lab_scientist">Lab Scientist</option>
-                                    <option value="lab_technician">Lab Technicians</option>
-                                    <option value="radiologist">Radiologist</option>
-                                    <option value="cashier">Cashier</option>
-                                    <option value="receptionist">Receptionist</option>
-                                    <option value="claim_officer">Claim Officer</option>
+                                    <option value="admin">{t('Admin Level 1')}</option>
+                                    <option value="readonly_admin">{t('Admin Level 2')}</option>
+                                    <option value="doctor">{t('Doctor')}</option>
+                                    <option value="nurse">{t('Nurse')}</option>
+                                    <option value="pharmacist">{t('Pharmacist')}</option>
+                                    <option value="lab_scientist">{t('Lab Scientist')}</option>
+                                    <option value="lab_technician">{t('Lab Technician')}</option>
+                                    <option value="radiologist">{t('Radiologist')}</option>
+                                    <option value="cashier">{t('Cashier')}</option>
+                                    <option value="receptionist">{t('Receptionist')}</option>
+                                    <option value="claim_officer">{t('Claim Officer')}</option>
                                 </select>
                             </div>
                             {(newUser.role === 'lab_technician' || newUser.role === 'lab_scientist') && (
                                 <div>
-                                    <label className="block text-sm font-semibold mb-1">Lab Specialization</label>
+                                    <label className="block text-sm font-semibold mb-1">{t('Lab Specialization')}</label>
                                     <select
                                         className="w-full border p-2 rounded"
                                         value={newUser.labSpecialization}
                                         onChange={(e) => setNewUser({ ...newUser, labSpecialization: e.target.value })}
                                         required
                                     >
-                                        <option value="">-- Select Specialization --</option>
-                                        <option value="All Lab Test">All Lab Test</option>
-                                        <option value="Hematology">Hematology</option>
-                                        <option value="Chemical Pathology">Chemical Pathology</option>
-                                        <option value="Microbiology">Microbiology</option>
-                                        <option value="Histopathology">Histopathology</option>
-                                        <option value="Immunology / Serology">Immunology / Serology</option>
-                                        <option value="Blood Transfusion Science">Blood Transfusion Science</option>
+                                        <option value="">{t('-- Select Specialization --')}</option>
+                                        <option value="All Lab Test">{t('All Lab Test')}</option>
+                                        <option value="Hematology">{t('Hematology')}</option>
+                                        <option value="Chemical Pathology">{t('Chemical Pathology')}</option>
+                                        <option value="Microbiology">{t('Microbiology')}</option>
+                                        <option value="Histopathology">{t('Histopathology')}</option>
+                                        <option value="Immunology / Serology">{t('Immunology / Serology')}</option>
+                                        <option value="Blood Transfusion Science">{t('Blood Transfusion Science')}</option>
                                     </select>
                                 </div>
                             )}
                             {(newUser.role === 'pharmacist' || newUser.role === 'doctor') && (
                                 <div>
-                                    <label className="block text-sm font-semibold mb-1">Assigned Pharmacy</label>
+                                    <label className="block text-sm font-semibold mb-1">{t('Assigned Pharmacy')}</label>
                                     <select
                                         className="w-full border p-2 rounded"
                                         value={newUser.assignedPharmacy}
                                         onChange={(e) => setNewUser({ ...newUser, assignedPharmacy: e.target.value })}
                                         required
                                     >
-                                        <option value="">-- Select Pharmacy --</option>
+                                        <option value="">{t('-- Select Pharmacy --')}</option>
                                         {pharmacies.map(p => (
                                             <option key={p._id} value={p._id}>
-                                                {p.name} {p.isMainPharmacy && '(Main)'}
+                                                {p.name} {p.isMainPharmacy && `(${t('Main')})`}
                                             </option>
                                         ))}
                                     </select>
@@ -524,14 +544,14 @@ const UserManagement = () => {
                             )}
                             {newUser.role === 'doctor' && (
                                 <div>
-                                    <label className="block text-sm font-semibold mb-1">Speciality Clinic</label>
+                                    <label className="block text-sm font-semibold mb-1">{t('Speciality Clinic')}</label>
                                     <select
                                         className="w-full border p-2 rounded"
                                         value={newUser.assignedSpecialityClinic}
                                         onChange={(e) => setNewUser({ ...newUser, assignedSpecialityClinic: e.target.value })}
                                         required
                                     >
-                                        <option value="">-- Select Speciality Clinic --</option>
+                                        <option value="">{t('-- Select Speciality Clinic --')}</option>
                                         {specialityClinics.map(sc => (
                                             <option key={sc._id} value={sc._id}>
                                                 {sc.name} ({sc.department})
@@ -546,14 +566,14 @@ const UserManagement = () => {
                                     disabled={submitting}
                                     className={`flex-1 text-white py-2 rounded transition-all ${submitting ? 'bg-green-400 cursor-not-allowed' : 'bg-green-600 hover:bg-green-700'}`}
                                 >
-                                    {submitting ? 'Creating...' : 'Create User'}
+                                    {submitting ? t('Creating...') : t('Create User')}
                                 </button>
                                 <button
                                     type="button"
                                     onClick={() => setShowAddModal(false)}
                                     className="flex-1 bg-gray-400 text-white py-2 rounded hover:bg-gray-500"
                                 >
-                                    Cancel
+                                    {t('Cancel')}
                                 </button>
                             </div>
                         </form>
@@ -566,14 +586,14 @@ const UserManagement = () => {
                 <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
                     <div className="bg-white rounded-lg p-6 w-full max-w-md">
                         <div className="flex justify-between items-center mb-4">
-                            <h3 className="text-xl font-bold">Edit User</h3>
+                            <h3 className="text-xl font-bold">{t('Edit User')}</h3>
                             <button onClick={() => setShowEditModal(false)}>
                                 <FaTimes className="text-gray-500 hover:text-gray-700" />
                             </button>
                         </div>
                         <form onSubmit={handleUpdateUser} className="space-y-4">
                             <div>
-                                <label className="block text-sm font-semibold mb-1">Name</label>
+                                <label className="block text-sm font-semibold mb-1">{t('Name')}</label>
                                 <input
                                     type="text"
                                     className="w-full border p-2 rounded"
@@ -583,7 +603,7 @@ const UserManagement = () => {
                                 />
                             </div>
                             <div>
-                                <label className="block text-sm font-semibold mb-1">Email</label>
+                                <label className="block text-sm font-semibold mb-1">{t('Email')}</label>
                                 <input
                                     type="email"
                                     className="w-full border p-2 rounded"
@@ -593,60 +613,60 @@ const UserManagement = () => {
                                 />
                             </div>
                             <div>
-                                <label className="block text-sm font-semibold mb-1">Role</label>
+                                <label className="block text-sm font-semibold mb-1">{t('Role')}</label>
                                 <select
                                     className="w-full border p-2 rounded"
                                     value={selectedUser.role}
                                     onChange={(e) => setSelectedUser({ ...selectedUser, role: e.target.value })}
                                 >
                                     {user.role === 'super_admin' && (
-                                        <option value="super_admin">Super Admin</option>
+                                        <option value="super_admin">{t('Super Admin')}</option>
                                     )}
-                                    <option value="admin">Admin Level 1</option>
-                                    <option value="readonly_admin">Admin Level 2</option>
-                                    <option value="doctor">Doctor</option>
-                                    <option value="nurse">Nurse</option>
-                                    <option value="pharmacist">Pharmacist</option>
-                                    <option value="lab_scientist">Lab Scientist</option>
-                                    <option value="lab_technician">Lab Technician</option>
-                                    <option value="radiologist">Radiologist</option>
-                                    <option value="cashier">Cashier</option>
-                                    <option value="receptionist">Receptionist</option>
-                                    <option value="claim_officer">Claim Officer</option>
+                                    <option value="admin">{t('Admin Level 1')}</option>
+                                    <option value="readonly_admin">{t('Admin Level 2')}</option>
+                                    <option value="doctor">{t('Doctor')}</option>
+                                    <option value="nurse">{t('Nurse')}</option>
+                                    <option value="pharmacist">{t('Pharmacist')}</option>
+                                    <option value="lab_scientist">{t('Lab Scientist')}</option>
+                                    <option value="lab_technician">{t('Lab Technician')}</option>
+                                    <option value="radiologist">{t('Radiologist')}</option>
+                                    <option value="cashier">{t('Cashier')}</option>
+                                    <option value="receptionist">{t('Receptionist')}</option>
+                                    <option value="claim_officer">{t('Claim Officer')}</option>
                                 </select>
                             </div>
                             {(selectedUser.role === 'lab_technician' || selectedUser.role === 'lab_scientist') && (
                                 <div>
-                                    <label className="block text-sm font-semibold mb-1">Lab Specialization</label>
+                                    <label className="block text-sm font-semibold mb-1">{t('Lab Specialization')}</label>
                                     <select
                                         className="w-full border p-2 rounded"
                                         value={selectedUser.labSpecialization || ''}
                                         onChange={(e) => setSelectedUser({ ...selectedUser, labSpecialization: e.target.value })}
                                         required
                                     >
-                                        <option value="">-- Select Specialization --</option>
-                                        <option value="All Lab Test">All Lab Test</option>
-                                        <option value="Hematology">Hematology</option>
-                                        <option value="Chemical Pathology">Chemical Pathology</option>
-                                        <option value="Microbiology">Microbiology</option>
-                                        <option value="Histopathology">Histopathology</option>
-                                        <option value="Immunology / Serology">Immunology / Serology</option>
-                                        <option value="Blood Transfusion Science">Blood Transfusion Science</option>
+                                        <option value="">{t('-- Select Specialization --')}</option>
+                                        <option value="All Lab Test">{t('All Lab Test')}</option>
+                                        <option value="Hematology">{t('Hematology')}</option>
+                                        <option value="Chemical Pathology">{t('Chemical Pathology')}</option>
+                                        <option value="Microbiology">{t('Microbiology')}</option>
+                                        <option value="Histopathology">{t('Histopathology')}</option>
+                                        <option value="Immunology / Serology">{t('Immunology / Serology')}</option>
+                                        <option value="Blood Transfusion Science">{t('Blood Transfusion Science')}</option>
                                     </select>
                                 </div>
                             )}
                             {(selectedUser.role === 'pharmacist' || selectedUser.role === 'doctor') && (
                                 <div>
-                                    <label className="block text-sm font-semibold mb-1">Assigned Pharmacy</label>
+                                    <label className="block text-sm font-semibold mb-1">{t('Assigned Pharmacy')}</label>
                                     <select
                                         className="w-full border p-2 rounded"
                                         value={selectedUser.assignedPharmacy?._id || selectedUser.assignedPharmacy || ''}
                                         onChange={(e) => setSelectedUser({ ...selectedUser, assignedPharmacy: e.target.value })}
                                     >
-                                        <option value="">-- No Pharmacy --</option>
+                                        <option value="">{t('-- No Pharmacy --')}</option>
                                         {pharmacies.map(p => (
                                             <option key={p._id} value={p._id}>
-                                                {p.name} {p.isMainPharmacy && '(Main)'}
+                                                {p.name} {p.isMainPharmacy && `(${t('Main')})`}
                                             </option>
                                         ))}
                                     </select>
@@ -654,13 +674,13 @@ const UserManagement = () => {
                             )}
                             {selectedUser.role === 'doctor' && (
                                 <div>
-                                    <label className="block text-sm font-semibold mb-1">Speciality Clinic</label>
+                                    <label className="block text-sm font-semibold mb-1">{t('Speciality Clinic')}</label>
                                     <select
                                         className="w-full border p-2 rounded"
                                         value={selectedUser.assignedSpecialityClinic?._id || selectedUser.assignedSpecialityClinic || ''}
                                         onChange={(e) => setSelectedUser({ ...selectedUser, assignedSpecialityClinic: e.target.value })}
                                     >
-                                        <option value="">-- No Speciality Clinic --</option>
+                                        <option value="">{t('-- No Speciality Clinic --')}</option>
                                         {specialityClinics.map(sc => (
                                             <option key={sc._id} value={sc._id}>
                                                 {sc.name} ({sc.department})
@@ -676,7 +696,7 @@ const UserManagement = () => {
                                         checked={selectedUser.isActive}
                                         onChange={(e) => setSelectedUser({ ...selectedUser, isActive: e.target.checked })}
                                     />
-                                    <span className="text-sm font-semibold">Active</span>
+                                    <span className="text-sm font-semibold">{t('Active')}</span>
                                 </label>
                             </div>
                             <div className="flex gap-2">
@@ -685,14 +705,14 @@ const UserManagement = () => {
                                     disabled={submitting}
                                     className={`flex-1 text-white py-2 rounded transition-all ${submitting ? 'bg-blue-400 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-700'}`}
                                 >
-                                    {submitting ? 'Updating...' : 'Update User'}
+                                    {submitting ? t('Updating...') : t('Update User')}
                                 </button>
                                 <button
                                     type="button"
                                     onClick={() => setShowEditModal(false)}
                                     className="flex-1 bg-gray-400 text-white py-2 rounded hover:bg-gray-500"
                                 >
-                                    Cancel
+                                    {t('Cancel')}
                                 </button>
                             </div>
                         </form>
@@ -705,17 +725,21 @@ const UserManagement = () => {
                 <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
                     <div className="bg-white rounded-lg p-6 w-full max-w-md">
                         <div className="flex justify-between items-center mb-4">
-                            <h3 className="text-xl font-bold">Reset Password</h3>
+                            <h3 className="text-xl font-bold">{t('Reset Password')}</h3>
                             <button onClick={() => setShowResetModal(false)}>
                                 <FaTimes className="text-gray-500 hover:text-gray-700" />
                             </button>
                         </div>
                         <p className="mb-4 text-gray-600">
-                            Reset password for <strong>{selectedUser.name}</strong>
+                            {language === 'fr' ? (
+                                <>Réinitialiser le mot de passe de <strong>{selectedUser.name}</strong></>
+                            ) : (
+                                <>Reset password for <strong>{selectedUser.name}</strong></>
+                            )}
                         </p>
                         <form onSubmit={handleResetPassword} className="space-y-4">
                             <div>
-                                <label className="block text-sm font-semibold mb-1">New Password</label>
+                                <label className="block text-sm font-semibold mb-1">{t('New Password')}</label>
                                 <input
                                     type="password"
                                     className="w-full border p-2 rounded"
@@ -723,7 +747,7 @@ const UserManagement = () => {
                                     onChange={(e) => setNewPassword(e.target.value)}
                                     required
                                     minLength="6"
-                                    placeholder="Minimum 6 characters"
+                                    placeholder={t('Minimum 6 characters')}
                                 />
                             </div>
                             <div className="flex gap-2">
@@ -732,14 +756,14 @@ const UserManagement = () => {
                                     disabled={submitting}
                                     className={`flex-1 text-white py-2 rounded transition-all ${submitting ? 'bg-orange-400 cursor-not-allowed' : 'bg-orange-600 hover:bg-orange-700'}`}
                                 >
-                                    {submitting ? 'Resetting...' : 'Reset Password'}
+                                    {submitting ? t('Resetting...') : t('Reset Password')}
                                 </button>
                                 <button
                                     type="button"
                                     onClick={() => setShowResetModal(false)}
                                     className="flex-1 bg-gray-400 text-white py-2 rounded hover:bg-gray-500"
                                 >
-                                    Cancel
+                                    {t('Cancel')}
                                 </button>
                             </div>
                         </form>
@@ -751,7 +775,7 @@ const UserManagement = () => {
                 <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
                     <div className="bg-white rounded-lg p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto">
                         <div className="flex justify-between items-center mb-6">
-                            <h3 className="text-xl font-bold">Staff ID Card Preview</h3>
+                            <h3 className="text-xl font-bold">{t('Staff ID Card Preview')}</h3>
                             <button
                                 onClick={() => {
                                     setShowCardModal(false);
@@ -765,11 +789,11 @@ const UserManagement = () => {
 
                         <div className="flex flex-col md:flex-row gap-8 justify-center items-center mb-8">
                             <div>
-                                <p className="text-sm text-gray-500 mb-2 font-semibold">Front Side</p>
+                                <p className="text-sm text-gray-500 mb-2 font-semibold">{t('Front Side')}</p>
                                 <StaffIDCard staff={cardStaff} settings={hospitalSettings} side="front" />
                             </div>
                             <div>
-                                <p className="text-sm text-gray-500 mb-2 font-semibold">Back Side</p>
+                                <p className="text-sm text-gray-500 mb-2 font-semibold">{t('Back Side')}</p>
                                 <StaffIDCard staff={cardStaff} settings={hospitalSettings} side="back" />
                             </div>
                         </div>
@@ -782,13 +806,13 @@ const UserManagement = () => {
                                 }}
                                 className="px-6 py-2 border rounded-lg hover:bg-gray-50"
                             >
-                                Close
+                                {t('Close')}
                             </button>
                             <button
                                 onClick={handlePrintCard}
                                 className="px-6 py-2 bg-orange-600 text-white rounded-lg hover:bg-orange-700 flex items-center gap-2"
                             >
-                                <FaIdCard /> Print ID Card
+                                <FaIdCard /> {t('Print ID Card')}
                             </button>
                         </div>
                     </div>

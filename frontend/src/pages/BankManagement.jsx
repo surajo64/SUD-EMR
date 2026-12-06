@@ -5,10 +5,12 @@ import AuthContext from '../context/AuthContext';
 import Layout from '../components/Layout';
 import { FaUniversity, FaPlus, FaEdit, FaTrash, FaStar } from 'react-icons/fa';
 import { toast } from 'react-toastify';
+import { useLanguage } from '../context/LanguageContext';
 
 const BankManagement = () => {
     const { backendUrl } = useContext(AppContext);
     const { user } = useContext(AuthContext);
+    const { language, t } = useLanguage();
     const [banks, setBanks] = useState([]);
     const [loading, setLoading] = useState(false);
     const [showModal, setShowModal] = useState(false);
@@ -36,7 +38,7 @@ const BankManagement = () => {
             setBanks(data);
         } catch (error) {
             console.error(error);
-            toast.error('Error fetching banks');
+            toast.error(t('Error fetching banks'));
         } finally {
             setLoading(false);
         }
@@ -53,31 +55,31 @@ const BankManagement = () => {
                     formData,
                     config
                 );
-                toast.success('Bank updated successfully');
+                toast.success(t('Bank updated successfully'));
             } else {
                 await axios.post(`${backendUrl}/api/banks`, formData, config);
-                toast.success('Bank created successfully');
+                toast.success(t('Bank created successfully'));
             }
 
             fetchBanks();
             closeModal();
         } catch (error) {
             console.error(error);
-            toast.error(error.response?.data?.message || 'Error saving bank');
+            toast.error(error.response?.data?.message || t('Error saving bank'));
         }
     };
 
     const handleDelete = async (id) => {
-        if (!window.confirm('Are you sure you want to delete this bank?')) return;
+        if (!window.confirm(t('Are you sure you want to delete this bank?'))) return;
 
         try {
             const config = { headers: { Authorization: `Bearer ${user.token}` } };
             await axios.delete(`${backendUrl}/api/banks/${id}`, config);
-            toast.success('Bank deleted successfully');
+            toast.success(t('Bank deleted successfully'));
             fetchBanks();
         } catch (error) {
             console.error(error);
-            toast.error('Error deleting bank');
+            toast.error(t('Error deleting bank'));
         }
     };
 
@@ -85,11 +87,11 @@ const BankManagement = () => {
         try {
             const config = { headers: { Authorization: `Bearer ${user.token}` } };
             await axios.put(`${backendUrl}/api/banks/${id}/set-default`, {}, config);
-            toast.success('Default bank updated');
+            toast.success(t('Default bank updated'));
             fetchBanks();
         } catch (error) {
             console.error(error);
-            toast.error('Error setting default bank');
+            toast.error(t('Error setting default bank'));
         }
     };
 
@@ -135,8 +137,8 @@ const BankManagement = () => {
         return (
             <Layout>
                 <div className="bg-red-50 border border-red-200 p-6 rounded">
-                    <h2 className="text-xl font-bold text-red-800">Access Denied</h2>
-                    <p className="text-red-600">You do not have permission to access bank management.</p>
+                    <h2 className="text-xl font-bold text-red-800">{t('Access Denied')}</h2>
+                    <p className="text-red-600">{t('You do not have permission to access bank management.')}</p>
                 </div>
             </Layout>
         );
@@ -150,16 +152,16 @@ const BankManagement = () => {
                     <div>
                         <h1 className="text-3xl font-bold text-gray-800 flex items-center gap-3">
                             <FaUniversity className="text-green-600" />
-                            Bank Management
+                            {t('Bank Management')}
                         </h1>
-                        <p className="text-gray-600 mt-2">Manage hospital bank accounts</p>
+                        <p className="text-gray-600 mt-2">{t('Manage hospital bank accounts')}</p>
                     </div>
                     {user?.role !== 'readonly_admin' && (
                         <button
                             onClick={() => openModal()}
                             className="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700 flex items-center gap-2"
                         >
-                            <FaPlus /> Add Bank Account
+                            <FaPlus /> {t('Add Bank Account')}
                         </button>
                     )}
                 </div>
@@ -167,22 +169,22 @@ const BankManagement = () => {
                 {/* Banks List */}
                 <div className="bg-white rounded-lg shadow overflow-hidden">
                     {loading ? (
-                        <div className="p-12 text-center text-gray-600">Loading...</div>
+                        <div className="p-12 text-center text-gray-600">{t('Loading...')}</div>
                     ) : banks.length === 0 ? (
                         <div className="p-12 text-center text-gray-600">
-                            No bank accounts found. Add one to get started.
+                            {t('No bank accounts found. Add one to get started.')}
                         </div>
                     ) : (
                         <table className="w-full">
                             <thead className="bg-gray-100">
                                 <tr>
-                                    <th className="p-4 text-left">Bank Name</th>
-                                    <th className="p-4 text-left">Account Name</th>
-                                    <th className="p-4 text-left">Account Number</th>
-                                    <th className="p-4 text-left">Branch</th>
-                                    <th className="p-4 text-left">SWIFT Code</th>
-                                    <th className="p-4 text-left">Status</th>
-                                    <th className="p-4 text-left">Actions</th>
+                                    <th className="p-4 text-left">{t('Bank Name')}</th>
+                                    <th className="p-4 text-left">{t('Account Name')}</th>
+                                    <th className="p-4 text-left">{t('Account Number')}</th>
+                                    <th className="p-4 text-left">{t('Branch')}</th>
+                                    <th className="p-4 text-left">{t('SWIFT Code')}</th>
+                                    <th className="p-4 text-left">{t('Status')}</th>
+                                    <th className="p-4 text-left">{t('Actions')}</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -191,7 +193,7 @@ const BankManagement = () => {
                                         <td className="p-4 font-semibold">
                                             {bank.bankName}
                                             {bank.isDefault && (
-                                                <FaStar className="inline ml-2 text-yellow-500" title="Default Bank" />
+                                                <FaStar className="inline ml-2 text-yellow-500" title={t('Default Bank')} />
                                             )}
                                         </td>
                                         <td className="p-4">{bank.accountName}</td>
@@ -201,7 +203,7 @@ const BankManagement = () => {
                                         <td className="p-4">
                                             <span className={`px-2 py-1 rounded text-xs font-semibold ${bank.isActive ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
                                                 }`}>
-                                                {bank.isActive ? 'Active' : 'Inactive'}
+                                                {bank.isActive ? t('Active') : t('Inactive')}
                                             </span>
                                         </td>
                                         <td className="p-4">
@@ -211,7 +213,7 @@ const BankManagement = () => {
                                                         <button
                                                             onClick={() => handleSetDefault(bank._id)}
                                                             className="text-yellow-600 hover:text-yellow-800"
-                                                            title="Set as default"
+                                                            title={t('Set as default')}
                                                         >
                                                             <FaStar />
                                                         </button>
@@ -219,20 +221,20 @@ const BankManagement = () => {
                                                     <button
                                                         onClick={() => openModal(bank)}
                                                         className="text-blue-600 hover:text-blue-800"
-                                                        title="Edit"
+                                                        title={t('Edit')}
                                                     >
                                                         <FaEdit />
                                                     </button>
                                                     <button
                                                         onClick={() => handleDelete(bank._id)}
                                                         className="text-red-600 hover:text-red-800"
-                                                        title="Delete"
+                                                        title={t('Delete')}
                                                     >
                                                         <FaTrash />
                                                     </button>
                                                 </div>
                                             ) : (
-                                                <span className="text-gray-400 text-xs font-semibold">Read Only</span>
+                                                <span className="text-gray-400 text-xs font-semibold">{t('Read Only')}</span>
                                             )}
                                         </td>
                                     </tr>
@@ -248,11 +250,11 @@ const BankManagement = () => {
                 <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
                     <div className="bg-white rounded-lg p-6 w-full max-w-md">
                         <h2 className="text-2xl font-bold mb-4">
-                            {editingBank ? 'Edit Bank Account' : 'Add Bank Account'}
+                            {editingBank ? t('Edit Bank Account') : t('Add Bank Account')}
                         </h2>
                         <form onSubmit={handleSubmit} className="space-y-4">
                             <div>
-                                <label className="block text-sm font-semibold mb-1">Bank Name *</label>
+                                <label className="block text-sm font-semibold mb-1">{t('Bank Name')} *</label>
                                 <input
                                     type="text"
                                     required
@@ -262,7 +264,7 @@ const BankManagement = () => {
                                 />
                             </div>
                             <div>
-                                <label className="block text-sm font-semibold mb-1">Account Name *</label>
+                                <label className="block text-sm font-semibold mb-1">{t('Account Name')} *</label>
                                 <input
                                     type="text"
                                     required
@@ -272,7 +274,7 @@ const BankManagement = () => {
                                 />
                             </div>
                             <div>
-                                <label className="block text-sm font-semibold mb-1">Account Number *</label>
+                                <label className="block text-sm font-semibold mb-1">{t('Account Number')} *</label>
                                 <input
                                     type="text"
                                     required
@@ -282,7 +284,7 @@ const BankManagement = () => {
                                 />
                             </div>
                             <div>
-                                <label className="block text-sm font-semibold mb-1">Branch Name</label>
+                                <label className="block text-sm font-semibold mb-1">{t('Branch Name')}</label>
                                 <input
                                     type="text"
                                     value={formData.branchName}
@@ -291,7 +293,7 @@ const BankManagement = () => {
                                 />
                             </div>
                             <div>
-                                <label className="block text-sm font-semibold mb-1">SWIFT Code</label>
+                                <label className="block text-sm font-semibold mb-1">{t('SWIFT Code')}</label>
                                 <input
                                     type="text"
                                     value={formData.swiftCode}
@@ -306,7 +308,7 @@ const BankManagement = () => {
                                     checked={formData.isDefault}
                                     onChange={(e) => setFormData({ ...formData, isDefault: e.target.checked })}
                                 />
-                                <label htmlFor="isDefault" className="text-sm font-semibold">Set as default bank</label>
+                                <label htmlFor="isDefault" className="text-sm font-semibold">{t('Set as default bank')}</label>
                             </div>
                             <div className="flex gap-2 justify-end mt-6">
                                 <button
@@ -314,13 +316,13 @@ const BankManagement = () => {
                                     onClick={closeModal}
                                     className="px-4 py-2 border rounded hover:bg-gray-100"
                                 >
-                                    Cancel
+                                    {t('Cancel')}
                                 </button>
                                 <button
                                     type="submit"
                                     className="px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700"
                                 >
-                                    {editingBank ? 'Update' : 'Create'}
+                                    {editingBank ? t('Update') : t('Create')}
                                 </button>
                             </div>
                         </form>

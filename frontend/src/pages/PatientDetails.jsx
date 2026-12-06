@@ -12,11 +12,12 @@ import AppointmentModal from '../components/AppointmentModal';
 import { FaTimes, FaFileMedical, FaPills, FaChevronDown, FaChevronUp, FaHeartbeat, FaNotesMedical, FaProcedures, FaXRay, FaVial, FaUserMd, FaCalendarPlus, FaPlus, FaTrash, FaEdit, FaSearch, FaClock, FaChevronRight, FaFileAlt, FaCheckCircle, FaInfoCircle, FaDollarSign, FaPrint, FaUpload, FaEye, FaDownload, FaStethoscope, FaClipboardList, FaCheck, FaCommentAlt } from 'react-icons/fa';
 import icd11Data from '../data/icd11.json';
 import useHospitalSettings from '../hooks/useHospitalSettings';
+import { useLanguage } from '../context/LanguageContext';
 
-const getNurseFirstName = (fullName) => {
-    if (!fullName) return 'Unknown';
+const getNurseFirstName = (fullName, unknownLabel = 'Unknown') => {
+    if (!fullName) return unknownLabel;
     const parts = fullName.trim().split(/\s+/);
-    if (parts.length === 0) return 'Unknown';
+    if (parts.length === 0) return unknownLabel;
     const firstPartLower = parts[0].toLowerCase().replace(/[^a-z]/g, '');
     const titles = ['nurse', 'matron', 'sister', 'sr', 'mr', 'mrs', 'ms', 'dr', 'doc'];
     if (titles.includes(firstPartLower) && parts.length > 1) {
@@ -55,6 +56,123 @@ const PatientDetails = () => {
     const { user } = useContext(AuthContext);
     const { backendUrl } = useContext(AppContext);
     const { settings: hospitalSettings } = useHospitalSettings();
+    const { language, t } = useLanguage();
+    const dateLocale = language === 'fr' ? 'fr-FR' : 'en-GB';
+
+    const translateGender = (val) => {
+        if (!val) return '';
+        const map = {
+            Male: t('Male'),
+            Female: t('Female'),
+            Other: t('Other'),
+            male: t('Male'),
+            female: t('Female'),
+            other: t('Other')
+        };
+        return map[val] || val;
+    };
+
+    const translateStatus = (val) => {
+        if (!val) return '';
+        const map = {
+            registered: t('Registered'),
+            payment_pending: t('Payment Pending'),
+            in_nursing: t('In Nursing'),
+            with_doctor: t('With Doctor'),
+            awaiting_services: t('Awaiting Services'),
+            in_pharmacy: t('In Pharmacy'),
+            in_lab: t('In Lab'),
+            in_radiology: t('In Radiology'),
+            in_ward: t('In Ward'),
+            in_progress: t('In Progress'),
+            admitted: t('Admitted'),
+            Admitted: t('Admitted'),
+            discharged: t('Discharged'),
+            Discharged: t('Discharged'),
+            completed: t('Completed'),
+            Completed: t('Completed'),
+            cancelled: t('Cancelled'),
+            pending: t('Pending'),
+            Pending: t('Pending'),
+            dispensed: t('Dispensed'),
+            rejected: t('Rejected'),
+            Draft: t('Draft'),
+            Final: t('Final')
+        };
+        return map[val] || val;
+    };
+
+    const translateEncounterType = (val) => {
+        if (!val) return '';
+        const map = {
+            Outpatient: t('Outpatient'),
+            Inpatient: t('Inpatient'),
+            Emergency: t('Emergency'),
+            'ANC Visit': t('ANC Visit'),
+            'Ophthalmology Visit': t('Ophthalmology Visit'),
+            'External Investigation': t('External Investigation'),
+            'Follow-up': t('Follow-up')
+        };
+        return map[val] || val;
+    };
+
+    const translateRole = (val) => {
+        if (!val) return '';
+        const map = {
+            doctor: t('Doctor'),
+            nurse: t('Nurse'),
+            matron: t('Matron'),
+            pharmacist: t('Pharmacist'),
+            receptionist: t('Receptionist'),
+            admin: t('Admin'),
+            lab_technician: t('Lab Technician'),
+            lab_scientist: t('Lab Scientist'),
+            radiologist: t('Radiologist'),
+            cashier: t('Cashier')
+        };
+        return map[val.toLowerCase()] || val;
+    };
+
+    const translateOrderType = (val) => {
+        if (!val) return '';
+        const map = {
+            'Admission order': t('Admission order'),
+            'Discharge order': t('Discharge order'),
+            Others: t('Others')
+        };
+        return map[val] || val;
+    };
+
+    const translateRelationship = (val) => {
+        if (!val) return '';
+        const map = {
+            self: t('Self'),
+            child: t('Child'),
+            spouse: t('Spouse'),
+            mother: t('Mother'),
+            father: t('Father'),
+            other: t('Other')
+        };
+        return map[val.toLowerCase()] || val;
+    };
+
+    const formatDurationText = (dur) => {
+        if (!dur) return '-';
+        if (!isNaN(dur)) {
+            return language === 'fr' ? `${dur} jours` : `${dur} days`;
+        }
+        if (language === 'fr' && typeof dur === 'string') {
+            if (dur === 'As directed') return t('As directed');
+            return dur
+                .replace(/\bdays\b/gi, 'jours')
+                .replace(/\bday\b/gi, 'jour')
+                .replace(/\bweeks\b/gi, 'semaines')
+                .replace(/\bweek\b/gi, 'semaine')
+                .replace(/\bmonths\b/gi, 'mois')
+                .replace(/\bmonth\b/gi, 'mois');
+        }
+        return dur;
+    };
     const [loading, setLoading] = useState(false);
     const [patient, setPatient] = useState(null);
     const [encounter, setEncounter] = useState(null);
@@ -100,14 +218,14 @@ const PatientDetails = () => {
         try {
             const printWindow = window.open("", "_blank");
             if (!printWindow) {
-                alert("Please allow popups for this website to print reports.");
+                alert(t('Please allow popups for this website to print reports.'));
                 return;
             }
 
             const printContent = `
                 <html>
                     <head>
-                        <title>Laboratory Report - ${order.testName}</title>
+                        <title>${t('Laboratory Report')} - ${order.testName}</title>
                         <style>
                             body { font-family: Arial, sans-serif; padding: 40px; max-width: 800px; margin: 0 auto; color: #1a202c; }
                             .header { text-align: center; margin-bottom: 20px; border-bottom: 2px solid #333; padding-bottom: 10px; }
@@ -130,38 +248,38 @@ const PatientDetails = () => {
                     <body>
                         <div class="header">
                             ${systemSettings?.hospitalLogo ? `<img src="${systemSettings.hospitalLogo}" style="height: 150px; max-width: 250px; object-fit: contain; margin-bottom: 0;" />` : ''}
-                            <h1 style="margin: 0 0 5px 0;">${systemSettings?.reportHeader || 'LABORATORY REPORT'}</h1>
+                            <h1 style="margin: 0 0 5px 0;">${systemSettings?.reportHeader || t('LABORATORY REPORT')}</h1>
                             <p style="margin: 5px 0; font-size: 14px;">${systemSettings?.address || ''}</p>
                             <p style="margin: 2px 0; font-size: 12px;">
-                                ${systemSettings?.phone ? `Phone: ${systemSettings.phone}` : ''}
+                                ${systemSettings?.phone ? `${t('Phone')}: ${systemSettings.phone}` : ''}
                                 ${systemSettings?.phone && systemSettings?.email ? ' | ' : ''}
-                                ${systemSettings?.email ? `Email: ${systemSettings.email}` : ''}
+                                ${systemSettings?.email ? `${t('Email')}: ${systemSettings.email}` : ''}
                             </p>
-                            <h2 style="font-size: 20px; border-top: 1px solid #eee; padding-top: 10px; margin-top: 10px;">Laboratory Report</h2>
+                            <h2 style="font-size: 20px; border-top: 1px solid #eee; padding-top: 10px; margin-top: 10px;">${t('Laboratory Report')}</h2>
                         </div>
 
                         <div class="info-grid">
                             <div>
-                                <p><strong>Patient Name:</strong> ${patient?.name}</p>
-                                <p><strong>MRN:</strong> ${patient?.mrn}</p>
-                                <p><strong>Age/Sex:</strong> ${formatAge(patient?.dateOfBirth)} / ${patient?.gender}</p>
+                                <p><strong>${t('Patient Name')}:</strong> ${patient?.name}</p>
+                                <p><strong>${t('MRN')}:</strong> ${patient?.mrn}</p>
+                                <p><strong>${t('Age/Sex')}:</strong> ${formatAge(patient?.dateOfBirth, language)} / ${translateGender(patient?.gender)}</p>
                             </div>
                             <div>
-                                <p><strong>Test Name:</strong> ${order.testName}</p>
-                                <p><strong>Date Ordered:</strong> ${new Date(order.createdAt).toLocaleDateString()}</p>
-                                <p><strong>Ref. Doctor:</strong> ${order.doctor?.name || 'Self'}</p>
+                                <p><strong>${t('Test Name')}:</strong> ${order.testName}</p>
+                                <p><strong>${t('Date Ordered')}:</strong> ${new Date(order.createdAt).toLocaleDateString(dateLocale)}</p>
+                                <p><strong>${t('Ref. Doctor')}:</strong> ${order.doctor?.name || t('Self')}</p>
                             </div>
                         </div>
 
                         ${order.clinicalDetails ? `
                         <div style="margin-bottom: 20px; padding: 10px; background: #f9fafb; border-left: 4px solid #9ca3af; font-style: italic;">
-                            <p style="margin: 0; font-weight: bold; font-style: normal; color: #374151; font-size: 14px;">Clinical Detail:</p>
+                            <p style="margin: 0; font-weight: bold; font-style: normal; color: #374151; font-size: 14px;">${t('Clinical Detail')}:</p>
                             <p style="margin: 5px 0 0 0; font-size: 13px; color: #4b5563;">${order.clinicalDetails}</p>
                         </div>
                         ` : ''}
 
                         <div class="results-section">
-                            <h3>Test Results:</h3>
+                            <h3>${t('Test Results')}:</h3>
                             ${(() => {
                     try {
                         const parsed = JSON.parse(order.result);
@@ -170,11 +288,11 @@ const PatientDetails = () => {
                                             <table style="width: 100%; border-collapse: collapse; margin: 20px 0;">
                                                 <thead>
                                                     <tr style="background: #f3f4f6;">
-                                                        <th style="text-align: left; padding: 12px; border: 1px solid #d1d5db; font-weight: 600;">Parameter</th>
-                                                        <th style="text-align: left; padding: 12px; border: 1px solid #d1d5db; font-weight: 600; width: 120px;">Value</th>
-                                                        <th style="text-align: left; padding: 12px; border: 1px solid #d1d5db; font-weight: 600; width: 100px;">Unit</th>
-                                                        <th style="text-align: left; padding: 12px; border: 1px solid #d1d5db; font-weight: 600; width: 150px;">Normal Range</th>
-                                                        <th style="text-align: center; padding: 12px; border: 1px solid #d1d5db; font-weight: 600; width: 80px;">Status</th>
+                                                        <th style="text-align: left; padding: 12px; border: 1px solid #d1d5db; font-weight: 600;">${t('Parameter')}</th>
+                                                        <th style="text-align: left; padding: 12px; border: 1px solid #d1d5db; font-weight: 600; width: 120px;">${t('Value')}</th>
+                                                        <th style="text-align: left; padding: 12px; border: 1px solid #d1d5db; font-weight: 600; width: 100px;">${t('Unit')}</th>
+                                                        <th style="text-align: left; padding: 12px; border: 1px solid #d1d5db; font-weight: 600; width: 150px;">${t('Normal Range')}</th>
+                                                        <th style="text-align: center; padding: 12px; border: 1px solid #d1d5db; font-weight: 600; width: 80px;">${t('Status')}</th>
                                                     </tr>
                                                 </thead>
                                                 <tbody>
@@ -187,15 +305,15 @@ const PatientDetails = () => {
                                 if (p.value) {
                                     if (rangeS === 'low') {
                                         bgColor = '#fed7aa';
-                                        statusText = 'â†“ LOW';
+                                        statusText = `↓ ${t('LOW')}`;
                                         statusColor = '#9a3412';
                                     } else if (rangeS === 'high') {
                                         bgColor = '#fecaca';
-                                        statusText = 'â†‘ HIGH';
+                                        statusText = `↑ ${t('HIGH')}`;
                                         statusColor = '#991b1b';
                                     } else {
                                         bgColor = '#d1fae5';
-                                        statusText = 'âœ“ Normal';
+                                        statusText = `✓ ${t('Normal')}`;
                                         statusColor = '#065f46';
                                     }
                                 }
@@ -224,9 +342,9 @@ const PatientDetails = () => {
                                 <table style="width: 100%; border-collapse: collapse; margin: 20px 0;">
                                     <thead>
                                         <tr style="background: #f3f4f6;">
-                                            <th style="text-align: left; padding: 12px; border: 1px solid #d1d5db; font-weight: 600;">Parameter</th>
-                                            <th style="text-align: left; padding: 12px; border: 1px solid #d1d5db; font-weight: 600; width: 250px;">Result</th>
-                                            <th style="text-align: left; padding: 12px; border: 1px solid #d1d5db; font-weight: 600; width: 200px;">Normal Range</th>
+                                            <th style="text-align: left; padding: 12px; border: 1px solid #d1d5db; font-weight: 600;">${t('Parameter')}</th>
+                                            <th style="text-align: left; padding: 12px; border: 1px solid #d1d5db; font-weight: 600; width: 250px;">${t('Result')}</th>
+                                            <th style="text-align: left; padding: 12px; border: 1px solid #d1d5db; font-weight: 600; width: 200px;">${t('Normal Range')}</th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -247,45 +365,45 @@ const PatientDetails = () => {
                         </div>
 
                         <div class="signature-section" style="margin-top: 30px; padding-top: 15px; border-top: 2px solid #333;">
-                            <h4 style="margin: 0 0 15px 0; text-transform: uppercase; font-size: 12px; letter-spacing: 1px; color: #374151;">Audit Trail & Signatures</h4>
+                            <h4 style="margin: 0 0 15px 0; text-transform: uppercase; font-size: 12px; letter-spacing: 1px; color: #374151;">${t('Audit Trail & Signatures')}</h4>
                             <div class="signature-grid" style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px;">
                                 ${order.signedBy ? `
                                     <div style="padding: 10px; border: 1px solid #e5e7eb; border-radius: 6px;">
-                                        <p style="margin: 0; font-size: 10px; font-weight: bold; color: #6b7280; text-transform: uppercase;">Performed By</p>
+                                        <p style="margin: 0; font-size: 10px; font-weight: bold; color: #6b7280; text-transform: uppercase;">${t('Performed By')}</p>
                                         <p style="margin: 5px 0 0 0; font-size: 13px; font-weight: 600;">${order.signedBy.name}</p>
-                                        <p style="margin: 2px 0 0 0; font-size: 11px; color: #9ca3af;">${new Date(order.signedAt).toLocaleString()}</p>
+                                        <p style="margin: 2px 0 0 0; font-size: 11px; color: #9ca3af;">${new Date(order.signedAt).toLocaleString(dateLocale)}</p>
                                     </div>
                                 ` : ''}
 
                                 ${order.rejectedBy ? `
                                     <div style="padding: 10px; border: 1px solid #fee2e2; border-radius: 6px; background-color: #fef2f2;">
-                                        <p style="margin: 0; font-size: 10px; font-weight: bold; color: #b91c1c; text-transform: uppercase;">Rejected By</p>
-                                        <p style="margin: 5px 0 0 0; font-size: 13px; font-weight: 600;">${order.rejectedBy.name || 'Lab Scientist'}</p>
-                                        <p style="margin: 2px 0 0 0; font-size: 11px; color: #f87171;">${order.rejectionReason ? `Reason: ${order.rejectionReason}` : ''}</p>
-                                        <p style="margin: 2px 0 0 0; font-size: 11px; color: #f87171;">${new Date(order.rejectedAt).toLocaleString()}</p>
+                                        <p style="margin: 0; font-size: 10px; font-weight: bold; color: #b91c1c; text-transform: uppercase;">${t('Rejected By')}</p>
+                                        <p style="margin: 5px 0 0 0; font-size: 13px; font-weight: 600;">${order.rejectedBy.name || t('Lab Scientist')}</p>
+                                        <p style="margin: 2px 0 0 0; font-size: 11px; color: #f87171;">${order.rejectionReason ? `${t('Reason')}: ${order.rejectionReason}` : ''}</p>
+                                        <p style="margin: 2px 0 0 0; font-size: 11px; color: #f87171;">${new Date(order.rejectedAt).toLocaleString(dateLocale)}</p>
                                     </div>
                                 ` : ''}
 
                                 ${order.lastModifiedBy ? `
                                     <div style="padding: 10px; border: 1px solid #fef3c7; border-radius: 6px; background-color: #fffbeb;">
-                                        <p style="margin: 0; font-size: 10px; font-weight: bold; color: #92400e; text-transform: uppercase;">Last Edited By</p>
+                                        <p style="margin: 0; font-size: 10px; font-weight: bold; color: #92400e; text-transform: uppercase;">${t('Last Edited By')}</p>
                                         <p style="margin: 5px 0 0 0; font-size: 13px; font-weight: 600;">${order.lastModifiedBy.name}</p>
-                                        <p style="margin: 2px 0 0 0; font-size: 11px; color: #d97706;">${new Date(order.lastModifiedAt).toLocaleString()}</p>
+                                        <p style="margin: 2px 0 0 0; font-size: 11px; color: #d97706;">${new Date(order.lastModifiedAt).toLocaleString(dateLocale)}</p>
                                     </div>
                                 ` : ''}
 
                                 ${order.approvedBy ? `
                                     <div style="padding: 10px; border: 1px solid #dcfce7; border-radius: 6px; background-color: #f0fdf4;">
-                                        <p style="margin: 0; font-size: 10px; font-weight: bold; color: #166534; text-transform: uppercase;">Verified & Approved By</p>
+                                        <p style="margin: 0; font-size: 10px; font-weight: bold; color: #166534; text-transform: uppercase;">${t('Verified & Approved By')}</p>
                                         <p style="margin: 5px 0 0 0; font-size: 13px; font-weight: 600;">${order.approvedBy.name}</p>
-                                        <p style="margin: 2px 0 0 0; font-size: 11px; color: #22c55e;">${new Date(order.approvedAt).toLocaleString()}</p>
+                                        <p style="margin: 2px 0 0 0; font-size: 11px; color: #22c55e;">${new Date(order.approvedAt).toLocaleString(dateLocale)}</p>
                                     </div>
                                 ` : ''}
                             </div>
                         </div>
 
                         <div class="footer" style="margin-top: 30px; text-align: center; font-size: 11px; color: #666;">
-                            <p>This is an electronically signed document. No handwritten signature is required.</p>
+                            <p>${t('This is an electronically signed document. No handwritten signature is required.')}</p>
                         </div>
                         <script>
                             window.onload = function() { 
@@ -304,7 +422,7 @@ const PatientDetails = () => {
             printWindow.document.close();
         } catch (err) {
             console.error("Print Error:", err);
-            toast.error("Error generating report: " + err.message);
+            toast.error(language === 'fr' ? `Erreur lors de la génération du rapport : ${err.message}` : `Error generating report: ${err.message}`);
         }
     };
     // State for collapsible clinical notes sections
@@ -614,7 +732,7 @@ const PatientDetails = () => {
     const handleConfirmStopDrug = async () => {
         if (!stopDrugTarget) return;
         if (!stopDrugReason.trim()) {
-            toast.error('Please enter a reason for stopping this medication');
+            toast.error(t('Please enter a reason for stopping this medication'));
             return;
         }
 
@@ -625,14 +743,14 @@ const PatientDetails = () => {
                 { reason: stopDrugReason.trim() },
                 config
             );
-            toast.success('Medication stopped! Reason logged for nurses.');
+            toast.success(t('Medication stopped! Reason logged for nurses.'));
             setShowStopDrugModal(false);
             setStopDrugTarget(null);
             setStopDrugReason('');
             fetchPatient();
         } catch (err) {
             console.error(err);
-            toast.error('Error stopping medication');
+            toast.error(t('Error stopping medication'));
         }
     };
 
@@ -644,11 +762,11 @@ const PatientDetails = () => {
                 {},
                 config
             );
-            toast.success('Medication reactivated!');
+            toast.success(t('Medication reactivated!'));
             fetchPatient();
         } catch (err) {
             console.error(err);
-            toast.error('Error reactivating medication');
+            toast.error(t('Error reactivating medication'));
         }
     };
 
@@ -678,23 +796,26 @@ const PatientDetails = () => {
             setEditingChecklist(null);
             setChecklistForm({ ...emptyChecklistForm, filledBy: user.name || '' });
         } catch (err) {
-            alert(err?.response?.data?.message || 'Failed to save checklist');
+            alert(err?.response?.data?.message || t('Failed to save checklist'));
         }
     };
 
     const printChecklistFromData = (chk) => {
         const printWindow = window.open('', '_blank');
-        if (!printWindow) { alert('Please allow popups to print.'); return; }
-        const radioVal = (val) => val === 'yes' ? '☑ Yes  ☐ No  ☐ N/A' : val === 'no' ? '☐ Yes  ☑ No  ☐ N/A' : val === 'na' ? '☐ Yes  ☐ No  ☑ N/A' : '☐ Yes  ☐ No  ☐ N/A';
-        const rows = (items) => items.map(it => `<tr><td style="padding:6px 10px;border:1px solid #ccc;">${it.label}</td><td style="padding:6px 10px;border:1px solid #ccc;font-family:monospace;">${radioVal(chk[it.key])}</td></tr>`).join('');
-        printWindow.document.write(`<!DOCTYPE html><html><head><title>Anaesthetic Checklist</title><style>body{font-family:Arial,sans-serif;padding:30px;color:#111}h2{text-align:center}table{width:100%;border-collapse:collapse;margin-bottom:20px}th{background:#e8e8e8;padding:8px 10px;border:1px solid #ccc;text-align:left}p{font-size:13px}@media print{}</style></head><body>
-            <h2>Anaesthetic Machine / Medication & Equipment Checklist</h2>
-            <p><strong>Patient:</strong> ${patient?.name || ''} &nbsp;&nbsp; <strong>MRN:</strong> ${patient?.mrn || ''}</p>
-            <p><strong>Filled by:</strong> ${chk.filledBy || ''} &nbsp;&nbsp; <strong>Date:</strong> ${chk.filledAt ? new Date(chk.filledAt).toLocaleString() : 'N/A'}</p>
-            <h3>Section 1: Anaesthetic Machine</h3>
-            <table><thead><tr><th>Item</th><th>Response</th></tr></thead><tbody>${rows(anaestheticMachineItems)}</tbody></table>
-            <h3>Section 2: Medications / Equipment</h3>
-            <table><thead><tr><th>Item</th><th>Response</th></tr></thead><tbody>${rows(medicationsEquipmentItems)}</tbody></table>
+        if (!printWindow) { alert(t('Please allow popups to print.')); return; }
+        const yesL = t('Yes');
+        const noL = t('No');
+        const naL = t('N/A');
+        const radioVal = (val) => val === 'yes' ? `☑ ${yesL}  ☐ ${noL}  ☐ ${naL}` : val === 'no' ? `☐ ${yesL}  ☑ ${noL}  ☐ ${naL}` : val === 'na' ? `☐ ${yesL}  ☐ ${noL}  ☑ ${naL}` : `☐ ${yesL}  ☐ ${noL}  ☐ ${naL}`;
+        const rows = (items) => items.map(it => `<tr><td style="padding:6px 10px;border:1px solid #ccc;">${t(it.label)}</td><td style="padding:6px 10px;border:1px solid #ccc;font-family:monospace;">${radioVal(chk[it.key])}</td></tr>`).join('');
+        printWindow.document.write(`<!DOCTYPE html><html><head><title>${t('Anaesthetic Checklist')}</title><style>body{font-family:Arial,sans-serif;padding:30px;color:#111}h2{text-align:center}table{width:100%;border-collapse:collapse;margin-bottom:20px}th{background:#e8e8e8;padding:8px 10px;border:1px solid #ccc;text-align:left}p{font-size:13px}@media print{}</style></head><body>
+            <h2>${t('Anaesthetic Machine / Medication & Equipment Checklist')}</h2>
+            <p><strong>${t('Patient')}:</strong> ${patient?.name || ''} &nbsp;&nbsp; <strong>${t('MRN')}:</strong> ${patient?.mrn || ''}</p>
+            <p><strong>${t('Filled by')}:</strong> ${chk.filledBy || ''} &nbsp;&nbsp; <strong>${t('Date')}:</strong> ${chk.filledAt ? new Date(chk.filledAt).toLocaleString(dateLocale) : t('N/A')}</p>
+            <h3>${t('Section 1: Anaesthetic Machine')}</h3>
+            <table><thead><tr><th>${t('Item')}</th><th>${t('Response')}</th></tr></thead><tbody>${rows(anaestheticMachineItems)}</tbody></table>
+            <h3>${t('Section 2: Medications / Equipment')}</h3>
+            <table><thead><tr><th>${t('Item')}</th><th>${t('Response')}</th></tr></thead><tbody>${rows(medicationsEquipmentItems)}</tbody></table>
             <script>window.onload=()=>{window.print();}<\/script></body></html>`);
         printWindow.document.close();
     };
@@ -732,35 +853,35 @@ const PatientDetails = () => {
             setEditingPreAnaesthesiaChecklist(null);
             setPreAnaesthesiaForm({ ...emptyPreAnaesthesiaForm, filledBy: user.name || '' });
         } catch (err) {
-            alert(err?.response?.data?.message || 'Failed to save pre-anaesthesia checklist');
+            alert(err?.response?.data?.message || t('Failed to save pre-anaesthesia checklist'));
         }
     };
 
     const printPreAnaesthesiaChecklist = (chk) => {
         const printWindow = window.open('', '_blank');
-        if (!printWindow) { alert('Please allow popups to print.'); return; }
-        const selVal = (val) => val === 'yes' ? 'Yes' : val === 'no' ? 'No' : val || 'N/A';
-        const row = (label, val) => `<tr><td style="padding:6px 10px;border:1px solid #ccc;font-weight:bold;width:50%;">${label}</td><td style="padding:6px 10px;border:1px solid #ccc;">${val || 'N/A'}</td></tr>`;
-        printWindow.document.write(`<!DOCTYPE html><html><head><title>Pre-Anaesthesia Checklist</title><style>body{font-family:Arial,sans-serif;padding:30px;color:#111}h2{text-align:center}table{width:100%;border-collapse:collapse;margin-bottom:20px}@media print{}</style></head><body>
-            <h2>Pre-Anaesthesia Checklist</h2>
-            <p><strong>Patient:</strong> ${chk.firstName || ''} ${chk.lastName || ''} &nbsp;&nbsp; <strong>MRN:</strong> ${chk.patientMRN || ''}</p>
-            <p><strong>Filled by:</strong> ${chk.filledBy || ''} &nbsp;&nbsp; <strong>Date:</strong> ${chk.filledAt ? new Date(chk.filledAt).toLocaleString() : 'N/A'}</p>
+        if (!printWindow) { alert(t('Please allow popups to print.')); return; }
+        const selVal = (val) => val === 'yes' ? t('Yes') : val === 'no' ? t('No') : val || t('N/A');
+        const row = (label, val) => `<tr><td style="padding:6px 10px;border:1px solid #ccc;font-weight:bold;width:50%;">${label}</td><td style="padding:6px 10px;border:1px solid #ccc;">${val || t('N/A')}</td></tr>`;
+        printWindow.document.write(`<!DOCTYPE html><html><head><title>${t('Pre-Anaesthesia Checklist')}</title><style>body{font-family:Arial,sans-serif;padding:30px;color:#111}h2{text-align:center}table{width:100%;border-collapse:collapse;margin-bottom:20px}@media print{}</style></head><body>
+            <h2>${t('Pre-Anaesthesia Checklist')}</h2>
+            <p><strong>${t('Patient')}:</strong> ${chk.firstName || ''} ${chk.lastName || ''} &nbsp;&nbsp; <strong>${t('MRN')}:</strong> ${chk.patientMRN || ''}</p>
+            <p><strong>${t('Filled by')}:</strong> ${chk.filledBy || ''} &nbsp;&nbsp; <strong>${t('Date')}:</strong> ${chk.filledAt ? new Date(chk.filledAt).toLocaleString(dateLocale) : t('N/A')}</p>
             <table>
-                ${row('Has anything significant been identified in the history and/or clinical examination?', selVal(chk.historyClinicalExamSignificant))}
-                ${row('If yes, explain exactly what was identified', chk.historyClinicalExamDetails)}
-                ${row('Do any abnormalities warrant further investigation?', selVal(chk.abnormalitiesWarrantInvestigation))}
-                ${row('If yes, which specific investigations need to be requested?', chk.specificInvestigationsDetails)}
-                ${row('Can any abnormalities be stabilised prior to anaesthesia?', selVal(chk.abnormalitiesCanBeStabilised))}
-                ${row('What complications are anticipated during anaesthesia?', chk.anticipatedComplications)}
-                ${row('How can these complications be managed?', chk.complicationManagement)}
-                ${row('Would the patient benefit from premedication?', selVal(chk.premedication))}
-                ${row('How will any pain associated with the procedure be managed?', chk.painManagement)}
-                ${row('How will anaesthesia be induced & maintained?', chk.anaesthesiaInductionMaintenance)}
-                ${row('How will the patient be monitored?', chk.patientMonitoring)}
-                ${row("How will the patient's body temperature be maintained?", chk.bodyTemperatureMaintenance)}
-                ${row('How will the patient be managed in the post-anaesthetic period?', chk.postAnaestheticManagement)}
-                ${row('Are the required facilities, personnel & medications available?', selVal(chk.facilitiesAvailable))}
-                ${row('If not, list what/who is currently unavailable', chk.unavailableResourcesDetails)}
+                ${row(t('Has anything significant been identified in the history and/or clinical examination?'), selVal(chk.historyClinicalExamSignificant))}
+                ${row(t('If yes, explain exactly what was identified'), chk.historyClinicalExamDetails)}
+                ${row(t('Do any abnormalities warrant further investigation?'), selVal(chk.abnormalitiesWarrantInvestigation))}
+                ${row(t('If yes, which specific investigations need to be requested?'), chk.specificInvestigationsDetails)}
+                ${row(t('Can any abnormalities be stabilised prior to anaesthesia?'), selVal(chk.abnormalitiesCanBeStabilised))}
+                ${row(t('What complications are anticipated during anaesthesia?'), chk.anticipatedComplications)}
+                ${row(t('How can these complications be managed?'), chk.complicationManagement)}
+                ${row(t('Would the patient benefit from premedication?'), selVal(chk.premedication))}
+                ${row(t('How will any pain associated with the procedure be managed?'), chk.painManagement)}
+                ${row(t('How will anaesthesia be induced & maintained?'), chk.anaesthesiaInductionMaintenance)}
+                ${row(t('How will the patient be monitored?'), chk.patientMonitoring)}
+                ${row(t("How will the patient's body temperature be maintained?"), chk.bodyTemperatureMaintenance)}
+                ${row(t('How will the patient be managed in the post-anaesthetic period?'), chk.postAnaestheticManagement)}
+                ${row(t('Are the required facilities, personnel & medications available?'), selVal(chk.facilitiesAvailable))}
+                ${row(t('If not, list what/who is currently unavailable'), chk.unavailableResourcesDetails)}
             </table>
             <script>window.onload=()=>{window.print();}<\/script></body></html>`);
         printWindow.document.close();
@@ -799,54 +920,55 @@ const PatientDetails = () => {
             setEditingPostoperativeHandoverChecklist(null);
             setPostoperativeHandoverForm({ ...emptyPostoperativeHandoverForm, filledBy: user.name || '' });
         } catch (err) {
-            alert(err?.response?.data?.message || 'Failed to save postoperative handover checklist');
+            alert(err?.response?.data?.message || t('Failed to save postoperative handover checklist'));
         }
     };
 
     const printPostoperativeHandoverChecklist = (chk) => {
         const printWindow = window.open('', '_blank');
-        if (!printWindow) { alert('Please allow popups to print.'); return; }
-        const row = (label, val) => `<tr><td style="padding:6px 10px;border:1px solid #ccc;font-weight:bold;width:50%;">${label}</td><td style="padding:6px 10px;border:1px solid #ccc;">${val || 'N/A'}</td></tr>`;
-        printWindow.document.write(`<!DOCTYPE html><html><head><title>Postoperative Handover Checklist</title><style>body{font-family:Arial,sans-serif;padding:30px;color:#111}h2{text-align:center}table{width:100%;border-collapse:collapse;margin-bottom:20px}@media print{}</style></head><body>
-            <h2>Postoperative Handover Checklist</h2>
-            <p><strong>Patient Name:</strong> ${chk.firstName || ''} ${chk.lastName || ''} &nbsp;&nbsp; <strong>Patient No:</strong> ${chk.patientNumber || 'N/A'} &nbsp;&nbsp; <strong>Age:</strong> ${chk.age || 'N/A'}</p>
-            <p><strong>Filled by:</strong> ${chk.filledBy || ''} &nbsp;&nbsp; <strong>Date:</strong> ${chk.filledAt ? new Date(chk.filledAt).toLocaleString() : 'N/A'}</p>
+        if (!printWindow) { alert(t('Please allow popups to print.')); return; }
+        const yesNoVal = (val) => val === 'yes' ? t('Yes') : val === 'no' ? t('No') : val;
+        const row = (label, val) => `<tr><td style="padding:6px 10px;border:1px solid #ccc;font-weight:bold;width:50%;">${label}</td><td style="padding:6px 10px;border:1px solid #ccc;">${val || t('N/A')}</td></tr>`;
+        printWindow.document.write(`<!DOCTYPE html><html><head><title>${t('Postoperative Handover Checklist')}</title><style>body{font-family:Arial,sans-serif;padding:30px;color:#111}h2{text-align:center}table{width:100%;border-collapse:collapse;margin-bottom:20px}@media print{}</style></head><body>
+            <h2>${t('Postoperative Handover Checklist')}</h2>
+            <p><strong>${t('Patient Name')}:</strong> ${chk.firstName || ''} ${chk.lastName || ''} &nbsp;&nbsp; <strong>${t('Patient No')}:</strong> ${chk.patientNumber || t('N/A')} &nbsp;&nbsp; <strong>${t('Age')}:</strong> ${chk.age || t('N/A')}</p>
+            <p><strong>${t('Filled by')}:</strong> ${chk.filledBy || ''} &nbsp;&nbsp; <strong>${t('Date')}:</strong> ${chk.filledAt ? new Date(chk.filledAt).toLocaleString(dateLocale) : t('N/A')}</p>
             
-            <h3>1. Patient Specific Information</h3>
+            <h3>${t('1. Patient Specific Information')}</h3>
             <table>
-                ${row('Allergy Status', chk.allergyStatus)}
-                ${row('Diagnosis', chk.diagnosis)}
-                ${row('Procedure', chk.procedure)}
-                ${row('Current Patient Status (Select)', chk.currentPatientStatusSelect)}
-                ${row('Current Patient Status (Details)', chk.currentPatientStatusDetails)}
-                ${row('Has the zonal/ward nurse recorded the vital signs of the patient in the EMR?', chk.vitalsRecordedInEmr)}
+                ${row(t('Allergy Status'), chk.allergyStatus)}
+                ${row(t('Diagnosis'), chk.diagnosis)}
+                ${row(t('Procedure'), chk.procedure)}
+                ${row(t('Current Patient Status (Select)'), chk.currentPatientStatusSelect ? t(chk.currentPatientStatusSelect) : '')}
+                ${row(t('Current Patient Status (Details)'), chk.currentPatientStatusDetails)}
+                ${row(t('Has the zonal/ward nurse recorded the vital signs of the patient in the EMR?'), yesNoVal(chk.vitalsRecordedInEmr))}
             </table>
 
-            <h3>2. Anaesthetic Information</h3>
+            <h3>${t('2. Anaesthetic Information')}</h3>
             <table>
-                ${row('Anaesthesia Type', chk.anaesthesiaType)}
-                ${row('Intraoperative anaesthetic course and any complications', chk.intraoperativeAnaestheticCourse)}
-                ${row('Is a postoperative blood transfusion required?', chk.postoperativeBloodTransfusionRequired)}
-                ${row('Medications given in theatre', chk.medicationsGivenInTheatre)}
-                ${row('Plan for monitoring (Vitals parameter range and action)', chk.planForMonitoring)}
-                ${row('Plan for intravenous fluids', chk.planForIntravenousFluids)}
-                ${row('Plan for pain relief', chk.planForPainRelief)}
-                ${row('Plan for lines, eg- central venous, arterial', chk.planForLines)}
-                ${row('Any postoperative investigations required?', chk.postoperativeInvestigationsRequired)}
+                ${row(t('Anaesthesia Type'), chk.anaesthesiaType ? t(chk.anaesthesiaType) : '')}
+                ${row(t('Intraoperative anaesthetic course and any complications'), chk.intraoperativeAnaestheticCourse)}
+                ${row(t('Is a postoperative blood transfusion required?'), chk.postoperativeBloodTransfusionRequired)}
+                ${row(t('Medications given in theatre'), chk.medicationsGivenInTheatre)}
+                ${row(t('Plan for monitoring (Vitals parameter range and action)'), chk.planForMonitoring)}
+                ${row(t('Plan for intravenous fluids'), chk.planForIntravenousFluids)}
+                ${row(t('Plan for pain relief'), chk.planForPainRelief)}
+                ${row(t('Plan for lines, eg- central venous, arterial'), chk.planForLines)}
+                ${row(t('Any postoperative investigations required?'), chk.postoperativeInvestigationsRequired)}
             </table>
 
-            <h3>3. Surgical Information</h3>
+            <h3>${t('3. Surgical Information')}</h3>
             <table>
-                ${row('Consultant Surgeon', chk.consultantSurgeon)}
-                ${row('Duration of Surgery', chk.durationOfSurgery)}
-                ${row('Intraoperative surgical course and any complications', chk.intraoperativeSurgicalCourse)}
-                ${row('How much blood was lost (if any)? Any blood transfusions during surgery? If so, how many pints?', chk.bloodLossTransfusions)}
-                ${row('Plan for nasogastric tube/feeding', chk.planForNasogastricTube)}
-                ${row('DVT prophylaxis plan', chk.dvtProphylaxisPlan)}
-                ${row('Antibiotic plan', chk.antibioticPlan)}
-                ${row('Consultant Anaesthesiologist', `${chk.consultantAnaesthesiologistFirstName || ''} ${chk.consultantAnaesthesiologistLastName || ''}`.trim())}
-                ${row('Nurse Anaesthetist', `${chk.nurseAnaesthetistFirstName || ''} ${chk.nurseAnaesthetistLastName || ''}`.trim())}
-                ${row('Zonal/Ward Nurse', `${chk.zonalWardNurseFirstName || ''} ${chk.zonalWardNurseLastName || ''}`.trim())}
+                ${row(t('Consultant Surgeon'), chk.consultantSurgeon)}
+                ${row(t('Duration of Surgery'), chk.durationOfSurgery)}
+                ${row(t('Intraoperative surgical course and any complications'), chk.intraoperativeSurgicalCourse)}
+                ${row(t('How much blood was lost (if any)? Any blood transfusions during surgery? If so, how many pints?'), chk.bloodLossTransfusions)}
+                ${row(t('Plan for nasogastric tube/feeding'), chk.planForNasogastricTube)}
+                ${row(t('DVT prophylaxis plan'), chk.dvtProphylaxisPlan)}
+                ${row(t('Antibiotic plan'), chk.antibioticPlan)}
+                ${row(t('Consultant Anaesthesiologist'), `${chk.consultantAnaesthesiologistFirstName || ''} ${chk.consultantAnaesthesiologistLastName || ''}`.trim())}
+                ${row(t('Nurse Anaesthetist'), `${chk.nurseAnaesthetistFirstName || ''} ${chk.nurseAnaesthetistLastName || ''}`.trim())}
+                ${row(t('Zonal/Ward Nurse'), `${chk.zonalWardNurseFirstName || ''} ${chk.zonalWardNurseLastName || ''}`.trim())}
             </table>
             <script>window.onload=()=>{window.print();}<\/script></body></html>`);
         printWindow.document.close();
@@ -1001,19 +1123,19 @@ const PatientDetails = () => {
     const handleSaveOrderTask = async (e) => {
         e.preventDefault();
         if (!orderType) {
-            toast.error('Please select an order type');
+            toast.error(t('Please select an order type'));
             return;
         }
         if (orderType === 'Others' && !customOrderTask.trim()) {
-            toast.error('Please specify the order task');
+            toast.error(t('Please specify the order task'));
             return;
         }
         if (orderType === 'Admission order' && !expectedDischargeDate) {
-            toast.error('Please select expected date of discharge');
+            toast.error(t('Please select expected date of discharge'));
             return;
         }
         if (!orderInstructions.trim()) {
-            toast.error('Please enter instructions for the nurse');
+            toast.error(t('Please enter instructions for the nurse'));
             return;
         }
 
@@ -1034,14 +1156,14 @@ const PatientDetails = () => {
                     payload,
                     config
                 );
-                toast.success('Order task updated successfully!');
+                toast.success(t('Order task updated successfully!'));
             } else {
                 response = await axios.post(
                     `${backendUrl}/api/visits/${encounter._id}/order-tasks`,
                     payload,
                     config
                 );
-                toast.success('Order task created successfully!');
+                toast.success(t('Order task created successfully!'));
             }
 
             setEncounter(response.data);
@@ -1053,7 +1175,7 @@ const PatientDetails = () => {
             setOrderInstructions('');
         } catch (err) {
             console.error('Error saving order task:', err);
-            toast.error(err.response?.data?.message || 'Failed to save order task');
+            toast.error(err.response?.data?.message || t('Failed to save order task'));
         } finally {
             setSubmittingOrderTask(false);
         }
@@ -1061,7 +1183,7 @@ const PatientDetails = () => {
 
     const handleRecordDrugAdmin = async () => {
         if (!adminForm.prescriptionId || !adminForm.medicineName) {
-            toast.error('Missing prescription info for administration');
+            toast.error(t('Missing prescription info for administration'));
             return;
         }
 
@@ -1079,12 +1201,12 @@ const PatientDetails = () => {
             };
 
             await axios.post(`${backendUrl}/api/drug-administration`, payload, config);
-            toast.success(`Administered ${adminForm.medicineName} recorded successfully!`);
+            toast.success(language === 'fr' ? `Administration de ${adminForm.medicineName} enregistrée avec succès !` : `Administered ${adminForm.medicineName} recorded successfully!`);
             setShowDrugAdminModal(false);
             fetchDrugAdministrationData(encounter._id);
         } catch (err) {
             console.error('Error recording administration:', err);
-            toast.error(err.response?.data?.message || 'Failed to record drug administration');
+            toast.error(err.response?.data?.message || t('Failed to record drug administration'));
         }
     };
 
@@ -1097,14 +1219,14 @@ const PatientDetails = () => {
                 { status: newStatus, nurseComment },
                 config
             );
-            toast.success(`Order task marked as ${newStatus.toLowerCase()}`);
+            toast.success(language === 'fr' ? `Tâche marquée comme ${translateStatus(newStatus).toLowerCase()}` : `Order task marked as ${newStatus.toLowerCase()}`);
             setEncounter(response.data);
             setShowCompleteTaskModal(false);
             setTaskToComplete(null);
             setNurseTaskComment('');
         } catch (err) {
             console.error('Error updating order task status:', err);
-            toast.error(err.response?.data?.message || 'Failed to update order task status');
+            toast.error(err.response?.data?.message || t('Failed to update order task status'));
         } finally {
             setLoading(false);
         }
@@ -1375,7 +1497,7 @@ const PatientDetails = () => {
             }
         } catch (error) {
             console.error(error);
-            toast.error('Error fetching patient');
+            toast.error(t('Error fetching patient'));
         } finally {
             setLoading(false);
         }
@@ -1435,7 +1557,7 @@ const PatientDetails = () => {
 
         } catch (error) {
             console.error('Error fetching encounter details', error);
-            toast.error('Error fetching data');
+            toast.error(t('Error fetching data'));
         }
     };
 
@@ -1471,7 +1593,7 @@ const PatientDetails = () => {
             await fetchEncounterDetails(visit._id, config);
         } catch (error) {
             console.error(error);
-            toast.error('Error loading encounter details');
+            toast.error(t('Error loading encounter details'));
         } finally {
             setLoading(false);
         }
@@ -1573,7 +1695,7 @@ const PatientDetails = () => {
             setWards(data);
         } catch (error) {
             console.error('Error fetching wards:', error);
-            toast.error('Error fetching wards');
+            toast.error(t('Error fetching wards'));
         }
     };
 
@@ -1687,7 +1809,7 @@ const PatientDetails = () => {
             const formData = new FormData();
 
             if (consentTab === 'upload' && !consentFile && !consentForm.uploadedFile) {
-                toast.error('Please select a PDF or image file to upload.');
+                toast.error(t('Please select a PDF or image file to upload.'));
                 setLoading(false);
                 return;
             }
@@ -1714,33 +1836,28 @@ const PatientDetails = () => {
             setConsents(data.consents || []);
             setShowConsentModal(false);
             setConsentActiveNote(null);
-            toast.success('Consent saved successfully');
+            toast.success(t('Consent saved successfully'));
         } catch (error) {
-            toast.error(error.response?.data?.message || 'Error saving consent');
+            toast.error(error.response?.data?.message || t('Error saving consent'));
         } finally {
             setLoading(false);
         }
     };
 
-    const handlePrintConsent = () => {
-        const printWindow = window.open('', '_blank');
-        if (!printWindow) {
-            alert('Please allow popups for this website to print.');
-            return;
-        }
-
+    const buildConsentPrintHtml = (consentObj) => {
         const logoHtml = hospitalSettings?.hospitalLogo
             ? `<img src="${hospitalSettings.hospitalLogo.startsWith('data:') || hospitalSettings.hospitalLogo.startsWith('http') ? hospitalSettings.hospitalLogo : `${backendUrl}/uploads/${hospitalSettings.hospitalLogo}`}" alt="Logo" style="max-height: 80px; max-width: 150px; object-fit: contain; display: block; margin: 0 auto 10px;" />`
             : '';
 
         const phoneHtml = hospitalSettings?.phone
-            ? `<p>Phone: ${hospitalSettings.phone} ${hospitalSettings.email ? ` | Email: ${hospitalSettings.email}` : ''}</p>`
+            ? `<p>${t('Phone')}: ${hospitalSettings.phone} ${hospitalSettings.email ? ` | ${t('Email')}: ${hospitalSettings.email}` : ''}</p>`
             : '';
 
-        printWindow.document.write(`
+        const isFr = language === 'fr';
+        return `
             <html>
                 <head>
-                    <title>Consent Form - ${patient?.name || ''}</title>
+                    <title>${t('Consent Form')} - ${patient?.name || ''}</title>
                     <style>
                         @page {
                             size: A4;
@@ -1764,85 +1881,85 @@ const PatientDetails = () => {
                 <body>
                     <div class="header">
                         ${logoHtml}
-                        <h1>${hospitalSettings?.reportHeader || 'HOSPITAL CONSENT'}</h1>
+                        <h1>${hospitalSettings?.reportHeader || t('HOSPITAL CONSENT')}</h1>
                         <p>${hospitalSettings?.address || ''}</p>
                         ${phoneHtml}
                     </div>
-                    <div class="title">Consent for Surgery/Procedures</div>
+                    <div class="title">${t('Consent for Surgery/Procedures')}</div>
                     
                     <div class="paragraph">
-                        I, <span class="line-fill" style="min-width: 300px;">${consentForm.patientName || '______________________________________'}</span> (Full names of the patient, surname first),
+                        ${isFr ? 'Je soussigné(e),' : 'I,'} <span class="line-fill" style="min-width: 300px;">${consentObj.patientName || '______________________________________'}</span> ${isFr ? '(Nom complet du patient, nom de famille en premier),' : '(Full names of the patient, surname first),'}
                     </div>
                     <div class="paragraph">
-                        of <span class="line-fill" style="min-width: 450px;">${consentForm.patientAddress || '______________________________________'}</span> (Full address of the Patient not P.O.Box),
+                        ${isFr ? 'résidant à' : 'of'} <span class="line-fill" style="min-width: 450px;">${consentObj.patientAddress || '______________________________________'}</span> ${isFr ? '(Adresse complète du patient, hors boîte postale),' : '(Full address of the Patient not P.O.Box),'}
                     </div>
                     <div class="paragraph">
-                        Hereby, after detailed explanation of the risks and benefits to me by
+                        ${isFr ? 'Par la présente, après explication détaillée des risques et bénéfices par' : 'Hereby, after detailed explanation of the risks and benefits to me by'}
                     </div>
                     <div class="paragraph">
-                        Dr. <span class="line-fill" style="min-width: 300px;">${consentForm.physicianName || '______________________________________'}</span> (Full names of the physician, surname first),
+                        ${t('Dr.')} <span class="line-fill" style="min-width: 300px;">${consentObj.physicianName || '______________________________________'}</span> ${isFr ? '(Nom complet du médecin, nom de famille en premier),' : '(Full names of the physician, surname first),'}
                     </div>
                     <div class="paragraph">
-                        Willingly consent to the procedure of <span class="line-fill" style="min-width: 300px;">${consentForm.procedureName || '______________________________________'}</span> 
-                        on <span class="line-fill" style="min-width: 150px;">${consentForm.consentDate ? new Date(consentForm.consentDate).toLocaleDateString() : '__________________'}</span>.
+                        ${isFr ? 'Consens volontairement à l’intervention suivante :' : 'Willingly consent to the procedure of'} <span class="line-fill" style="min-width: 300px;">${consentObj.procedureName || '______________________________________'}</span> 
+                        ${isFr ? 'le' : 'on'} <span class="line-fill" style="min-width: 150px;">${consentObj.consentDate ? new Date(consentObj.consentDate).toLocaleDateString(dateLocale) : '__________________'}</span>.
                     </div>
                     <div class="paragraph">
-                        Relationship to Patient: <span class="line-fill" style="min-width: 250px;">${consentForm.relationship || '__________________'}</span>.
+                        ${t('Relationship to Patient')}: <span class="line-fill" style="min-width: 250px;">${consentObj.relationship ? translateRelationship(consentObj.relationship) : '__________________'}</span>.
                     </div>
                     
                     <div class="paragraph" style="margin-top: 25px;">
-                        I affirm that I clearly understand the language of presentation. The option to think over the procedure for a period before assenting was also presented to me.
+                        ${t('I affirm that I clearly understand the language of presentation. The option to think over the procedure for a period before assenting was also presented to me.')}
                     </div>
                     
                     <div class="paragraph">
-                        <strong>I further affirm:</strong>
+                        <strong>${t('I further affirm:')}</strong>
                         <ul style="margin-top: 5px; padding-left: 20px;">
-                            <li>That explanation about this Surgery/procedure was first given to me at presentation date <span class="line-fill" style="min-width: 150px;">${consentForm.explanationDate ? new Date(consentForm.explanationDate).toLocaleDateString() : '_______________'}</span></li>
-                            <li>That the extent of the procedure and mode of Anaesthesia are left to the discretion of the Physician, including the use of blood and/or its product.</li>
-                            <li>That any additional surgery or procedure to that described above will only be carried out if necessary and in my best interest and can be justified for medical reasons.</li>
-                            <li>I understand that an assurance has not been given that the operation will be performed by a particular surgeon.</li>
+                            <li>${isFr ? 'Que les explications concernant cette chirurgie/intervention m’ont été fournies pour la première fois à la date de présentation du' : 'That explanation about this Surgery/procedure was first given to me at presentation date'} <span class="line-fill" style="min-width: 150px;">${consentObj.explanationDate ? new Date(consentObj.explanationDate).toLocaleDateString(dateLocale) : '_______________'}</span></li>
+                            <li>${t('That the extent of the procedure and mode of Anaesthesia are left to the discretion of the Physician, including the use of blood and/or its product.')}</li>
+                            <li>${t('That any additional surgery or procedure to that described above will only be carried out if necessary and in my best interest and can be justified for medical reasons.')}</li>
+                            <li>${t('I understand that an assurance has not been given that the operation will be performed by a particular surgeon.')}</li>
                         </ul>
                     </div>
 
                     <div class="grid-signatures">
                         <div class="signature-box">
-                            <strong>Name and Signature of Patient:</strong><br/>
-                            Name: ${consentForm.patientSignatureName || '______________________'}<br/>
-                            Date: ${consentForm.patientSignatureDate ? new Date(consentForm.patientSignatureDate).toLocaleDateString() : '__________'}
+                            <strong>${t('Name and Signature of Patient:')}</strong><br/>
+                            ${t('Name')}: ${consentObj.patientSignatureName || '______________________'}<br/>
+                            ${t('Date')}: ${consentObj.patientSignatureDate ? new Date(consentObj.patientSignatureDate).toLocaleDateString(dateLocale) : '__________'}
                         </div>
                         <div class="signature-box">
-                            <strong>Name and Signature of Surgeon:</strong><br/>
-                            Name: ${consentForm.surgeonSignatureName || '______________________'}<br/>
-                            Date: ${consentForm.surgeonSignatureDate ? new Date(consentForm.surgeonSignatureDate).toLocaleDateString() : '__________'}
+                            <strong>${t('Name and Signature of Surgeon:')}</strong><br/>
+                            ${t('Name')}: ${consentObj.surgeonSignatureName || '______________________'}<br/>
+                            ${t('Date')}: ${consentObj.surgeonSignatureDate ? new Date(consentObj.surgeonSignatureDate).toLocaleDateString(dateLocale) : '__________'}
                         </div>
                         <div class="signature-box">
-                            <strong>Name and Signature of Guardian/Witness:</strong><br/>
-                            Name: ${consentForm.guardianSignatureName || '______________________'}<br/>
-                            Relationship: ${consentForm.relationshipWithPatient || '______________________'}<br/>
-                            Date: ${consentForm.guardianSignatureDate ? new Date(consentForm.guardianSignatureDate).toLocaleDateString() : '__________'}
+                            <strong>${t('Name and Signature of Guardian/Witness:')}</strong><br/>
+                            ${t('Name')}: ${consentObj.guardianSignatureName || '______________________'}<br/>
+                            ${t('Relationship')}: ${consentObj.relationshipWithPatient || '______________________'}<br/>
+                            ${t('Date')}: ${consentObj.guardianSignatureDate ? new Date(consentObj.guardianSignatureDate).toLocaleDateString(dateLocale) : '__________'}
                         </div>
                         <div class="signature-box">
-                            <strong>Name and Signature of Anaesthetist:</strong><br/>
-                            Name: ${consentForm.anaesthetistSignatureName || '______________________'}<br/>
-                            Date: ${consentForm.anaesthetistSignatureDate ? new Date(consentForm.anaesthetistSignatureDate).toLocaleDateString() : '__________'}
+                            <strong>${t('Name and Signature of Anaesthetist:')}</strong><br/>
+                            ${t('Name')}: ${consentObj.anaesthetistSignatureName || '______________________'}<br/>
+                            ${t('Date')}: ${consentObj.anaesthetistSignatureDate ? new Date(consentObj.anaesthetistSignatureDate).toLocaleDateString(dateLocale) : '__________'}
                         </div>
                     </div>
 
                     <div class="grid-signatures" style="margin-top: 30px;">
                         <div class="signature-box">
-                            <strong>Thumb print of Patient:</strong><br/>
-                            Confirm: ${consentForm.patientThumbprint ? 'Yes' : '______________________'}<br/>
-                            Date: ${consentForm.patientThumbprintDate ? new Date(consentForm.patientThumbprintDate).toLocaleDateString() : '__________'}
+                            <strong>${t('Thumb print of Patient:')}</strong><br/>
+                            ${t('Confirm')}: ${consentObj.patientThumbprint ? t('Yes') : '______________________'}<br/>
+                            ${t('Date')}: ${consentObj.patientThumbprintDate ? new Date(consentObj.patientThumbprintDate).toLocaleDateString(dateLocale) : '__________'}
                         </div>
                         <div class="signature-box">
-                            <strong>Thumb print of Witness/Guardian:</strong><br/>
-                            Confirm: ${consentForm.witnessThumbprint ? 'Yes' : '______________________'}<br/>
-                            Date: ${consentForm.witnessThumbprintDate ? new Date(consentForm.witnessThumbprintDate).toLocaleDateString() : '__________'}
+                            <strong>${t('Thumb print of Witness/Guardian:')}</strong><br/>
+                            ${t('Confirm')}: ${consentObj.witnessThumbprint ? t('Yes') : '______________________'}<br/>
+                            ${t('Date')}: ${consentObj.witnessThumbprintDate ? new Date(consentObj.witnessThumbprintDate).toLocaleDateString(dateLocale) : '__________'}
                         </div>
                     </div>
 
                     <div class="footer">
-                        Generated by ${user.name} on ${new Date().toLocaleString()} | EMR Consent Registry
+                        ${isFr ? `Généré par ${user.name} le ${new Date().toLocaleString(dateLocale)} | Registre des consentements DMI` : `Generated by ${user.name} on ${new Date().toLocaleString(dateLocale)} | EMR Consent Registry`}
                     </div>
                     
                     <script>
@@ -1852,147 +1969,32 @@ const PatientDetails = () => {
                     </script>
                 </body>
             </html>
-        `);
+        `;
+    };
+
+    const handlePrintConsent = () => {
+        const printWindow = window.open('', '_blank');
+        if (!printWindow) {
+            alert(t('Please allow popups for this website to print.'));
+            return;
+        }
+        printWindow.document.write(buildConsentPrintHtml(consentForm));
         printWindow.document.close();
     };
 
     const printConsentFromData = (consent) => {
         const printWindow = window.open('', '_blank');
         if (!printWindow) {
-            alert('Please allow popups for this website to print.');
+            alert(t('Please allow popups for this website to print.'));
             return;
         }
-
-        const logoHtml = hospitalSettings?.hospitalLogo
-            ? `<img src="${hospitalSettings.hospitalLogo.startsWith('data:') || hospitalSettings.hospitalLogo.startsWith('http') ? hospitalSettings.hospitalLogo : `${backendUrl}/uploads/${hospitalSettings.hospitalLogo}`}" alt="Logo" style="max-height: 80px; max-width: 150px; object-fit: contain; display: block; margin: 0 auto 10px;" />`
-            : '';
-
-        const phoneHtml = hospitalSettings?.phone
-            ? `<p>Phone: ${hospitalSettings.phone} ${hospitalSettings.email ? ` | Email: ${hospitalSettings.email}` : ''}</p>`
-            : '';
-
-        printWindow.document.write(`
-            <html>
-                <head>
-                    <title>Consent Form - ${patient?.name || ''}</title>
-                    <style>
-                        @page {
-                            size: A4;
-                            margin: 10mm 15mm;
-                        }
-                        body { font-family: 'Times New Roman', serif; padding: 0; margin: 0; color: #000; line-height: 1.35; font-size: 13px; }
-                        .header { text-align: center; margin-bottom: 12px; border-bottom: 2px double #000; padding-bottom: 6px; position: relative; }
-                        .header h1 { font-size: 18px; text-transform: uppercase; margin: 2px 0; font-weight: bold; letter-spacing: 0.5px; }
-                        .header p { font-size: 12px; margin: 1px 0; }
-                        .title { text-align: center; font-size: 14px; font-weight: bold; text-transform: uppercase; text-decoration: underline; margin: 10px 0; letter-spacing: 0.5px; }
-                        .paragraph { margin: 6px 0; text-align: justify; }
-                        .line-fill { border-bottom: 1px dotted #000; display: inline-block; padding: 0 5px; font-weight: bold; font-style: italic; min-width: 120px; text-align: center; }
-                        .grid-signatures { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 25px; margin-top: 12px; }
-                        .signature-box { border-top: 1px solid #000; margin-top: 15px; padding-top: 2px; font-size: 11px; line-height: 1.35; }
-                        .footer { text-align: center; font-size: 9px; margin-top: 15px; color: #555; border-top: 1px solid #ddd; padding-top: 4px; }
-                        @media print {
-                            body { padding: 0; margin: 0; }
-                        }
-                    </style>
-                </head>
-                <body>
-                    <div class="header">
-                        ${logoHtml}
-                        <h1>${hospitalSettings?.reportHeader || 'HOSPITAL CONSENT'}</h1>
-                        <p>${hospitalSettings?.address || ''}</p>
-                        ${phoneHtml}
-                    </div>
-                    <div class="title">Consent for Surgery/Procedures</div>
-                    
-                    <div class="paragraph">
-                        I, <span class="line-fill" style="min-width: 300px;">${consent.patientName || '______________________________________'}</span> (Full names of the patient, surname first),
-                    </div>
-                    <div class="paragraph">
-                        of <span class="line-fill" style="min-width: 450px;">${consent.patientAddress || '______________________________________'}</span> (Full address of the Patient not P.O.Box),
-                    </div>
-                    <div class="paragraph">
-                        Hereby, after detailed explanation of the risks and benefits to me by
-                    </div>
-                    <div class="paragraph">
-                        Dr. <span class="line-fill" style="min-width: 300px;">${consent.physicianName || '______________________________________'}</span> (Full names of the physician, surname first),
-                    </div>
-                    <div class="paragraph">
-                        Willingly consent to the procedure of <span class="line-fill" style="min-width: 300px;">${consent.procedureName || '______________________________________'}</span> 
-                        on <span class="line-fill" style="min-width: 150px;">${consent.consentDate ? new Date(consent.consentDate).toLocaleDateString() : '__________________'}</span>.
-                    </div>
-                    <div class="paragraph">
-                        Relationship to Patient: <span class="line-fill" style="min-width: 250px;">${consent.relationship || '__________________'}</span>.
-                    </div>
-                    
-                    <div class="paragraph" style="margin-top: 25px;">
-                        I affirm that I clearly understand the language of presentation. The option to think over the procedure for a period before assenting was also presented to me.
-                    </div>
-                    
-                    <div class="paragraph">
-                        <strong>I further affirm:</strong>
-                        <ul style="margin-top: 5px; padding-left: 20px;">
-                            <li>That explanation about this Surgery/procedure was first given to me at presentation date <span class="line-fill" style="min-width: 150px;">${consent.explanationDate ? new Date(consent.explanationDate).toLocaleDateString() : '_______________'}</span></li>
-                            <li>That the extent of the procedure and mode of Anaesthesia are left to the discretion of the Physician, including the use of blood and/or its product.</li>
-                            <li>That any additional surgery or procedure to that described above will only be carried out if necessary and in my best interest and can be justified for medical reasons.</li>
-                            <li>I understand that an assurance has not been given that the operation will be performed by a particular surgeon.</li>
-                        </ul>
-                    </div>
-
-                    <div class="grid-signatures">
-                        <div class="signature-box">
-                            <strong>Name and Signature of Patient:</strong><br/>
-                            Name: ${consent.patientSignatureName || '______________________'}<br/>
-                            Date: ${consent.patientSignatureDate ? new Date(consent.patientSignatureDate).toLocaleDateString() : '__________'}
-                        </div>
-                        <div class="signature-box">
-                            <strong>Name and Signature of Surgeon:</strong><br/>
-                            Name: ${consent.surgeonSignatureName || '______________________'}<br/>
-                            Date: ${consent.surgeonSignatureDate ? new Date(consent.surgeonSignatureDate).toLocaleDateString() : '__________'}
-                        </div>
-                        <div class="signature-box">
-                            <strong>Name and Signature of Guardian/Witness:</strong><br/>
-                            Name: ${consent.guardianSignatureName || '______________________'}<br/>
-                            Relationship: ${consent.relationshipWithPatient || '______________________'}<br/>
-                            Date: ${consent.guardianSignatureDate ? new Date(consent.guardianSignatureDate).toLocaleDateString() : '__________'}
-                        </div>
-                        <div class="signature-box">
-                            <strong>Name and Signature of Anaesthetist:</strong><br/>
-                            Name: ${consent.anaesthetistSignatureName || '______________________'}<br/>
-                            Date: ${consent.anaesthetistSignatureDate ? new Date(consent.anaesthetistSignatureDate).toLocaleDateString() : '__________'}
-                        </div>
-                    </div>
-
-                    <div class="grid-signatures" style="margin-top: 30px;">
-                        <div class="signature-box">
-                            <strong>Thumb print of Patient:</strong><br/>
-                            Confirm: ${consent.patientThumbprint ? 'Yes' : '______________________'}<br/>
-                            Date: ${consent.patientThumbprintDate ? new Date(consent.patientThumbprintDate).toLocaleDateString() : '__________'}
-                        </div>
-                        <div class="signature-box">
-                            <strong>Thumb print of Witness/Guardian:</strong><br/>
-                            Confirm: ${consent.witnessThumbprint ? 'Yes' : '______________________'}<br/>
-                            Date: ${consent.witnessThumbprintDate ? new Date(consent.witnessThumbprintDate).toLocaleDateString() : '__________'}
-                        </div>
-                    </div>
-
-                    <div class="footer">
-                        Generated by ${user.name} on ${new Date().toLocaleString()} | EMR Consent Registry
-                    </div>
-                    
-                    <script>
-                        window.onload = function() {
-                            window.print();
-                        }
-                    </script>
-                </body>
-            </html>
-        `);
+        printWindow.document.write(buildConsentPrintHtml(consent));
         printWindow.document.close();
     };
 
     const handleConvertToInpatient = async () => {
         if (!selectedWard || !selectedBed) {
-            toast.error('Please select both Ward and Bed');
+            toast.error(t('Please select both Ward and Bed'));
             return;
         }
 
@@ -2005,12 +2007,12 @@ const PatientDetails = () => {
                 config
             );
 
-            toast.success('Patient converted to Inpatient successfully');
+            toast.success(t('Patient converted to Inpatient successfully'));
             setShowConvertModal(false);
             fetchPatient(); // Refresh data
         } catch (error) {
             console.error(error);
-            toast.error(error.response?.data?.message || 'Error converting encounter');
+            toast.error(error.response?.data?.message || t('Error converting encounter'));
         } finally {
             setLoading(false);
         }
@@ -2018,7 +2020,7 @@ const PatientDetails = () => {
 
     const handleSaveSOAP = async () => {
         if (!encounter) {
-            toast.error('No active encounter found');
+            toast.error(t('No active encounter found'));
             return;
         }
 
@@ -2029,7 +2031,7 @@ const PatientDetails = () => {
         const activeDiagnosis = isAncVisit ? ancNote.diagnosis : soapNote.diagnosis;
 
         if (!activeDiagnosis || activeDiagnosis.length === 0) {
-            toast.error('Diagnosis is compulsory. Please search and select at least one ICD diagnosis.');
+            toast.error(t('Diagnosis is compulsory. Please search and select at least one ICD diagnosis.'));
             return;
         }
 
@@ -2063,7 +2065,7 @@ const PatientDetails = () => {
                 payload,
                 config
             );
-            toast.success(editingNoteId ? (isEyeVisit ? 'Ophthalmology note updated!' : 'Clinical note updated!') : (isAncVisit ? 'ANC note saved!' : (isEyeVisit ? 'Ophthalmology note saved!' : 'Clinical note added!')));
+            toast.success(editingNoteId ? (isEyeVisit ? t('Ophthalmology note updated!') : t('Clinical note updated!')) : (isAncVisit ? t('ANC note saved!') : (isEyeVisit ? t('Ophthalmology note saved!') : t('Clinical note added!'))));
             localStorage.removeItem(`draft_soap_${patient._id}_${encounter._id}`);
             setShowSoapModal(false);
             setEditingNoteId(null);
@@ -2103,7 +2105,7 @@ const PatientDetails = () => {
             setAncNote(blankAncNote);
         } catch (error) {
             console.error(error);
-            toast.error(error.response?.data?.message || 'Error saving clinical note');
+            toast.error(error.response?.data?.message || t('Error saving clinical note'));
         } finally {
             setLoading(false);
         }
@@ -2114,20 +2116,20 @@ const PatientDetails = () => {
         const test = labCharges.find(c => c._id === selectedLabTest);
 
         if (test && test.active === false) {
-            toast.error('This investigation is currently inactive or out of reagent.');
+            toast.error(t('This investigation is currently inactive or out of reagent.'));
             return;
         }
 
-        if (test && !tempLabOrders.find(t => t._id === test._id)) {
+        if (test && !tempLabOrders.find(item => item._id === test._id)) {
             setTempLabOrders([...tempLabOrders, test]);
             setSelectedLabTest(''); // Reset selection
             setLabSearchTerm(''); // Reset search
-            toast.success('Test added to list');
+            toast.success(t('Test added to list'));
         }
     };
 
     const handleRemoveLabFromQueue = (id) => {
-        setTempLabOrders(tempLabOrders.filter(t => t._id !== id));
+        setTempLabOrders(tempLabOrders.filter(item => item._id !== id));
     };
 
     const handlePlaceLabOrder = async () => {
@@ -2137,7 +2139,7 @@ const PatientDetails = () => {
         let ordersToPlace = [...tempLabOrders];
         if (selectedLabTest) {
             const test = labCharges.find(c => c._id === selectedLabTest);
-            if (test && !ordersToPlace.find(t => t._id === test._id)) {
+            if (test && !ordersToPlace.find(item => item._id === test._id)) {
                 ordersToPlace.push(test);
             }
         }
@@ -2176,7 +2178,7 @@ const PatientDetails = () => {
                 );
             }
 
-            toast.success(`${ordersToPlace.length} Lab order(s) placed!`);
+            toast.success(language === 'fr' ? `${ordersToPlace.length} demande(s) de laboratoire envoyée(s) !` : `${ordersToPlace.length} Lab order(s) placed!`);
             setSelectedLabTest('');
             setTempLabOrders([]);
             setLabClinicalDetails('');
@@ -2186,7 +2188,7 @@ const PatientDetails = () => {
             setCurrentLabOrders(labRes.data);
         } catch (error) {
             console.error(error);
-            toast.error('Error placing lab order');
+            toast.error(t('Error placing lab order'));
         } finally {
             setLoading(false);
         }
@@ -2197,7 +2199,7 @@ const PatientDetails = () => {
         const scan = radiologyCharges.find(c => c._id === selectedRadTest);
 
         if (scan && scan.active === false) {
-            toast.error('This investigation is currently inactive or out of reagent.');
+            toast.error(t('This investigation is currently inactive or out of reagent.'));
             return;
         }
 
@@ -2205,7 +2207,7 @@ const PatientDetails = () => {
             setTempRadOrders([...tempRadOrders, scan]);
             setSelectedRadTest(''); // Reset selection
             setRadSearchTerm(''); // Reset search
-            toast.success('Scan added to list');
+            toast.success(t('Scan added to list'));
         }
     };
 
@@ -2258,7 +2260,7 @@ const PatientDetails = () => {
                 );
             }
 
-            toast.success(`${ordersToPlace.length} Radiology order(s) placed!`);
+            toast.success(language === 'fr' ? `${ordersToPlace.length} demande(s) de radiologie envoyée(s) !` : `${ordersToPlace.length} Radiology order(s) placed!`);
             setSelectedRadTest('');
             setTempRadOrders([]);
             setShowRadModal(false);
@@ -2267,7 +2269,7 @@ const PatientDetails = () => {
             setCurrentRadOrders(radRes.data);
         } catch (error) {
             console.error(error);
-            toast.error('Error placing radiology order');
+            toast.error(t('Error placing radiology order'));
         } finally {
             setLoading(false);
         }
@@ -2343,12 +2345,14 @@ const PatientDetails = () => {
         // Restriction Check - Bypass if Buy Outside is checked
         if (!buyOutside) {
             if (drugData.expiryDate && new Date(drugData.expiryDate) < new Date()) {
-                toast.error('Cannot prescribe: This drug is expired. Use "Buy Outside" mode if needed for records.');
+                toast.error(t('Cannot prescribe: This drug is expired. Use "Buy Outside" mode if needed for records.'));
                 return;
             }
 
             if (drugData.quantity < drugQuantity) {
-                toast.error(`Cannot prescribe: Insufficient inventory (Only ${drugData.quantity} available). Use "Buy Outside" mode if needed for records.`);
+                toast.error(language === 'fr'
+                    ? `Impossible de prescrire : stock insuffisant (seulement ${drugData.quantity} disponible(s)). Utilisez le mode « Achat externe » si nécessaire pour le dossier.`
+                    : `Cannot prescribe: Insufficient inventory (Only ${drugData.quantity} available). Use "Buy Outside" mode if needed for records.`);
                 return;
             }
         }
@@ -2382,7 +2386,7 @@ const PatientDetails = () => {
         setDrugNote('');
         setDrugFrequency('');
         setDrugDuration('');
-        toast.success('Drug added to list');
+        toast.success(t('Drug added to list'));
     };
 
     const handleRemoveDrugFromQueue = (id) => {
@@ -2420,7 +2424,7 @@ const PatientDetails = () => {
 
     const handlePrescribeAll = async () => {
         if (tempDrugs.length === 0) {
-            toast.error('No drugs in the list to prescribe');
+            toast.error(t('No drugs in the list to prescribe'));
             return;
         }
 
@@ -2440,7 +2444,7 @@ const PatientDetails = () => {
                 config
             );
 
-            toast.success(`All prescriptions created! Status updated to Pharmacy.`);
+            toast.success(t('All prescriptions created! Status updated to Pharmacy.'));
 
             // Reset and close
             setTempDrugs([]);
@@ -2454,7 +2458,7 @@ const PatientDetails = () => {
             await fetchPatient();
         } catch (error) {
             console.error(error);
-            toast.error('Error processing prescriptions');
+            toast.error(t('Error processing prescriptions'));
             setLoading(false);
         }
     };
@@ -2473,7 +2477,7 @@ const PatientDetails = () => {
 
     const handleCreateReferral = async () => {
         if (!referralData.referredTo || !referralData.reason) {
-            toast.error('Please fill in "Referred To" and "Reason" fields');
+            toast.error(t('Please fill in "Referred To" and "Reason" fields'));
             return;
         }
 
@@ -2491,7 +2495,7 @@ const PatientDetails = () => {
                 }, config);
 
                 setReferrals(referrals.map(ref => ref._id === editingReferral._id ? res.data : ref));
-                toast.success('Referral updated successfully');
+                toast.success(t('Referral updated successfully'));
             } else {
                 // Create new referral
                 const res = await axios.post(`${backendUrl}/api/referrals`, {
@@ -2505,7 +2509,7 @@ const PatientDetails = () => {
                 }, config);
 
                 setReferrals([...referrals, res.data]);
-                toast.success('Referral created successfully');
+                toast.success(t('Referral created successfully'));
             }
 
             setReferralData({ referredTo: '', reason: '', diagnosis: '', notes: '', medicalHistory: '' });
@@ -2513,7 +2517,7 @@ const PatientDetails = () => {
             setShowReferralModal(false);
         } catch (error) {
             console.error(error);
-            toast.error(editingReferral ? 'Error updating referral' : 'Error creating referral');
+            toast.error(editingReferral ? t('Error updating referral') : t('Error creating referral'));
         }
     };
 
@@ -2543,7 +2547,7 @@ const PatientDetails = () => {
     const handleConfirmDischarge = async () => {
         if (!encounter) return;
         if (!dischargeNote.trim()) {
-            toast.error('Please write a discharge note / summary before discharging.');
+            toast.error(t('Please write a discharge note / summary before discharging.'));
             return;
         }
         try {
@@ -2558,13 +2562,13 @@ const PatientDetails = () => {
                 },
                 config
             );
-            toast.success('Patient discharged successfully');
+            toast.success(t('Patient discharged successfully'));
             setShowDischargeModal(false);
             setDischargeNote('');
             fetchPatient();
         } catch (error) {
             console.error(error);
-            const msg = error.response?.data?.message || 'Error discharging patient';
+            const msg = error.response?.data?.message || t('Error discharging patient');
             toast.error(msg);
         } finally {
             setLoading(false);
@@ -2586,17 +2590,21 @@ const PatientDetails = () => {
             localStorage.removeItem(`draft_note_${patient._id}_${encounter._id}`);
             setNewNote('');
             setShowNoteModal(false);
-            toast.success('Note added successfully');
+            toast.success(t('Note added successfully'));
         } catch (error) {
             console.error(error);
-            toast.error('Error adding note');
+            toast.error(t('Error adding note'));
         } finally {
             setLoading(false);
         }
     };
 
     const handleDeleteOrder = async (type, orderId) => {
-        if (!window.confirm(`Are you sure you want to delete this ${type} order? This will also remove the associated pending charge.`)) return;
+        const typeLabelFr = type === 'lab' ? 'de laboratoire' : type === 'radiology' ? 'de radiologie' : 'de prescription';
+        const confirmMsg = language === 'fr'
+            ? `Êtes-vous sûr de vouloir supprimer cette demande ${typeLabelFr} ? Cela supprimera également les frais en attente associés.`
+            : `Are you sure you want to delete this ${type} order? This will also remove the associated pending charge.`;
+        if (!window.confirm(confirmMsg)) return;
 
         try {
             setLoading(true);
@@ -2607,7 +2615,9 @@ const PatientDetails = () => {
             else if (type === 'prescription') endpoint = `${backendUrl}/api/prescriptions/${orderId}`;
 
             await axios.delete(endpoint, config);
-            toast.success(`${type.charAt(0).toUpperCase() + type.slice(1)} order deleted successfully`);
+            toast.success(language === 'fr'
+                ? `Demande ${typeLabelFr} supprimée avec succès`
+                : `${type.charAt(0).toUpperCase() + type.slice(1)} order deleted successfully`);
 
             // Refresh the relevant list
             if (type === 'lab') {
@@ -2622,7 +2632,7 @@ const PatientDetails = () => {
             }
         } catch (error) {
             console.error(error);
-            toast.error(error.response?.data?.message || `Error deleting ${type} order`);
+            toast.error(error.response?.data?.message || (language === 'fr' ? `Erreur lors de la suppression de la demande ${typeLabelFr}` : `Error deleting ${type} order`));
         } finally {
             setLoading(false);
         }
@@ -2633,7 +2643,7 @@ const PatientDetails = () => {
         printWindow.document.write(`
             <html>
                 <head>
-                    <title>Referral Form - ${patient.name}</title>
+                    <title>${t('Referral Form')} - ${patient.name}</title>
                     <style>
                         body { font-family: 'Times New Roman', Times, serif; padding: 40px; max-width: 800px; margin: 0 auto; color: #000; }
                         .header { text-align: center; margin-bottom: 20px; }
@@ -2661,57 +2671,57 @@ const PatientDetails = () => {
                         <div class="hospital-name" style="margin-top: 0;">${systemSettings?.reportHeader || 'SUD EMR'}</div>
                         <div class="hospital-info">${systemSettings?.address || ''}</div>
                         <div class="hospital-info">
-                            ${systemSettings?.phone ? `Phone: ${systemSettings.phone}` : ''}
+                            ${systemSettings?.phone ? `${t('Phone')}: ${systemSettings.phone}` : ''}
                             ${systemSettings?.phone && systemSettings?.email ? ' | ' : ''}
-                            ${systemSettings?.email ? `Email: ${systemSettings.email}` : ''}
+                            ${systemSettings?.email ? `${t('Email')}: ${systemSettings.email}` : ''}
                         </div>
                         
-                        <div class="doc-title">Referral Form</div>
+                        <div class="doc-title">${t('Referral Form')}</div>
                     </div>
                     
                     <div class="content">
                         <div class="row">
                             <div class="flex-field" style="flex: 2;">
-                                <span class="label">Full Name:</span>
+                                <span class="label">${t('Full Name')}:</span>
                                 <span class="input-line">${patient.name}</span>
                             </div>
                             <div class="flex-field" style="flex: 1; margin-left: 20px;">
-                                <span class="label">Age:</span>
-                                <span class="input-line">${formatAge(patient.age)}</span>
+                                <span class="label">${t('Age')}:</span>
+                                <span class="input-line">${formatAge(patient.age, language)}</span>
                             </div>
                             <div class="flex-field" style="flex: 1; margin-left: 20px;">
-                                <span class="label">Gender:</span>
-                                <span class="input-line">${patient.gender}</span>
+                                <span class="label">${t('Gender')}:</span>
+                                <span class="input-line">${translateGender(patient.gender)}</span>
                             </div>
                         </div>
 
                         <div class="row">
                             <div class="flex-field" style="flex: 2;">
-                                <span class="label">Address:</span>
+                                <span class="label">${t('Address')}:</span>
                                 <span class="input-line">${patient.address || ''}</span>
                             </div>
                             <div class="flex-field" style="flex: 1; margin-left: 20px;">
-                                <span class="label">Phone:</span>
+                                <span class="label">${t('Phone')}:</span>
                                 <span class="input-line">${patient.phone || ''}</span>
                             </div>
                         </div>
 
                         <div class="section">
                             <div class="flex-field">
-                                <span class="label">Referred Clinic/hospital:</span>
+                                <span class="label">${t('Referred Clinic/hospital')}:</span>
                                 <span class="input-line">${referral.referredTo}</span>
                             </div>
                         </div>
 
                         <div class="section">
-                            <div class="label">Reason For Referral:</div>
+                            <div class="label">${t('Reason For Referral')}:</div>
                             <div style="border-bottom: 1px solid #000; min-height: 25px; margin-top: 5px;">${referral.reason}</div>
                             <div class="lines"></div>
                             <div class="lines"></div>
                         </div>
 
                         <div class="section">
-                            <div class="label">Client Medical History:</div>
+                            <div class="label">${t('Client Medical History')}:</div>
                             <div style="border-bottom: 1px solid #000; min-height: 25px; margin-top: 5px;">${referral.medicalHistory || referral.diagnosis || ''}</div>
                             <div class="lines"></div>
                             <div class="lines"></div>
@@ -2719,18 +2729,18 @@ const PatientDetails = () => {
                         </div>
 
                         <div class="section">
-                            <div class="label">Client Examination Findings:</div>
+                            <div class="label">${t('Client Examination Findings')}:</div>
                             <div class="row" style="margin-top: 15px;">
                                 <div class="flex-field" style="flex: 1;">
-                                    <span class="label">Blood Pressure:</span>
+                                    <span class="label">${t('Blood Pressure')}:</span>
                                     <span class="input-line">${vitals?.bloodPressure || ''}</span>
                                 </div>
                                 <div class="flex-field" style="flex: 1; margin-left: 20px;">
-                                    <span class="label">Height:</span>
+                                    <span class="label">${t('Height')}:</span>
                                     <span class="input-line">${vitals?.height || ''}</span>
                                 </div>
                                 <div class="flex-field" style="flex: 1; margin-left: 20px;">
-                                    <span class="label">Weight:</span>
+                                    <span class="label">${t('Weight')}:</span>
                                     <span class="input-line">${vitals?.weight || ''}</span>
                                 </div>
                             </div>
@@ -2741,8 +2751,8 @@ const PatientDetails = () => {
 
                         <div class="footer">
                             <div class="flex-field">
-                                <span class="label">Referrer Name & Signature:</span>
-                                <span style="border-bottom: 1px solid #000; flex-grow: 1; padding-left: 10px;">Dr. ${user.name}</span>
+                                <span class="label">${t('Referrer Name & Signature')}:</span>
+                                <span style="border-bottom: 1px solid #000; flex-grow: 1; padding-left: 10px;">${t('Dr.')} ${user.name}</span>
                             </div>
                         </div>
 
@@ -2822,24 +2832,26 @@ const PatientDetails = () => {
             <div className="mb-6 flex justify-between items-start">
                 <div>
                     <h2 className="text-2xl font-bold text-gray-800">{patient.name}</h2>
-                    <p className="text-gray-600">MRN: {patient.mrn} | Age: {formatAge(patient.age)} | {patient.gender}</p>
+                    <p className="text-gray-600">{t('MRN')}: {patient.mrn} | {t('Age')}: {formatAge(patient.age, language)} | {translateGender(patient.gender)}</p>
                     {encounter && (
                         <div className="flex items-center gap-4 mt-2">
                             <p className="text-sm text-blue-600">
-                                {viewingPastEncounter ? 'Viewing Past Encounter' : 'Active Encounter'}: {encounter.type} - {new Date(encounter.createdAt).toLocaleDateString()}
+                                {viewingPastEncounter ? t('Viewing Past Encounter') : t('Active Encounter')}: {translateEncounterType(encounter.type)} - {new Date(encounter.createdAt).toLocaleDateString(dateLocale)}
                             </p>
                             {encounter.waiveConsultationFee ? (
                                 <span className="bg-blue-100 text-blue-800 text-xs font-semibold px-2 py-0.5 rounded shadow-sm">
-                                    Consultation Fee Waived by {encounter.waivedBy?.name || encounter.doctor?.name || 'Staff'}
+                                    {language === 'fr'
+                                        ? `Frais de consultation exonérés par ${encounter.waivedBy?.name || encounter.doctor?.name || t('Staff')}`
+                                        : `Consultation Fee Waived by ${encounter.waivedBy?.name || encounter.doctor?.name || 'Staff'}`}
                                 </span>
                             ) : (
                                 <span className={`text-xs font-semibold px-2 py-0.5 rounded shadow-sm ${encounter.isANC || encounter.paymentValidated ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800'}`}>
-                                    {encounter.isANC ? 'ANC' : (encounter.paymentValidated ? 'Paid' : 'Unpaid')}
+                                    {encounter.isANC ? t('ANC') : (encounter.paymentValidated ? t('Paid') : t('Unpaid'))}
                                 </span>
                             )}
                             {viewingPastEncounter && (
                                 <button onClick={handleBackToActive} className="text-xs bg-gray-200 hover:bg-gray-300 px-2 py-1 rounded">
-                                    Back to Active
+                                    {t('Back to Active')}
                                 </button>
                             )}
                         </div>
@@ -2848,7 +2860,7 @@ const PatientDetails = () => {
 
                 {/* Encounter History Dropdown */}
                 <div className="flex items-center gap-2">
-                    <label className="text-sm font-semibold text-gray-700">Medical History:</label>
+                    <label className="text-sm font-semibold text-gray-700">{t('Medical History')}:</label>
                     <select
                         className="border p-2 rounded text-sm bg-white shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                         onChange={(e) => {
@@ -2861,10 +2873,10 @@ const PatientDetails = () => {
                         }}
                         value={viewingPastEncounter && encounter ? encounter._id : 'active'}
                     >
-                        <option value="active">Current Active Visit</option>
+                        <option value="active">{t('Current Active Visit')}</option>
                         {pastEncounters.map(visit => (
                             <option key={visit._id} value={visit._id}>
-                                {new Date(visit.createdAt).toLocaleDateString()} - {visit.type} ({visit.encounterStatus})
+                                {new Date(visit.createdAt).toLocaleDateString(dateLocale)} - {translateEncounterType(visit.type)} ({translateStatus(visit.encounterStatus)})
                             </option>
                         ))}
                     </select>
@@ -2878,7 +2890,7 @@ const PatientDetails = () => {
                                 onClick={() => setShowAppointmentModal(true)}
                                 className="bg-blue-600 text-white px-4 py-2 rounded flex items-center gap-2 hover:bg-blue-700 transition shadow-sm font-semibold text-sm"
                             >
-                                <FaCalendarPlus /> Schedule Follow-up
+                                <FaCalendarPlus /> {t('Schedule Follow-up')}
                             </button>
                         )}
                         {(['doctor', 'receptionist'].includes(user.role) || (user.role === 'nurse' && referrals.length > 0)) && (
@@ -2888,11 +2900,11 @@ const PatientDetails = () => {
                                         <div key={ref._id} className="ml-2 bg-orange-50 border border-orange-200 px-3 py-1.5 rounded flex items-center gap-3 shadow-sm font-sans text-xs">
                                             <div className="flex items-center gap-1">
                                                 <FaFileMedical className="text-orange-600 shrink-0" />
-                                                <span className="font-bold text-orange-700 shrink-0">Referral:</span>
+                                                <span className="font-bold text-orange-700 shrink-0">{t('Referral')}:</span>
                                                 <span className="font-semibold text-gray-800 truncate max-w-[120px]">{ref.referredTo}</span>
                                             </div>
                                             <span className="text-[10px] text-gray-500 shrink-0">
-                                                by Dr. {ref.doctor?.name || 'Unknown'}
+                                                {language === 'fr' ? `par Dr ${ref.doctor?.name || t('Unknown')}` : `by Dr. ${ref.doctor?.name || 'Unknown'}`}
                                             </span>
                                             <div className="flex gap-1 shrink-0">
                                                 {ref.doctor?._id === user._id && user.role === 'doctor' && (
@@ -2900,14 +2912,14 @@ const PatientDetails = () => {
                                                         onClick={() => handleEditClick(ref)}
                                                         className="text-green-600 hover:text-green-800 flex items-center gap-0.5 px-2 py-0.5 border border-green-600 rounded bg-white font-semibold text-[10px] transition"
                                                     >
-                                                        <FaEdit /> Edit
+                                                        <FaEdit /> {t('Edit')}
                                                     </button>
                                                 )}
                                                 <button
                                                     onClick={() => printReferral(ref)}
                                                     className="text-blue-600 hover:text-blue-800 flex items-center gap-0.5 px-2 py-0.5 border border-blue-600 rounded bg-white font-semibold text-[10px] transition"
                                                 >
-                                                    <FaFileMedical /> Print
+                                                    <FaFileMedical /> {t('Print')}
                                                 </button>
                                             </div>
                                         </div>
@@ -2927,15 +2939,15 @@ const PatientDetails = () => {
                                             const historyParts = [];
 
                                             // Encounter (SOAP) Details
-                                            if (encounter.presentingComplaints) historyParts.push(`Presenting Complaints: ${encounter.presentingComplaints}`);
-                                            if (encounter.historyOfPresentingComplaint) historyParts.push(`HPC: ${encounter.historyOfPresentingComplaint}`);
-                                            if (encounter.pastMedicalSurgicalHistory) historyParts.push(`PMH: ${encounter.pastMedicalSurgicalHistory}`);
-                                            if (encounter.socialFamilyHistory) historyParts.push(`Social/Family: ${encounter.socialFamilyHistory}`);
-                                            if (encounter.drugsHistory) historyParts.push(`Drug History: ${encounter.drugsHistory}`);
+                                            if (encounter.presentingComplaints) historyParts.push(`${t('Presenting Complaints')}: ${encounter.presentingComplaints}`);
+                                            if (encounter.historyOfPresentingComplaint) historyParts.push(`${t('HPC')}: ${encounter.historyOfPresentingComplaint}`);
+                                            if (encounter.pastMedicalSurgicalHistory) historyParts.push(`${t('PMH')}: ${encounter.pastMedicalSurgicalHistory}`);
+                                            if (encounter.socialFamilyHistory) historyParts.push(`${t('Social/Family')}: ${encounter.socialFamilyHistory}`);
+                                            if (encounter.drugsHistory) historyParts.push(`${t('Drug History')}: ${encounter.drugsHistory}`);
 
                                             // Add all clinical notes
                                             if (clinicalNotes && clinicalNotes.length > 0) {
-                                                historyParts.push('\n--- Clinical Notes ---');
+                                                historyParts.push(`\n--- ${t('Clinical Notes')} ---`);
                                                 clinicalNotes.forEach(note => {
                                                     historyParts.push(`- ${note.text}`);
                                                 });
@@ -2943,12 +2955,12 @@ const PatientDetails = () => {
 
                                             // Add Vitals
                                             if (vitals) {
-                                                historyParts.push('\n--- Recent Vitals ---');
-                                                if (vitals.bloodPressure) historyParts.push(`BP: ${vitals.bloodPressure}`);
-                                                if (vitals.heartRate) historyParts.push(`HR: ${vitals.heartRate} bpm`);
-                                                if (vitals.temperature) historyParts.push(`Temp: ${vitals.temperature} °C`);
-                                                if (vitals.weight) historyParts.push(`Weight: ${vitals.weight} kg`);
-                                                if (vitals.respiratoryRate) historyParts.push(`RR: ${vitals.respiratoryRate} resp/min`);
+                                                historyParts.push(`\n--- ${t('Recent Vitals')} ---`);
+                                                if (vitals.bloodPressure) historyParts.push(`${t('BP')}: ${vitals.bloodPressure}`);
+                                                if (vitals.heartRate) historyParts.push(`${t('HR')}: ${vitals.heartRate} bpm`);
+                                                if (vitals.temperature) historyParts.push(`${t('Temp')}: ${vitals.temperature} °C`);
+                                                if (vitals.weight) historyParts.push(`${t('Weight')}: ${vitals.weight} kg`);
+                                                if (vitals.respiratoryRate) historyParts.push(`${t('RR')}: ${vitals.respiratoryRate} resp/min`);
                                                 if (vitals.spo2) historyParts.push(`SpO2: ${vitals.spo2}%`);
                                             }
 
@@ -2962,7 +2974,7 @@ const PatientDetails = () => {
                                     }}
                                     className="bg-purple-600 text-white px-4 py-2 rounded flex items-center gap-2 hover:bg-purple-700 ml-2 transition shadow-sm font-semibold text-sm"
                                 >
-                                    <FaFileMedical /> {user.role === 'receptionist' ? 'View Referrals' : 'Referral'}
+                                    <FaFileMedical /> {user.role === 'receptionist' ? t('View Referrals') : t('Referral')}
                                 </button>
                             )
                         )}
@@ -2976,7 +2988,7 @@ const PatientDetails = () => {
                                                 onClick={() => setShowConvertModal(true)}
                                                 className="bg-emerald-600 text-white px-4 py-2 rounded flex items-center gap-2 hover:bg-emerald-700 ml-2 transition shadow-sm font-semibold text-sm"
                                             >
-                                                <FaProcedures /> Admit Patient
+                                                <FaProcedures /> {t('Admit Patient')}
                                             </button>
                                         )}
                                     {(encounter?.encounterStatus === 'admitted' || encounter?.status === 'Admitted' || encounter?.type === 'Inpatient' || Boolean(encounter?.ward)) &&
@@ -2987,7 +2999,7 @@ const PatientDetails = () => {
                                                 className={`px-4 py-2 rounded flex items-center gap-2 ml-2 transition shadow-sm font-semibold text-sm ${!canEdit ? 'bg-gray-300 cursor-not-allowed text-gray-500' : 'bg-red-600 text-white hover:bg-red-700'
                                                     }`}
                                             >
-                                                <FaTimes /> Discharge Patient
+                                                <FaTimes /> {t('Discharge Patient')}
                                             </button>
                                         )}
                                 </>
@@ -3004,7 +3016,7 @@ const PatientDetails = () => {
                     {!encounter && (
                         <div className="bg-yellow-50 border-l-4 border-yellow-400 p-4 mb-6">
                             <p className="text-yellow-700">
-                                No active encounter found. Patient may not have checked in or completed payment.
+                                {t('No active encounter found. Patient may not have checked in or completed payment.')}
                             </p>
                         </div>
                     )}
@@ -3016,17 +3028,16 @@ const PatientDetails = () => {
                                     <div className="w-20 h-20 bg-red-50 text-red-500 rounded-full flex items-center justify-center mx-auto mb-6 shadow-sm border border-red-100">
                                         <FaDollarSign size={40} className="animate-pulse" />
                                     </div>
-                                    <h3 className="text-2xl font-bold text-gray-800 mb-3">Encounter Access Locked</h3>
+                                    <h3 className="text-2xl font-bold text-gray-800 mb-3">{t('Encounter Access Locked')}</h3>
                                     <p className="text-gray-600 mb-6 leading-relaxed">
-                                        This patient has unpaid consultation charges for the current encounter.
-                                        Clinical access is restricted until payment is processed at the cashier.
+                                        {t('This patient has unpaid consultation charges for the current encounter. Clinical access is restricted until payment is processed at the cashier.')}
                                     </p>
                                     <div className="bg-red-50 border border-red-100 rounded-lg p-4 mb-6 inline-block text-left">
                                         <p className="text-sm font-semibold text-red-800 flex items-center gap-2">
-                                            <FaInfoCircle /> Required Action:
+                                            <FaInfoCircle /> {t('Required Action')}:
                                         </p>
                                         <p className="text-xs text-red-700 mt-1">
-                                            Please direct the patient to the cashier to validate and pay their consultation fee. Once paid, this page will automatically unlock.
+                                            {t('Please direct the patient to the cashier to validate and pay their consultation fee. Once paid, this page will automatically unlock.')}
                                         </p>
                                     </div>
                                     <div>
@@ -3034,7 +3045,7 @@ const PatientDetails = () => {
                                             onClick={fetchPatient}
                                             className="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-6 py-2.5 rounded-lg transition shadow-sm flex items-center gap-2 mx-auto"
                                         >
-                                            <FaClock /> Check Payment Status
+                                            <FaClock /> {t('Check Payment Status')}
                                         </button>
                                     </div>
                                 </div>
@@ -3049,7 +3060,7 @@ const PatientDetails = () => {
                                                     onClick={() => setActiveTab('vitals')}
                                                     className={`px-6 py-3 font-semibold flex items-center gap-2 ${activeTab === 'vitals' ? 'border-b-2 border-blue-600 text-blue-600' : 'text-gray-600 hover:text-gray-800'}`}
                                                 >
-                                                    <FaHeartbeat /> Nursing Triage
+                                                    <FaHeartbeat /> {t('Nursing Triage')}
                                                     {(() => {
                                                         const nurseCount = (encounter?.clinicalNotes || []).filter(n => {
                                                             const role = n.doctor?.role;
@@ -3063,7 +3074,7 @@ const PatientDetails = () => {
                                                     onClick={() => setActiveTab('soap')}
                                                     className={`px-6 py-3 font-semibold flex items-center gap-2 ${activeTab === 'soap' ? 'border-b-2 border-green-600 text-green-600' : 'text-gray-600 hover:text-gray-800'}`}
                                                 >
-                                                    <FaNotesMedical /> Clinic Notes
+                                                    <FaNotesMedical /> {t('Clinic Notes')}
                                                 </button>
                                             </>
                                         )}
@@ -3074,7 +3085,7 @@ const PatientDetails = () => {
                                                 onClick={() => setActiveTab('lab')}
                                                 className={`px-6 py-3 font-semibold flex items-center gap-2 ${activeTab === 'lab' ? 'border-b-2 border-purple-600 text-purple-600' : 'text-gray-600 hover:text-gray-800'}`}
                                             >
-                                                <FaVial /> Lab Orders ({currentLabOrders.length})
+                                                <FaVial /> {t('Lab Orders')} ({currentLabOrders.length})
                                             </button>
                                         )}
 
@@ -3084,7 +3095,7 @@ const PatientDetails = () => {
                                                 onClick={() => setActiveTab('radiology')}
                                                 className={`px-6 py-3 font-semibold flex items-center gap-2 ${activeTab === 'radiology' ? 'border-b-2 border-indigo-600 text-indigo-600' : 'text-gray-600 hover:text-gray-800'}`}
                                             >
-                                                <FaXRay /> Radiology ({currentRadOrders.length})
+                                                <FaXRay /> {t('Radiology')} ({currentRadOrders.length})
                                             </button>
                                         )}
 
@@ -3094,7 +3105,7 @@ const PatientDetails = () => {
                                                 onClick={() => setActiveTab('prescriptions')}
                                                 className={`px-6 py-3 font-semibold flex items-center gap-2 ${activeTab === 'prescriptions' ? 'border-b-2 border-pink-600 text-pink-600' : 'text-gray-600 hover:text-gray-800'}`}
                                             >
-                                                <FaPills /> Prescriptions ({currentPrescriptions.length})
+                                                <FaPills /> {t('Prescriptions')} ({currentPrescriptions.length})
                                             </button>
                                         )}
 
@@ -3103,7 +3114,7 @@ const PatientDetails = () => {
                                             onClick={() => setActiveTab('referrals')}
                                             className={`px-6 py-3 font-semibold flex items-center gap-2 ${activeTab === 'referrals' ? 'border-b-2 border-orange-600 text-orange-600' : 'text-gray-600 hover:text-gray-800'}`}
                                         >
-                                            <FaFileMedical /> Theatre Notes ({theatreNotes.length})
+                                            <FaFileMedical /> {t('Theatre Notes')} ({theatreNotes.length})
                                         </button>
 
                                         {/* Inpatient Notes Tab - formerly Other Notes, Ward Round, Theatre */}
@@ -3112,7 +3123,7 @@ const PatientDetails = () => {
                                                 onClick={() => setActiveTab('notes')}
                                                 className={`px-6 py-3 font-semibold flex items-center gap-2 ${activeTab === 'notes' ? 'border-b-2 border-yellow-600 text-yellow-600' : 'text-gray-600 hover:text-gray-800'}`}
                                             >
-                                                <FaFileMedical /> Inpatient Notes ({clinicalNotes.length + wardRoundNotes.length + theatreNotes.length})
+                                                <FaFileMedical /> {t('Inpatient Notes')} ({clinicalNotes.length + wardRoundNotes.length + theatreNotes.length})
                                             </button>
                                         )}
                                     </div>
@@ -3122,46 +3133,46 @@ const PatientDetails = () => {
                                         {/* Vitals Tab */}
                                         {activeTab === 'vitals' && (
                                             <div>
-                                                <h3 className="text-xl font-bold mb-4">Vital Signs & Nursing Assessment</h3>
+                                                <h3 className="text-xl font-bold mb-4">{t('Vital Signs & Nursing Assessment')}</h3>
                                                 {vitals ? (
                                                     <div>
                                                         <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-2 mb-4">
                                                             <div className="bg-blue-50 p-2 rounded text-center">
-                                                                <p className="text-xs text-gray-600">Temp (Â°C)</p>
+                                                                <p className="text-xs text-gray-600">{t('Temp (°C)')}</p>
                                                                 <p className={`font-bold ${getVitalColorClass('temperature', vitals.temperature)}`}>
                                                                     {vitals.temperature || '-'}
                                                                 </p>
                                                             </div>
                                                             <div className="bg-blue-50 p-2 rounded text-center">
-                                                                <p className="text-xs text-gray-600">BP (mmHg)</p>
+                                                                <p className="text-xs text-gray-600">{t('BP (mmHg)')}</p>
                                                                 <p className={`font-bold ${getVitalColorClass('bloodPressure', vitals.bloodPressure)}`}>
                                                                     {vitals.bloodPressure || '-'}
                                                                 </p>
                                                             </div>
                                                             <div className="bg-blue-50 p-2 rounded text-center">
-                                                                <p className="text-xs text-gray-600">HR (bpm)</p>
+                                                                <p className="text-xs text-gray-600">{t('HR (bpm)')}</p>
                                                                 <p className={`font-bold ${getVitalColorClass('heartRate', vitals.heartRate || vitals.pulseRate)}`}>
                                                                     {vitals.heartRate || vitals.pulseRate || '-'}
                                                                 </p>
                                                             </div>
                                                             <div className="bg-blue-50 p-2 rounded text-center">
-                                                                <p className="text-xs text-gray-600">RR (/min)</p>
+                                                                <p className="text-xs text-gray-600">{t('RR (/min)')}</p>
                                                                 <p className={`font-bold ${getVitalColorClass('respiratoryRate', vitals.respiratoryRate)}`}>
                                                                     {vitals.respiratoryRate || '-'}
                                                                 </p>
                                                             </div>
                                                             <div className="bg-blue-50 p-2 rounded text-center">
-                                                                <p className="text-xs text-gray-600">SpO2 (%)</p>
+                                                                <p className="text-xs text-gray-600">{t('SpO2 (%)')}</p>
                                                                 <p className={`font-bold ${getVitalColorClass('spo2', vitals.spo2)}`}>
                                                                     {vitals.spo2 || '-'}
                                                                 </p>
                                                             </div>
                                                             <div className="bg-blue-50 p-2 rounded text-center">
-                                                                <p className="text-xs text-gray-600">Weight (kg)</p>
+                                                                <p className="text-xs text-gray-600">{t('Weight (kg)')}</p>
                                                                 <p className="font-bold">{vitals.weight || '-'}</p>
                                                             </div>
                                                             <div className="bg-blue-50 p-2 rounded text-center">
-                                                                <p className="text-xs text-gray-600">Height (cm)</p>
+                                                                <p className="text-xs text-gray-600">{t('Height (cm)')}</p>
                                                                 <p className="font-bold">{vitals.height || '-'}</p>
                                                             </div>
                                                             <div className={`p-2 rounded text-center ${vitals.bmi || (vitals.weight && vitals.height) ? (
@@ -3178,7 +3189,7 @@ const PatientDetails = () => {
                                                                 })()
                                                             ) : 'bg-blue-50'
                                                                 }`}>
-                                                                <p className="text-xs text-gray-600">BMI (kg/m)</p>
+                                                                <p className="text-xs text-gray-600">{t('BMI (kg/m²)')}</p>
                                                                 <p className={`font-bold ${vitals.bmi || (vitals.weight && vitals.height) ? (
                                                                     (() => {
                                                                         const bmiValue = vitals.bmi || (vitals.weight / Math.pow(vitals.height / 100, 2));
@@ -3203,13 +3214,13 @@ const PatientDetails = () => {
                                                                         {(() => {
                                                                             const bmiValue = vitals.bmi || (vitals.weight / Math.pow(vitals.height / 100, 2));
                                                                             const b = parseFloat(bmiValue);
-                                                                            return b < 18.5 ? 'Underweight' :
-                                                                                b < 25 ? 'Normal' :
-                                                                                    b < 30 ? 'Overweight' :
-                                                                                        b < 35 ? 'Grade I Obese' :
-                                                                                            b < 40 ? 'Grade II Obese' :
-                                                                                                b < 50 ? 'Morbidly Obese' :
-                                                                                                    'Super Obese';
+                                                                            return b < 18.5 ? t('Underweight') :
+                                                                                b < 25 ? t('Normal') :
+                                                                                    b < 30 ? t('Overweight') :
+                                                                                        b < 35 ? t('Grade I Obese') :
+                                                                                            b < 40 ? t('Grade II Obese') :
+                                                                                                b < 50 ? t('Morbidly Obese') :
+                                                                                                    t('Super Obese');
                                                                         })()}
                                                                     </p>
                                                                 )}
@@ -3217,7 +3228,7 @@ const PatientDetails = () => {
                                                         </div>
                                                         {vitals.nurse && (
                                                             <p className="text-xs text-gray-500 mt-2 italic">
-                                                                Recorded by: {vitals.nurse.name}
+                                                                {t('Recorded by')}: {vitals.nurse.name}
                                                             </p>
                                                         )}
 
@@ -3225,22 +3236,22 @@ const PatientDetails = () => {
                                                         {vitalsList && vitalsList.length > 0 && (
                                                             <div className="bg-blue-50 p-4 rounded mt-4 border border-blue-200">
                                                                 <h4 className="text-sm font-bold text-gray-700 mb-3 flex items-center gap-2">
-                                                                    <FaStethoscope className="text-blue-600" /> Previous Vitals for this Visit:
+                                                                    <FaStethoscope className="text-blue-600" /> {t('Previous Vitals for this Visit')}:
                                                                 </h4>
                                                                 <div className="overflow-x-auto">
                                                                     <table className="w-full border-collapse border text-xs bg-white text-left">
                                                                         <thead className="bg-gray-100">
                                                                             <tr>
-                                                                                <th className="p-2 border">Time</th>
-                                                                                <th className="p-2 border">BP (mmHg)</th>
-                                                                                <th className="p-2 border">Temp (&deg;C)</th>
-                                                                                <th className="p-2 border">HR (bpm)</th>
-                                                                                <th className="p-2 border">RR (/min)</th>
-                                                                                <th className="p-2 border">SpO2 (%)</th>
-                                                                                <th className="p-2 border">Wt (kg)</th>
-                                                                                <th className="p-2 border">Ht (cm)</th>
-                                                                                <th className="p-2 border">BMI (kg/m&sup2;)</th>
-                                                                                <th className="p-2 border">Nurse</th>
+                                                                                <th className="p-2 border">{t('Time')}</th>
+                                                                                <th className="p-2 border">{t('BP (mmHg)')}</th>
+                                                                                <th className="p-2 border">{t('Temp (°C)')}</th>
+                                                                                <th className="p-2 border">{t('HR (bpm)')}</th>
+                                                                                <th className="p-2 border">{t('RR (/min)')}</th>
+                                                                                <th className="p-2 border">{t('SpO2 (%)')}</th>
+                                                                                <th className="p-2 border">{t('Wt (kg)')}</th>
+                                                                                <th className="p-2 border">{t('Ht (cm)')}</th>
+                                                                                <th className="p-2 border">{t('BMI (kg/m²)')}</th>
+                                                                                <th className="p-2 border">{t('Nurse')}</th>
                                                                             </tr>
                                                                         </thead>
                                                                         <tbody>
@@ -3249,7 +3260,7 @@ const PatientDetails = () => {
                                                                                 const bmi = bmiValue ? parseFloat(bmiValue).toFixed(1) : null;
                                                                                 return (
                                                                                     <tr key={v._id || idx} className="border-b hover:bg-gray-50">
-                                                                                        <td className="p-2 border">{new Date(v.createdAt).toLocaleString()}</td>
+                                                                                        <td className="p-2 border">{new Date(v.createdAt).toLocaleString(dateLocale)}</td>
                                                                                         <td className={`p-2 border ${getVitalColorClass('bloodPressure', v.bloodPressure)}`}>
                                                                                             {v.bloodPressure || '-'}
                                                                                         </td>
@@ -3276,15 +3287,15 @@ const PatientDetails = () => {
                                                                                                                 parseFloat(bmi) < 50 ? 'text-red-700' :
                                                                                                                     'text-purple-700'
                                                                                         ) : ''}`}>
-                                                                                            {bmi ? `${bmi} ${parseFloat(bmi) < 18.5 ? '(Underweight)' :
-                                                                                                parseFloat(bmi) < 25 ? '(Normal)' :
-                                                                                                    parseFloat(bmi) < 30 ? '(Overweight)' :
-                                                                                                        parseFloat(bmi) < 35 ? '(Grade I Obese)' :
-                                                                                                            parseFloat(bmi) < 40 ? '(Grade II Obese)' :
-                                                                                                                parseFloat(bmi) < 50 ? '(Morbidly Obese)' :
-                                                                                                                    '(Super Obese)'}` : '-'}
+                                                                                            {bmi ? `${bmi} (${parseFloat(bmi) < 18.5 ? t('Underweight') :
+                                                                                                parseFloat(bmi) < 25 ? t('Normal') :
+                                                                                                    parseFloat(bmi) < 30 ? t('Overweight') :
+                                                                                                        parseFloat(bmi) < 35 ? t('Grade I Obese') :
+                                                                                                            parseFloat(bmi) < 40 ? t('Grade II Obese') :
+                                                                                                                parseFloat(bmi) < 50 ? t('Morbidly Obese') :
+                                                                                                                    t('Super Obese')})` : '-'}
                                                                                         </td>
-                                                                                        <td className="p-2 border text-gray-600">{v.nurse?.name || 'Unknown'}</td>
+                                                                                        <td className="p-2 border text-gray-600">{v.nurse?.name || t('Unknown')}</td>
                                                                                     </tr>
                                                                                 );
                                                                             })}
@@ -3295,7 +3306,7 @@ const PatientDetails = () => {
                                                         )}
                                                     </div>
                                                 ) : (
-                                                    <p className="text-gray-500">No vital signs recorded yet.</p>
+                                                    <p className="text-gray-500">{t('No vital signs recorded yet.')}</p>
                                                 )}
                                                 {encounter.nursingNotes && (() => {
                                                     try {
@@ -3304,26 +3315,26 @@ const PatientDetails = () => {
                                                             return (
                                                                 <div className="bg-blue-50 p-4 rounded mt-4 border border-blue-200">
                                                                     <h4 className="text-sm font-bold text-gray-700 mb-3 flex items-center gap-2">
-                                                                        <FaNotesMedical className="text-blue-600" /> Nursing Notes
+                                                                        <FaNotesMedical className="text-blue-600" /> {t('Nursing Notes')}
                                                                     </h4>
                                                                     <div className="overflow-x-auto">
                                                                         <table className="w-full border-collapse border text-xs bg-white">
                                                                             <thead className="bg-gray-100">
                                                                                 <tr>
-                                                                                    <th className="p-2 text-left border">Category</th>
-                                                                                    <th className="p-2 text-left border">Comment</th>
-                                                                                    <th className="p-2 text-left border">Nurse</th>
-                                                                                    <th className="p-2 text-left border">Time</th>
+                                                                                    <th className="p-2 text-left border">{t('Category')}</th>
+                                                                                    <th className="p-2 text-left border">{t('Comment')}</th>
+                                                                                    <th className="p-2 text-left border">{t('Nurse')}</th>
+                                                                                    <th className="p-2 text-left border">{t('Time')}</th>
                                                                                 </tr>
                                                                             </thead>
                                                                             <tbody>
                                                                                 {notes.map((note, index) => (
                                                                                     <tr key={note.id || index} className="border-b hover:bg-gray-50">
-                                                                                        <td className="p-2 border font-semibold text-blue-700">{note.category || note.service?.name || 'N/A'}</td>
+                                                                                        <td className="p-2 border font-semibold text-blue-700">{note.category || note.service?.name || t('N/A')}</td>
                                                                                         <td className="p-2 border text-gray-700">{note.comment}</td>
-                                                                                        <td className="p-2 border text-gray-600">{note.nurse?.name || 'Unknown'}</td>
+                                                                                        <td className="p-2 border text-gray-600">{note.nurse?.name || t('Unknown')}</td>
                                                                                         <td className="p-2 border text-gray-600">
-                                                                                            {new Date(note.createdAt).toLocaleString()}
+                                                                                            {new Date(note.createdAt).toLocaleString(dateLocale)}
                                                                                         </td>
                                                                                     </tr>
                                                                                 ))}
@@ -3337,7 +3348,7 @@ const PatientDetails = () => {
                                                         // If parsing fails or old format, show as plain text
                                                         return (
                                                             <div className="bg-gray-50 p-4 rounded mt-4">
-                                                                <p className="text-sm font-semibold text-gray-700 mb-2">Nursing Notes:</p>
+                                                                <p className="text-sm font-semibold text-gray-700 mb-2">{t('Nursing Notes')}:</p>
                                                                 <p className="text-gray-800">{encounter.nursingNotes}</p>
                                                             </div>
                                                         );
@@ -3348,18 +3359,18 @@ const PatientDetails = () => {
                                                 <div className="bg-indigo-50/70 p-4 rounded-lg mt-6 border border-indigo-200 shadow-sm">
                                                     <div className="flex justify-between items-center mb-3">
                                                         <h4 className="text-sm font-bold text-indigo-900 flex items-center gap-2">
-                                                            <FaClipboardList className="text-indigo-600" /> Doctor Order Tasks & Instructions for Nurse
+                                                            <FaClipboardList className="text-indigo-600" /> {t('Doctor Order Tasks & Instructions for Nurse')}
                                                         </h4>
                                                         {encounter.orderTasks && encounter.orderTasks.length > 0 && (
                                                             <span className="text-xs font-semibold px-2.5 py-0.5 bg-indigo-200 text-indigo-800 rounded-full">
-                                                                {encounter.orderTasks.filter(t => t.status === 'Pending').length} Pending
+                                                                {encounter.orderTasks.filter(taskItem => taskItem.status === 'Pending').length} {t('Pending')}
                                                             </span>
                                                         )}
                                                     </div>
 
                                                     {(!encounter.orderTasks || encounter.orderTasks.length === 0) ? (
                                                         <p className="text-xs text-gray-500 italic bg-white p-3 rounded border border-indigo-100">
-                                                            No order tasks recorded by doctor yet.
+                                                            {t('No order tasks recorded by doctor yet.')}
                                                         </p>
                                                     ) : (
                                                         <div className="space-y-3">
@@ -3370,25 +3381,25 @@ const PatientDetails = () => {
                                                                         <div className="space-y-1.5 flex-1">
                                                                             <div className="flex items-center gap-2 flex-wrap">
                                                                                 <span className={`text-xs font-bold px-2.5 py-0.5 rounded ${isCompleted ? 'bg-green-100 text-green-800 border border-green-300' : 'bg-amber-100 text-amber-800 border border-amber-300'}`}>
-                                                                                    {task.orderType}
+                                                                                    {translateOrderType(task.orderType)}
                                                                                 </span>
                                                                                 {task.orderType === 'Others' && task.customOrderTask && (
                                                                                     <span className="text-xs font-bold text-gray-800 bg-gray-100 px-2 py-0.5 rounded border border-gray-200">
-                                                                                        Task: {task.customOrderTask}
+                                                                                        {t('Task')}: {task.customOrderTask}
                                                                                     </span>
                                                                                 )}
                                                                                 {task.expectedDischargeDate && (
                                                                                     <span className="text-xs font-bold text-blue-800 bg-blue-50 px-2 py-0.5 rounded border border-blue-200">
-                                                                                        Expected Discharge: {new Date(task.expectedDischargeDate).toLocaleDateString()}
+                                                                                        {t('Expected Discharge')}: {new Date(task.expectedDischargeDate).toLocaleDateString(dateLocale)}
                                                                                     </span>
                                                                                 )}
                                                                                 <span className={`text-[10px] px-2 py-0.5 rounded-full font-semibold ${isCompleted ? 'bg-green-600 text-white' : 'bg-amber-500 text-white'}`}>
-                                                                                    {task.status || 'Pending'}
+                                                                                    {translateStatus(task.status || 'Pending')}
                                                                                 </span>
                                                                             </div>
 
                                                                             <div className="bg-gray-50 p-2.5 rounded border border-gray-200 mt-1">
-                                                                                <span className="text-[10px] text-gray-500 font-bold uppercase tracking-wider block mb-0.5">Doctor Instructions:</span>
+                                                                                <span className="text-[10px] text-gray-500 font-bold uppercase tracking-wider block mb-0.5">{t('Doctor Instructions')}:</span>
                                                                                 <p className="text-xs text-gray-800 font-medium whitespace-pre-line">
                                                                                     {task.instructions}
                                                                                 </p>
@@ -3397,7 +3408,7 @@ const PatientDetails = () => {
                                                                             {isCompleted && task.nurseComment && (
                                                                                 <div className="bg-green-50 p-2.5 rounded border border-green-200 mt-1.5 shadow-2xs">
                                                                                     <span className="text-[10px] text-green-800 font-extrabold uppercase tracking-wider flex items-center gap-1 mb-0.5">
-                                                                                        💬 Nurse Execution Notes / Comments:
+                                                                                        💬 {t('Nurse Execution Notes / Comments')}:
                                                                                     </span>
                                                                                     <p className="text-xs text-green-950 font-medium whitespace-pre-line">
                                                                                         {task.nurseComment}
@@ -3406,16 +3417,24 @@ const PatientDetails = () => {
                                                                             )}
 
                                                                             <div className="flex items-center gap-3 text-[11px] text-gray-500 pt-1 flex-wrap">
-                                                                                <span>Doctor: <strong className="text-gray-700">{task.doctorName || task.doctor?.name || 'Doctor'}</strong></span>
-                                                                                <span>Ordered: {new Date(task.createdAt).toLocaleString()}</span>
+                                                                                <span>{t('Doctor')}: <strong className="text-gray-700">{task.doctorName || task.doctor?.name || t('Doctor')}</strong></span>
+                                                                                <span>{t('Ordered')}: {new Date(task.createdAt).toLocaleString(dateLocale)}</span>
                                                                                 {task.updatedByName && (
                                                                                     <span className="text-amber-800 font-bold bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
-                                                                                        • Modified by Dr. <strong>{task.updatedByName.replace(/^Dr\.\s*/i, '')}</strong> at {new Date(task.updatedAt).toLocaleString()}
+                                                                                        {language === 'fr' ? (
+                                                                                            <>• Modifié par Dr <strong>{task.updatedByName.replace(/^Dr\.\s*/i, '')}</strong> le {new Date(task.updatedAt).toLocaleString(dateLocale)}</>
+                                                                                        ) : (
+                                                                                            <>• Modified by Dr. <strong>{task.updatedByName.replace(/^Dr\.\s*/i, '')}</strong> at {new Date(task.updatedAt).toLocaleString(dateLocale)}</>
+                                                                                        )}
                                                                                     </span>
                                                                                 )}
                                                                                 {isCompleted && (
                                                                                     <span className="text-green-700 font-medium bg-green-100/80 px-2 py-0.5 rounded border border-green-200 text-[11px]">
-                                                                                        • Completed by Nurse <strong>{task.completedByName || task.completedBy?.name || 'Nurse'}</strong> at {new Date(task.completedAt).toLocaleString()}
+                                                                                        {language === 'fr' ? (
+                                                                                            <>• Effectué par l’infirmier(ère) <strong>{task.completedByName || task.completedBy?.name || t('Nurse')}</strong> le {new Date(task.completedAt).toLocaleString(dateLocale)}</>
+                                                                                        ) : (
+                                                                                            <>• Completed by Nurse <strong>{task.completedByName || task.completedBy?.name || 'Nurse'}</strong> at {new Date(task.completedAt).toLocaleString(dateLocale)}</>
+                                                                                        )}
                                                                                     </span>
                                                                                 )}
                                                                             </div>
@@ -3434,9 +3453,9 @@ const PatientDetails = () => {
                                                                                         setShowOrderTaskModal(true);
                                                                                     }}
                                                                                     className="px-3 py-1.5 text-xs bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 font-bold rounded-lg transition flex items-center gap-1 shadow-2xs active:scale-95"
-                                                                                    title="Edit Order Task"
+                                                                                    title={t('Edit Order Task')}
                                                                                 >
-                                                                                    <FaEdit size={11} /> Edit Order
+                                                                                    <FaEdit size={11} /> {t('Edit Order')}
                                                                                 </button>
                                                                             )}
 
@@ -3452,7 +3471,7 @@ const PatientDetails = () => {
                                                                                             }}
                                                                                             className="px-3.5 py-2 text-xs bg-green-600 text-white font-bold rounded-lg hover:bg-green-700 transition flex items-center gap-1.5 shadow-sm active:scale-95"
                                                                                         >
-                                                                                            <FaCheckCircle /> Mark as Completed
+                                                                                            <FaCheckCircle /> {t('Mark as Completed')}
                                                                                         </button>
                                                                                     ) : (
                                                                                         <button
@@ -3460,7 +3479,7 @@ const PatientDetails = () => {
                                                                                             onClick={() => handleUpdateOrderTaskStatus(task._id, 'Pending')}
                                                                                             className="px-2.5 py-1 text-[11px] bg-gray-200 text-gray-700 font-semibold rounded hover:bg-gray-300 transition"
                                                                                         >
-                                                                                            Re-open Task
+                                                                                            {t('Re-open Task')}
                                                                                         </button>
                                                                                     )}
                                                                                 </>
@@ -3478,14 +3497,14 @@ const PatientDetails = () => {
                                                     <div className="mt-8 border rounded-lg overflow-hidden shadow-sm bg-white">
                                                         <div className="bg-blue-600 text-white p-3 flex justify-between items-center">
                                                             <h4 className="font-bold flex items-center gap-2">
-                                                                <FaClock /> Drug Observation Chart
+                                                                <FaClock /> {t('Drug Observation Chart')}
                                                             </h4>
                                                         </div>
 
                                                         <div className="p-4 bg-white">
                                                             {dispensedPrescriptions.length === 0 ? (
                                                                 <div className="text-center py-6 text-gray-500 italic bg-gray-50 rounded border border-dashed">
-                                                                    No prescribed medications found for this encounter.
+                                                                    {t('No prescribed medications found for this encounter.')}
                                                                 </div>
                                                             ) : (
                                                                 <div className="space-y-4">
@@ -3519,7 +3538,7 @@ const PatientDetails = () => {
                                                                             });
 
                                                                             const dayTimes = [...new Set(dayHistory.map(h =>
-                                                                                new Date(h.administeredAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+                                                                                new Date(h.administeredAt).toLocaleTimeString(dateLocale, { hour: '2-digit', minute: '2-digit' })
                                                                             ))].sort();
 
                                                                             return (
@@ -3530,12 +3549,14 @@ const PatientDetails = () => {
                                                                                     >
                                                                                         <div className="flex items-center gap-3">
                                                                                             {isExpanded ? <FaChevronDown size={12} /> : <FaChevronRight size={12} />}
-                                                                                            <span className="font-bold text-sm">Day {dayNum} <span className="text-gray-400 font-normal ml-2">({currentDate.toLocaleDateString('en-GB')})</span></span>
-                                                                                            {dayNum === 1 && <span className="text-[9px] bg-blue-100 text-blue-600 px-1.5 py-0.5 rounded font-bold">ADMISSION</span>}
-                                                                                            {dateTimestamp === today.getTime() && <span className="text-[9px] bg-green-100 text-green-600 px-1.5 py-0.5 rounded font-bold">TODAY</span>}
+                                                                                            <span className="font-bold text-sm">{t('Day')} {dayNum} <span className="text-gray-400 font-normal ml-2">({currentDate.toLocaleDateString(dateLocale)})</span></span>
+                                                                                            {dayNum === 1 && <span className="text-[9px] bg-blue-100 text-blue-600 px-1.5 py-0.5 rounded font-bold">{t('ADMISSION')}</span>}
+                                                                                            {dateTimestamp === today.getTime() && <span className="text-[9px] bg-green-100 text-green-600 px-1.5 py-0.5 rounded font-bold">{t('TODAY')}</span>}
                                                                                         </div>
                                                                                         <div className="text-[10px] text-gray-500">
-                                                                                            {dayHistory.length} Administrations recorded
+                                                                                            {language === 'fr'
+                                                                                                ? `${dayHistory.length} administration(s) enregistrée(s)`
+                                                                                                : `${dayHistory.length} Administrations recorded`}
                                                                                         </div>
                                                                                     </button>
 
@@ -3544,13 +3565,13 @@ const PatientDetails = () => {
                                                                                             <table className="w-full text-xs text-left border-collapse">
                                                                                                 <thead className="bg-gray-100 border-b">
                                                                                                     <tr>
-                                                                                                        <th className="p-2 border-r font-bold text-gray-600 w-64">Medication</th>
+                                                                                                        <th className="p-2 border-r font-bold text-gray-600 w-64">{t('Medication')}</th>
                                                                                                         {dayTimes.map(timeStr => (
                                                                                                             <th key={timeStr} className="p-2 border-r font-bold text-gray-600 text-center min-w-[70px]">
                                                                                                                 {timeStr}
                                                                                                             </th>
                                                                                                         ))}
-                                                                                                        <th className="p-2 border-r font-bold text-green-700 text-center w-16 bg-green-50/30">Action</th>
+                                                                                                        <th className="p-2 border-r font-bold text-green-700 text-center w-16 bg-green-50/30">{t('Action')}</th>
                                                                                                     </tr>
                                                                                                 </thead>
                                                                                                 <tbody>
@@ -3559,7 +3580,7 @@ const PatientDetails = () => {
                                                                                                         return dispensedPrescriptions.flatMap(p => p.medicines.map(m => {
                                                                                                             const isFirstRow = overallRowIdx === 0;
                                                                                                             overallRowIdx++;
-                                                                                                            const stoppedByName = m.discontinuedBy?.name || p.doctor?.name || 'Doctor';
+                                                                                                            const stoppedByName = m.discontinuedBy?.name || p.doctor?.name || t('Doctor');
                                                                                                             return (
                                                                                                                 <tr key={`${p._id}-${m._id || m.name}`} className={`border-b last:border-0 transition-colors ${m.isDiscontinued ? 'bg-red-50/40 border-l-4 border-l-red-500' : 'hover:bg-blue-50/10'}`}>
                                                                                                                     <td className="p-2 border-r">
@@ -3568,12 +3589,12 @@ const PatientDetails = () => {
                                                                                                                                 <span className={m.isDiscontinued ? 'line-through text-red-700 font-bold' : ''}>{m.name}</span>
                                                                                                                                 {m.buyOutside && (
                                                                                                                                     <span className="text-[9px] bg-orange-100 text-orange-800 px-1.5 py-0.5 rounded border border-orange-200 uppercase font-black">
-                                                                                                                                        Buy Outside
+                                                                                                                                        {t('Buy Outside')}
                                                                                                                                     </span>
                                                                                                                                 )}
                                                                                                                                 {m.isDiscontinued && (
                                                                                                                                     <span className="text-[9px] bg-red-100 text-red-800 px-2 py-0.5 rounded border border-red-300 font-bold uppercase tracking-wide flex items-center gap-1">
-                                                                                                                                        🛑 STOPPED BY {stoppedByName.toUpperCase().startsWith('DR') ? stoppedByName.toUpperCase() : `DR. ${stoppedByName.toUpperCase()}`}
+                                                                                                                                        🛑 {t('STOPPED BY')} {stoppedByName.toUpperCase().startsWith('DR') ? stoppedByName.toUpperCase() : `DR. ${stoppedByName.toUpperCase()}`}
                                                                                                                                     </span>
                                                                                                                                 )}
                                                                                                                             </div>
@@ -3600,28 +3621,28 @@ const PatientDetails = () => {
                                                                                                                                         }}
                                                                                                                                         className="accent-red-600 w-3.5 h-3.5 cursor-pointer"
                                                                                                                                     />
-                                                                                                                                    <span>{m.isDiscontinued ? 'Stopped' : 'Stop Drug'}</span>
+                                                                                                                                    <span>{m.isDiscontinued ? t('Stopped') : t('Stop Drug')}</span>
                                                                                                                                 </label>
                                                                                                                             )}
                                                                                                                         </div>
                                                                                                                         <div className="text-[9px] text-gray-500 flex flex-wrap items-center gap-1 mt-0.5">
-                                                                                                                            <span className="font-medium text-gray-700">Strength: {m.dosage}</span>
+                                                                                                                            <span className="font-medium text-gray-700">{t('Strength')}: {m.dosage}</span>
                                                                                                                             <span>|</span>
                                                                                                                             <span className="font-medium text-gray-700">{m.frequency}</span>
                                                                                                                             {m.route && <><span className="text-orange-500 font-bold px-1 rounded uppercase bg-orange-50 text-[8px] border border-orange-100">{m.route}</span></>}
-                                                                                                                            <span className="text-purple-700 font-semibold text-[8px] bg-purple-50 px-1 rounded border border-purple-100">Dosage: {m.dosageText || 'As directed'}</span>
-                                                                                                                            <span className="text-blue-600 italic text-[8px]">Note: {m.note || 'None'}</span>
+                                                                                                                            <span className="text-purple-700 font-semibold text-[8px] bg-purple-50 px-1 rounded border border-purple-100">{t('Dosage')}: {m.dosageText || t('As directed')}</span>
+                                                                                                                            <span className="text-blue-600 italic text-[8px]">{t('Note')}: {m.note || t('None')}</span>
                                                                                                                         </div>
                                                                                                                         {m.isDiscontinued && (
                                                                                                                             <div className="mt-1 bg-red-50 border-l-2 border-red-500 text-red-800 px-2 py-1 rounded-r text-[10px] flex items-center gap-1.5 font-medium shadow-2xs">
-                                                                                                                                <span className="font-bold text-red-700">Reason:</span>
-                                                                                                                                <span className="italic font-normal">{m.discontinueReason || 'No reason specified'}</span>
+                                                                                                                                <span className="font-bold text-red-700">{t('Reason')}:</span>
+                                                                                                                                <span className="italic font-normal">{m.discontinueReason || t('No reason specified')}</span>
                                                                                                                             </div>
                                                                                                                         )}
                                                                                                                     </td>
                                                                                                                     {dayTimes.map(timeStr => {
                                                                                                                         const admin = dayHistory.find(h =>
-                                                                                                                            new Date(h.administeredAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) === timeStr &&
+                                                                                                                            new Date(h.administeredAt).toLocaleTimeString(dateLocale, { hour: '2-digit', minute: '2-digit' }) === timeStr &&
                                                                                                                             ((h.medicineId && m._id && h.medicineId === m._id) || h.medicineName === m.name)
                                                                                                                         );
                                                                                                                         return (
@@ -3629,21 +3650,21 @@ const PatientDetails = () => {
                                                                                                                                 {admin ? (
                                                                                                                                     <div className="inline-flex flex-col items-center justify-center p-1 rounded-md bg-green-50 border border-green-200 shadow-sm group relative cursor-help">
                                                                                                                                         <div className="flex items-center gap-0.5">
-                                                                                                                                            <span className="font-black text-[8px] text-green-700 uppercase tracking-tighter">Given</span>
-                                                                                                                                            {admin.remarks && <FaCommentAlt size={7} className="text-green-600 ml-0.5" title="Comment recorded" />}
+                                                                                                                                            <span className="font-black text-[8px] text-green-700 uppercase tracking-tighter">{t('Given')}</span>
+                                                                                                                                            {admin.remarks && <FaCommentAlt size={7} className="text-green-600 ml-0.5" title={t('Comment recorded')} />}
                                                                                                                                         </div>
-                                                                                                                                        <span className="text-[7px] text-green-600 leading-none">{getNurseFirstName(admin.nurse?.name)}</span>
+                                                                                                                                        <span className="text-[7px] text-green-600 leading-none">{getNurseFirstName(admin.nurse?.name, t('Unknown'))}</span>
                                                                                                                                         {isFirstRow ? (
                                                                                                                                             <div className="absolute top-full left-1/2 -translate-x-1/2 mt-2 w-52 bg-gray-900 border border-gray-700 text-white p-2.5 rounded-lg text-[9px] hidden group-hover:block z-50 shadow-2xl backdrop-blur-sm text-left">
                                                                                                                                                 <div className="text-white font-bold mb-1" style={{ color: '#ffffff' }}>
-                                                                                                                                                    Administered by: {admin.nurse?.name || 'Unknown'}
+                                                                                                                                                    {t('Administered by')}: {admin.nurse?.name || t('Unknown')}
                                                                                                                                                 </div>
                                                                                                                                                 <div className="text-gray-300 text-[8.5px]">
-                                                                                                                                                    Time: {new Date(admin.administeredAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}
+                                                                                                                                                    {t('Time')}: {new Date(admin.administeredAt).toLocaleTimeString(dateLocale, { hour: '2-digit', minute: '2-digit' })}
                                                                                                                                                 </div>
                                                                                                                                                 {admin.remarks && (
                                                                                                                                                     <div className="text-gray-200 break-words mt-1 border-t border-gray-700 pt-1 font-medium">
-                                                                                                                                                        Comment: {admin.remarks}
+                                                                                                                                                        {t('Comment')}: {admin.remarks}
                                                                                                                                                     </div>
                                                                                                                                                 )}
                                                                                                                                                 <div className="absolute bottom-full left-1/2 -translate-x-1/2 border-4 border-transparent border-b-gray-900"></div>
@@ -3651,14 +3672,14 @@ const PatientDetails = () => {
                                                                                                                                         ) : (
                                                                                                                                             <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-52 bg-gray-900 border border-gray-700 text-white p-2.5 rounded-lg text-[9px] hidden group-hover:block z-50 shadow-2xl backdrop-blur-sm text-left">
                                                                                                                                                 <div className="text-white font-bold mb-1" style={{ color: '#ffffff' }}>
-                                                                                                                                                    Administered by: {admin.nurse?.name || 'Unknown'}
+                                                                                                                                                    {t('Administered by')}: {admin.nurse?.name || t('Unknown')}
                                                                                                                                                 </div>
                                                                                                                                                 <div className="text-gray-300 text-[8.5px]">
-                                                                                                                                                    Time: {new Date(admin.administeredAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}
+                                                                                                                                                    {t('Time')}: {new Date(admin.administeredAt).toLocaleTimeString(dateLocale, { hour: '2-digit', minute: '2-digit' })}
                                                                                                                                                 </div>
                                                                                                                                                 {admin.remarks && (
                                                                                                                                                     <div className="text-gray-200 break-words mt-1 border-t border-gray-700 pt-1 font-medium">
-                                                                                                                                                        Comment: {admin.remarks}
+                                                                                                                                                        {t('Comment')}: {admin.remarks}
                                                                                                                                                     </div>
                                                                                                                                                 )}
                                                                                                                                                 <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-gray-900"></div>
@@ -3681,28 +3702,28 @@ const PatientDetails = () => {
                                                                                                                                         <button
                                                                                                                                             disabled
                                                                                                                                             className="w-6 h-6 flex items-center justify-center mx-auto bg-red-200 text-red-700 rounded-md cursor-not-allowed shadow-sm border border-red-300"
-                                                                                                                                            title="Medication stopped by doctor. Cannot administer."
+                                                                                                                                            title={t('Medication stopped by doctor. Cannot administer.')}
                                                                                                                                         >
                                                                                                                                             <FaTimes size={10} />
                                                                                                                                         </button>
-                                                                                                                                        <span className="text-[7px] font-black text-red-600 uppercase mt-0.5">STOPPED</span>
+                                                                                                                                        <span className="text-[7px] font-black text-red-600 uppercase mt-0.5">{t('STOPPED')}</span>
                                                                                                                                     </div>
                                                                                                                                 ) : (isServedOnDate || isPastDate) ? (
                                                                                                                                     <div className="flex flex-col items-center justify-center">
                                                                                                                                         <button
                                                                                                                                             disabled
                                                                                                                                             className="w-6 h-6 flex items-center justify-center mx-auto bg-gray-200 text-gray-400 rounded-md cursor-not-allowed border border-gray-300 shadow-2xs"
-                                                                                                                                            title={isServedOnDate ? "Medication already served for this date" : "Past date. Serving disabled."}
+                                                                                                                                            title={isServedOnDate ? t('Medication already served for this date') : t('Past date. Serving disabled.')}
                                                                                                                                         >
                                                                                                                                             <FaCheck size={10} className="text-gray-500" />
                                                                                                                                         </button>
                                                                                                                                         <span className="text-[7px] font-bold text-gray-500 uppercase mt-0.5">
-                                                                                                                                            {isServedOnDate ? 'SERVED' : 'PASSED'}
+                                                                                                                                            {isServedOnDate ? t('SERVED') : t('PASSED')}
                                                                                                                                         </span>
                                                                                                                                     </div>
                                                                                                                                 ) : (
                                                                                                                                     <div className="flex flex-col items-center justify-center">
-                                                                                                                                        <span className="text-[7px] font-bold text-green-700 uppercase">PENDING</span>
+                                                                                                                                        <span className="text-[7px] font-bold text-green-700 uppercase">{t('PENDING')}</span>
                                                                                                                                     </div>
                                                                                                                                 )}
                                                                                                                             </td>
@@ -3724,7 +3745,7 @@ const PatientDetails = () => {
                                                             )}
                                                         </div>
                                                         <div className="p-3 bg-gray-50 text-[10px] text-gray-500 flex items-center gap-2 border-t italic">
-                                                            <FaClock className="text-blue-400" /> This is a view of the medication administration record for all prescribed medications.
+                                                            <FaClock className="text-blue-400" /> {t('This is a view of the medication administration record for all prescribed medications.')}
                                                         </div>
                                                     </div>
                                                 )}
@@ -3741,7 +3762,7 @@ const PatientDetails = () => {
                                                     return (
                                                         <div className="bg-pink-50/50 p-4 rounded-xl mt-6 border border-pink-200 shadow-sm">
                                                             <h4 className="text-base font-bold text-pink-900 mb-3 flex items-center gap-2">
-                                                                <span>🤰</span> Recorded ANC & Triage Notes (Nurse Documentation)
+                                                                <span>🤰</span> {t('Recorded ANC & Triage Notes (Nurse Documentation)')}
                                                             </h4>
                                                             <div className="space-y-4">
                                                                 {nurseNotes.map((note, noteIndex) => {
@@ -3749,7 +3770,7 @@ const PatientDetails = () => {
                                                                     const noteDoctor = note.doctor;
                                                                     const noteDoctorId = typeof noteDoctor === 'object' ? noteDoctor?._id?.toString() : noteDoctor?.toString();
                                                                     const isNoteAuthor = noteDoctorId === user?._id;
-                                                                    const noteDoctorName = typeof noteDoctor === 'object' ? (noteDoctor?.name || 'Nurse') : (encounter.consultingPhysician?.name || 'Nurse');
+                                                                    const noteDoctorName = typeof noteDoctor === 'object' ? (noteDoctor?.name || t('Nurse')) : (encounter.consultingPhysician?.name || t('Nurse'));
 
                                                                     return (
                                                                         <div key={noteId || noteIndex} className="border border-pink-200 rounded-xl shadow-sm overflow-hidden bg-white">
@@ -3761,12 +3782,12 @@ const PatientDetails = () => {
                                                                                     </div>
                                                                                     <div>
                                                                                         <p className="font-semibold text-sm">
-                                                                                            {noteDoctorName.toLowerCase().startsWith('nurse') ? noteDoctorName : `Nurse ${noteDoctorName}`}
+                                                                                            {noteDoctorName.toLowerCase().startsWith('nurse') ? noteDoctorName : `${t('Nurse')} ${noteDoctorName}`}
                                                                                         </p>
                                                                                         <p className="text-pink-100 text-xs">
-                                                                                            {note.createdAt ? new Date(note.createdAt).toLocaleString() : 'Date N/A'}
+                                                                                            {note.createdAt ? new Date(note.createdAt).toLocaleString(dateLocale) : t('Date N/A')}
                                                                                             {note.updatedAt && note.updatedAt !== note.createdAt && (
-                                                                                                <span className="ml-2">(updated {new Date(note.updatedAt).toLocaleString()})</span>
+                                                                                                <span className="ml-2">({t('updated')} {new Date(note.updatedAt).toLocaleString(dateLocale)})</span>
                                                                                             )}
                                                                                         </p>
                                                                                     </div>
@@ -3776,7 +3797,7 @@ const PatientDetails = () => {
                                                                                         onClick={() => { setEditingNoteId(noteId); setShowSoapModal(true); }}
                                                                                         className="flex items-center gap-1 bg-white text-pink-700 px-3 py-1 rounded-lg text-xs font-semibold hover:bg-pink-50 transition"
                                                                                     >
-                                                                                        <FaEdit /> Edit
+                                                                                        <FaEdit /> {t('Edit')}
                                                                                     </button>
                                                                                 )}
                                                                             </div>
@@ -3787,7 +3808,7 @@ const PatientDetails = () => {
                                                                                     <div className="space-y-3">
                                                                                         <div className="bg-pink-50 border border-pink-200 rounded-lg p-3 flex items-center gap-2 text-sm text-pink-800">
                                                                                             <span className="text-lg">🤰</span>
-                                                                                            <span><strong>ANC Visit Note</strong> — {note.gestation ? `${note.gestation} Gestation` : ''} {note.gravida ? `| ${note.gravida}` : ''}{note.para ? ` ${note.para}` : ''}</span>
+                                                                                            <span><strong>{t('ANC Visit Note')}</strong> — {note.gestation ? `${note.gestation} ${t('Gestation')}` : ''} {note.gravida ? `| ${note.gravida}` : ''}{note.para ? ` ${note.para}` : ''}</span>
                                                                                         </div>
                                                                                         {/* Booking Info Row */}
                                                                                         <div className="grid grid-cols-2 md:grid-cols-3 gap-2 text-xs">
@@ -3800,13 +3821,13 @@ const PatientDetails = () => {
                                                                                                 { label: 'Gestation', val: note.gestation },
                                                                                             ].filter(f => f.val).map(f => (
                                                                                                 <div key={f.label} className="bg-gray-50 rounded p-2 border">
-                                                                                                    <p className="text-gray-500 font-semibold text-[10px]">{f.label}</p>
+                                                                                                    <p className="text-gray-500 font-semibold text-[10px]">{t(f.label)}</p>
                                                                                                     <p className="font-bold text-gray-800">{f.val}</p>
                                                                                                 </div>
                                                                                             ))}
                                                                                         </div>
-                                                                                        {note.ancComplaints && <div className="bg-gray-50 p-2 rounded border-l-4 border-pink-400"><p className="text-[11px] font-bold text-gray-600 mb-0.5">Chief Complaints</p><p className="text-sm text-gray-800 whitespace-pre-wrap">{note.ancComplaints}</p></div>}
-                                                                                        {note.ancRiskFactors && <div className="bg-red-50 p-2 rounded border-l-4 border-red-400"><p className="text-[11px] font-bold text-red-700 mb-0.5">⚠ Risk Factors</p><p className="text-sm text-gray-800 whitespace-pre-wrap">{note.ancRiskFactors}</p></div>}
+                                                                                        {note.ancComplaints && <div className="bg-gray-50 p-2 rounded border-l-4 border-pink-400"><p className="text-[11px] font-bold text-gray-600 mb-0.5">{t('Chief Complaints')}</p><p className="text-sm text-gray-800 whitespace-pre-wrap">{note.ancComplaints}</p></div>}
+                                                                                        {note.ancRiskFactors && <div className="bg-red-50 p-2 rounded border-l-4 border-red-400"><p className="text-[11px] font-bold text-red-700 mb-0.5">⚠ {t('Risk Factors')}</p><p className="text-sm text-gray-800 whitespace-pre-wrap">{note.ancRiskFactors}</p></div>}
                                                                                         {/* Vitals Row */}
                                                                                         <div className="grid grid-cols-2 md:grid-cols-3 gap-2 text-xs">
                                                                                             {[
@@ -3818,7 +3839,7 @@ const PatientDetails = () => {
                                                                                                 { label: 'Urinalysis', val: note.urinalysis },
                                                                                             ].filter(f => f.val).map(f => (
                                                                                                 <div key={f.label} className="bg-blue-50 rounded p-2 border border-blue-100">
-                                                                                                    <p className="text-blue-600 font-semibold text-[10px]">{f.label}</p>
+                                                                                                    <p className="text-blue-600 font-semibold text-[10px]">{t(f.label)}</p>
                                                                                                     <p className="font-bold text-gray-800">{f.val} {f.unit || ''}</p>
                                                                                                 </div>
                                                                                             ))}
@@ -3837,7 +3858,7 @@ const PatientDetails = () => {
                                                                                                 { label: 'AFI', val: note.amnioticFluidIndex },
                                                                                             ].filter(f => f.val).map(f => (
                                                                                                 <div key={f.label} className="bg-green-50 rounded p-2 border border-green-100">
-                                                                                                    <p className="text-green-700 font-semibold text-[10px]">{f.label}</p>
+                                                                                                    <p className="text-green-700 font-semibold text-[10px]">{t(f.label)}</p>
                                                                                                     <p className="font-bold text-gray-800">{f.val} {f.unit || ''}</p>
                                                                                                 </div>
                                                                                             ))}
@@ -3853,16 +3874,16 @@ const PatientDetails = () => {
                                                                                                 { label: 'Blood Group/Genotype', val: note.bloodGroupGenotype },
                                                                                             ].filter(f => f.val).map(f => (
                                                                                                 <div key={f.label} className="bg-purple-50 rounded p-2 border border-purple-100">
-                                                                                                    <p className="text-purple-700 font-semibold text-[10px]">{f.label}</p>
+                                                                                                    <p className="text-purple-700 font-semibold text-[10px]">{t(f.label)}</p>
                                                                                                     <p className="text-gray-800">{f.val}</p>
                                                                                                 </div>
                                                                                             ))}
                                                                                         </div>
-                                                                                        {note.assessment && <div className="bg-yellow-50 p-2 rounded border-l-4 border-yellow-400"><p className="text-[11px] font-bold text-yellow-700 mb-0.5">Nurse Assessment</p><p className="text-sm whitespace-pre-wrap">{note.assessment}</p></div>}
-                                                                                        {note.plan && <div className="bg-yellow-50 p-2 rounded border-l-4 border-orange-400"><p className="text-[11px] font-bold text-orange-700 mb-0.5">Nursing Plan</p><p className="text-sm whitespace-pre-wrap">{note.plan}</p></div>}
-                                                                                        {note.ancCounselling && <div className="bg-teal-50 p-2 rounded border-l-4 border-teal-400"><p className="text-[11px] font-bold text-teal-700 mb-0.5">Counselling Given</p><p className="text-sm whitespace-pre-wrap">{note.ancCounselling}</p></div>}
-                                                                                        {note.ancReferral && <div className="bg-red-50 p-2 rounded border-l-4 border-red-400"><p className="text-[11px] font-bold text-red-700 mb-0.5">Referral</p><p className="text-sm whitespace-pre-wrap">{note.ancReferral}</p></div>}
-                                                                                        {note.nextAppointment && <div className="bg-green-50 p-2 rounded border-l-4 border-green-400"><p className="text-[11px] font-bold text-green-700 mb-0.5">Next Appointment</p><p className="text-sm font-bold">{note.nextAppointment}</p></div>}
+                                                                                        {note.assessment && <div className="bg-yellow-50 p-2 rounded border-l-4 border-yellow-400"><p className="text-[11px] font-bold text-yellow-700 mb-0.5">{t('Nurse Assessment')}</p><p className="text-sm whitespace-pre-wrap">{note.assessment}</p></div>}
+                                                                                        {note.plan && <div className="bg-yellow-50 p-2 rounded border-l-4 border-orange-400"><p className="text-[11px] font-bold text-orange-700 mb-0.5">{t('Nursing Plan')}</p><p className="text-sm whitespace-pre-wrap">{note.plan}</p></div>}
+                                                                                        {note.ancCounselling && <div className="bg-teal-50 p-2 rounded border-l-4 border-teal-400"><p className="text-[11px] font-bold text-teal-700 mb-0.5">{t('Counselling Given')}</p><p className="text-sm whitespace-pre-wrap">{note.ancCounselling}</p></div>}
+                                                                                        {note.ancReferral && <div className="bg-red-50 p-2 rounded border-l-4 border-red-400"><p className="text-[11px] font-bold text-red-700 mb-0.5">{t('Referral')}</p><p className="text-sm whitespace-pre-wrap">{note.ancReferral}</p></div>}
+                                                                                        {note.nextAppointment && <div className="bg-green-50 p-2 rounded border-l-4 border-green-400"><p className="text-[11px] font-bold text-green-700 mb-0.5">{t('Next Appointment')}</p><p className="text-sm font-bold">{note.nextAppointment}</p></div>}
                                                                                     </div>
                                                                                 )}
                                                                             </div>
@@ -3882,8 +3903,8 @@ const PatientDetails = () => {
                                                 <div className="flex justify-between items-center">
                                                     <h3 className="text-xl font-bold flex items-center gap-2">
                                                         {(encounter.type === 'ANC Visit' || encounter.encounterType === 'ANC Visit') ? (
-                                                            <><span>🤰</span>ANC Documentation</>
-                                                        ) : 'Clinical Documentation'}
+                                                            <><span>🤰</span>{t('ANC Documentation')}</>
+                                                        ) : t('Clinical Documentation')}
                                                     </h3>
                                                     {canEdit && (
                                                         <div className="flex items-center gap-2">
@@ -3898,7 +3919,7 @@ const PatientDetails = () => {
                                                                 }}
                                                                 className="px-4 py-2 rounded flex items-center gap-2 bg-blue-600 text-white hover:bg-blue-700 font-semibold shadow-sm text-sm"
                                                             >
-                                                                <FaClipboardList /> Order Task
+                                                                <FaClipboardList /> {t('Order Task')}
                                                             </button>
                                                             <button
                                                                 onClick={() => { setEditingNoteId(null); setShowSoapModal(true); }}
@@ -3908,7 +3929,7 @@ const PatientDetails = () => {
                                                                     ? "px-4 py-2 rounded flex items-center gap-2 bg-teal-600 text-white hover:bg-teal-700 text-sm font-semibold shadow-sm"
                                                                     : "px-4 py-2 rounded flex items-center gap-2 bg-green-600 text-white hover:bg-green-700 text-sm font-semibold shadow-sm"}
                                                             >
-                                                                <FaPlus /> {(encounter.type === 'ANC Visit' || encounter.encounterType === 'ANC Visit') ? '🤰 Add ANC Note' : (encounter.type === 'Ophthalmology Visit' || encounter.encounterType === 'Ophthalmology Visit') ? '👁️ Add Eye Clinical Note' : 'Add Clinical Note'}
+                                                                <FaPlus /> {(encounter.type === 'ANC Visit' || encounter.encounterType === 'ANC Visit') ? `🤰 ${t('Add ANC Note')}` : (encounter.type === 'Ophthalmology Visit' || encounter.encounterType === 'Ophthalmology Visit') ? `👁️ ${t('Add Eye Clinical Note')}` : t('Add Clinical Note')}
                                                             </button>
                                                         </div>
                                                     )}
@@ -3926,7 +3947,7 @@ const PatientDetails = () => {
                                                         : [];
                                                     if (allNotes.length === 0) {
                                                         return (
-                                                            <p className="text-gray-500">No doctor clinical notes recorded yet. Click "Add Clinical Note" to begin documentation.</p>
+                                                            <p className="text-gray-500">{t('No doctor clinical notes recorded yet. Click "Add Clinical Note" to begin documentation.')}</p>
                                                         );
                                                     }
                                                     return (
@@ -3936,7 +3957,7 @@ const PatientDetails = () => {
                                                                 const noteDoctor = note.doctor;
                                                                 const noteDoctorId = typeof noteDoctor === 'object' ? noteDoctor?._id?.toString() : noteDoctor?.toString();
                                                                 const isNoteAuthor = noteDoctorId === user?._id;
-                                                                const noteDoctorName = typeof noteDoctor === 'object' ? (noteDoctor?.name || 'Unknown') : (encounter.consultingPhysician?.name || 'Unknown');
+                                                                const noteDoctorName = typeof noteDoctor === 'object' ? (noteDoctor?.name || t('Unknown')) : (encounter.consultingPhysician?.name || t('Unknown'));
 
                                                                 return (
                                                                     <div key={noteId || noteIndex} className="border rounded-xl shadow-sm overflow-hidden">
@@ -3948,12 +3969,12 @@ const PatientDetails = () => {
                                                                                 </div>
                                                                                 <div>
                                                                                     <p className="font-semibold text-sm">
-                                                                                        {noteDoctorName.toLowerCase().startsWith('dr.') || noteDoctorName.toLowerCase().startsWith('nurse') ? noteDoctorName : `Dr. ${noteDoctorName}`}
+                                                                                        {noteDoctorName.toLowerCase().startsWith('dr.') || noteDoctorName.toLowerCase().startsWith('nurse') ? noteDoctorName : `${t('Dr.')} ${noteDoctorName}`}
                                                                                     </p>
                                                                                     <p className="text-blue-200 text-xs">
-                                                                                        {note.createdAt ? new Date(note.createdAt).toLocaleString() : 'Date N/A'}
+                                                                                        {note.createdAt ? new Date(note.createdAt).toLocaleString(dateLocale) : t('Date N/A')}
                                                                                         {note.updatedAt && note.updatedAt !== note.createdAt && (
-                                                                                            <span className="ml-2">(updated {new Date(note.updatedAt).toLocaleString()})</span>
+                                                                                            <span className="ml-2">({t('updated')} {new Date(note.updatedAt).toLocaleString(dateLocale)})</span>
                                                                                         )}
                                                                                     </p>
                                                                                 </div>
@@ -3963,7 +3984,7 @@ const PatientDetails = () => {
                                                                                     onClick={() => { setEditingNoteId(noteId); setShowSoapModal(true); }}
                                                                                     className="flex items-center gap-1 bg-white text-blue-700 px-3 py-1 rounded-lg text-sm font-semibold hover:bg-blue-50 transition"
                                                                                 >
-                                                                                    <FaEdit /> Edit
+                                                                                    <FaEdit /> {t('Edit')}
                                                                                 </button>
                                                                             )}
                                                                         </div>
@@ -3974,7 +3995,7 @@ const PatientDetails = () => {
                                                                                 <div className="space-y-3">
                                                                                     <div className="bg-pink-50 border border-pink-200 rounded-lg p-3 flex items-center gap-2 text-sm text-pink-800">
                                                                                         <span className="text-lg">🤰</span>
-                                                                                        <span><strong>ANC Visit Note</strong> — {note.gestation ? `${note.gestation} Gestation` : ''} {note.gravida ? `| ${note.gravida}` : ''}{note.para ? `${note.para}` : ''}</span>
+                                                                                        <span><strong>{t('ANC Visit Note')}</strong> — {note.gestation ? `${note.gestation} ${t('Gestation')}` : ''} {note.gravida ? `| ${note.gravida}` : ''}{note.para ? `${note.para}` : ''}</span>
                                                                                     </div>
                                                                                     {/* Booking Info Row */}
                                                                                     <div className="grid grid-cols-2 md:grid-cols-3 gap-2 text-xs">
@@ -3987,13 +4008,13 @@ const PatientDetails = () => {
                                                                                             { label: 'Gestation', val: note.gestation },
                                                                                         ].filter(f => f.val).map(f => (
                                                                                             <div key={f.label} className="bg-gray-50 rounded p-2 border">
-                                                                                                <p className="text-gray-500 font-semibold text-[10px]">{f.label}</p>
+                                                                                                <p className="text-gray-500 font-semibold text-[10px]">{t(f.label)}</p>
                                                                                                 <p className="font-bold text-gray-800">{f.val}</p>
                                                                                             </div>
                                                                                         ))}
                                                                                     </div>
-                                                                                    {note.ancComplaints && <div className="bg-gray-50 p-2 rounded border-l-4 border-pink-400"><p className="text-[11px] font-bold text-gray-600 mb-0.5">Chief Complaints</p><p className="text-sm text-gray-800 whitespace-pre-wrap">{note.ancComplaints}</p></div>}
-                                                                                    {note.ancRiskFactors && <div className="bg-red-50 p-2 rounded border-l-4 border-red-400"><p className="text-[11px] font-bold text-red-700 mb-0.5">⚠ Risk Factors</p><p className="text-sm text-gray-800 whitespace-pre-wrap">{note.ancRiskFactors}</p></div>}
+                                                                                    {note.ancComplaints && <div className="bg-gray-50 p-2 rounded border-l-4 border-pink-400"><p className="text-[11px] font-bold text-gray-600 mb-0.5">{t('Chief Complaints')}</p><p className="text-sm text-gray-800 whitespace-pre-wrap">{note.ancComplaints}</p></div>}
+                                                                                    {note.ancRiskFactors && <div className="bg-red-50 p-2 rounded border-l-4 border-red-400"><p className="text-[11px] font-bold text-red-700 mb-0.5">⚠ {t('Risk Factors')}</p><p className="text-sm text-gray-800 whitespace-pre-wrap">{note.ancRiskFactors}</p></div>}
                                                                                     {/* Vitals Row */}
                                                                                     <div className="grid grid-cols-2 md:grid-cols-3 gap-2 text-xs">
                                                                                         {[
@@ -4005,7 +4026,7 @@ const PatientDetails = () => {
                                                                                             { label: 'Urinalysis', val: note.urinalysis },
                                                                                         ].filter(f => f.val).map(f => (
                                                                                             <div key={f.label} className="bg-blue-50 rounded p-2 border border-blue-100">
-                                                                                                <p className="text-blue-600 font-semibold text-[10px]">{f.label}</p>
+                                                                                                <p className="text-blue-600 font-semibold text-[10px]">{t(f.label)}</p>
                                                                                                 <p className="font-bold text-gray-800">{f.val} {f.unit || ''}</p>
                                                                                             </div>
                                                                                         ))}
@@ -4024,7 +4045,7 @@ const PatientDetails = () => {
                                                                                             { label: 'AFI', val: note.amnioticFluidIndex },
                                                                                         ].filter(f => f.val).map(f => (
                                                                                             <div key={f.label} className="bg-green-50 rounded p-2 border border-green-100">
-                                                                                                <p className="text-green-700 font-semibold text-[10px]">{f.label}</p>
+                                                                                                <p className="text-green-700 font-semibold text-[10px]">{t(f.label)}</p>
                                                                                                 <p className="font-bold text-gray-800">{f.val} {f.unit || ''}</p>
                                                                                             </div>
                                                                                         ))}
@@ -4040,16 +4061,16 @@ const PatientDetails = () => {
                                                                                             { label: 'Blood Group/Genotype', val: note.bloodGroupGenotype },
                                                                                         ].filter(f => f.val).map(f => (
                                                                                             <div key={f.label} className="bg-purple-50 rounded p-2 border border-purple-100">
-                                                                                                <p className="text-purple-700 font-semibold text-[10px]">{f.label}</p>
+                                                                                                <p className="text-purple-700 font-semibold text-[10px]">{t(f.label)}</p>
                                                                                                 <p className="text-gray-800">{f.val}</p>
                                                                                             </div>
                                                                                         ))}
                                                                                     </div>
-                                                                                    {note.assessment && <div className="bg-yellow-50 p-2 rounded border-l-4 border-yellow-400"><p className="text-[11px] font-bold text-yellow-700 mb-0.5">Assessment</p><p className="text-sm whitespace-pre-wrap">{note.assessment}</p></div>}
-                                                                                    {note.plan && <div className="bg-yellow-50 p-2 rounded border-l-4 border-orange-400"><p className="text-[11px] font-bold text-orange-700 mb-0.5">Plan</p><p className="text-sm whitespace-pre-wrap">{note.plan}</p></div>}
-                                                                                    {note.ancCounselling && <div className="bg-teal-50 p-2 rounded border-l-4 border-teal-400"><p className="text-[11px] font-bold text-teal-700 mb-0.5">Counselling Given</p><p className="text-sm whitespace-pre-wrap">{note.ancCounselling}</p></div>}
-                                                                                    {note.ancReferral && <div className="bg-red-50 p-2 rounded border-l-4 border-red-400"><p className="text-[11px] font-bold text-red-700 mb-0.5">Referral</p><p className="text-sm whitespace-pre-wrap">{note.ancReferral}</p></div>}
-                                                                                    {note.nextAppointment && <div className="bg-green-50 p-2 rounded border-l-4 border-green-400"><p className="text-[11px] font-bold text-green-700 mb-0.5">Next Appointment</p><p className="text-sm font-bold">{note.nextAppointment}</p></div>}
+                                                                                    {note.assessment && <div className="bg-yellow-50 p-2 rounded border-l-4 border-yellow-400"><p className="text-[11px] font-bold text-yellow-700 mb-0.5">{t('Assessment')}</p><p className="text-sm whitespace-pre-wrap">{note.assessment}</p></div>}
+                                                                                    {note.plan && <div className="bg-yellow-50 p-2 rounded border-l-4 border-orange-400"><p className="text-[11px] font-bold text-orange-700 mb-0.5">{t('Plan')}</p><p className="text-sm whitespace-pre-wrap">{note.plan}</p></div>}
+                                                                                    {note.ancCounselling && <div className="bg-teal-50 p-2 rounded border-l-4 border-teal-400"><p className="text-[11px] font-bold text-teal-700 mb-0.5">{t('Counselling Given')}</p><p className="text-sm whitespace-pre-wrap">{note.ancCounselling}</p></div>}
+                                                                                    {note.ancReferral && <div className="bg-red-50 p-2 rounded border-l-4 border-red-400"><p className="text-[11px] font-bold text-red-700 mb-0.5">{t('Referral')}</p><p className="text-sm whitespace-pre-wrap">{note.ancReferral}</p></div>}
+                                                                                    {note.nextAppointment && <div className="bg-green-50 p-2 rounded border-l-4 border-green-400"><p className="text-[11px] font-bold text-green-700 mb-0.5">{t('Next Appointment')}</p><p className="text-sm font-bold">{note.nextAppointment}</p></div>}
                                                                                 </div>
                                                                             )}
 
@@ -4066,7 +4087,7 @@ const PatientDetails = () => {
                                                                                             className="w-full bg-gradient-to-r from-gray-100 to-gray-50 hover:from-gray-200 hover:to-gray-100 p-3 flex justify-between items-center transition-colors"
                                                                                         >
                                                                                             <h4 className="text-base font-bold text-gray-800 flex items-center gap-2">
-                                                                                                <FaNotesMedical className="text-blue-600" /> Clinical History
+                                                                                                <FaNotesMedical className="text-blue-600" /> {t('Clinical History')}
                                                                                             </h4>
                                                                                             {expandedSections[`history_${noteId}`] ? <FaChevronUp className="text-gray-600" /> : <FaChevronDown className="text-gray-600" />}
                                                                                         </button>
@@ -4074,73 +4095,73 @@ const PatientDetails = () => {
                                                                                             <div className="p-4 space-y-3 bg-white">
                                                                                                 {note.presentingComplaints && (
                                                                                                     <div className="bg-gray-50 p-3 rounded border-l-4 border-gray-400">
-                                                                                                        <p className="font-semibold text-gray-700 mb-1 text-sm">01. Presenting Complaints</p>
+                                                                                                        <p className="font-semibold text-gray-700 mb-1 text-sm">{t('01. Presenting Complaints')}</p>
                                                                                                         <p className="text-gray-800 whitespace-pre-wrap text-sm">{note.presentingComplaints}</p>
                                                                                                     </div>
                                                                                                 )}
                                                                                                 {note.historyOfPresentingComplaint && (
                                                                                                     <div className="bg-gray-50 p-3 rounded border-l-4 border-gray-400">
-                                                                                                        <p className="font-semibold text-gray-700 mb-1 text-sm">02. History of Presenting Complaint</p>
+                                                                                                        <p className="font-semibold text-gray-700 mb-1 text-sm">{t('02. History of Presenting Complaint')}</p>
                                                                                                         <p className="text-gray-800 whitespace-pre-wrap text-sm">{note.historyOfPresentingComplaint}</p>
                                                                                                     </div>
                                                                                                 )}
                                                                                                 {note.systemReview && (
                                                                                                     <div className="bg-gray-50 p-3 rounded border-l-4 border-gray-400">
-                                                                                                        <p className="font-semibold text-gray-700 mb-1 text-sm">03. System Review</p>
+                                                                                                        <p className="font-semibold text-gray-700 mb-1 text-sm">{t('03. System Review')}</p>
                                                                                                         <p className="text-gray-800 whitespace-pre-wrap text-sm">{note.systemReview}</p>
                                                                                                     </div>
                                                                                                 )}
                                                                                                 {note.pastMedicalSurgicalHistory && (
                                                                                                     <div className="bg-gray-50 p-3 rounded border-l-4 border-gray-400">
-                                                                                                        <p className="font-semibold text-gray-700 mb-1 text-sm">04. Past Medical / Surgical History</p>
+                                                                                                        <p className="font-semibold text-gray-700 mb-1 text-sm">{t('04. Past Medical / Surgical History')}</p>
                                                                                                         <p className="text-gray-800 whitespace-pre-wrap text-sm">{note.pastMedicalSurgicalHistory}</p>
                                                                                                     </div>
                                                                                                 )}
                                                                                                 {note.socialFamilyHistory && (
                                                                                                     <div className="bg-gray-50 p-3 rounded border-l-4 border-gray-400">
-                                                                                                        <p className="font-semibold text-gray-700 mb-1 text-sm">05. Social and Family History</p>
+                                                                                                        <p className="font-semibold text-gray-700 mb-1 text-sm">{t('05. Social and Family History')}</p>
                                                                                                         <p className="text-gray-800 whitespace-pre-wrap text-sm">{note.socialFamilyHistory}</p>
                                                                                                     </div>
                                                                                                 )}
                                                                                                 {note.drugsHistory && (
                                                                                                     <div className="bg-gray-50 p-3 rounded border-l-4 border-gray-400">
-                                                                                                        <p className="font-semibold text-gray-700 mb-1 text-sm">06. Drugs History</p>
+                                                                                                        <p className="font-semibold text-gray-700 mb-1 text-sm">{t('06. Drugs History')}</p>
                                                                                                         <p className="text-gray-800 whitespace-pre-wrap text-sm">{note.drugsHistory}</p>
                                                                                                     </div>
                                                                                                 )}
                                                                                                 {note.functionalCognitiveStatus && (
                                                                                                     <div className="bg-gray-50 p-3 rounded border-l-4 border-gray-400">
-                                                                                                        <p className="font-semibold text-gray-700 mb-1 text-sm">07. Functional Cognitive Status</p>
+                                                                                                        <p className="font-semibold text-gray-700 mb-1 text-sm">{t('07. Functional Cognitive Status')}</p>
                                                                                                         <p className="text-gray-800 whitespace-pre-wrap text-sm">{note.functionalCognitiveStatus}</p>
                                                                                                     </div>
                                                                                                 )}
                                                                                                 {note.menstruationGynecologicalObstetricsHistory && (
                                                                                                     <div className="bg-gray-50 p-3 rounded border-l-4 border-gray-400">
-                                                                                                        <p className="font-semibold text-gray-700 mb-1 text-sm">08. Menstruation / Gyn / Obstetrics History</p>
+                                                                                                        <p className="font-semibold text-gray-700 mb-1 text-sm">{t('08. Menstruation / Gyn / Obstetrics History')}</p>
                                                                                                         <p className="text-gray-800 whitespace-pre-wrap text-sm">{note.menstruationGynecologicalObstetricsHistory}</p>
                                                                                                     </div>
                                                                                                 )}
                                                                                                 {note.pregnancyHistory && (
                                                                                                     <div className="bg-gray-50 p-3 rounded border-l-4 border-gray-400">
-                                                                                                        <p className="font-semibold text-gray-700 mb-1 text-sm">09. Pregnancy History</p>
+                                                                                                        <p className="font-semibold text-gray-700 mb-1 text-sm">{t('09. Pregnancy History')}</p>
                                                                                                         <p className="text-gray-800 whitespace-pre-wrap text-sm">{note.pregnancyHistory}</p>
                                                                                                     </div>
                                                                                                 )}
                                                                                                 {note.immunization && (
                                                                                                     <div className="bg-gray-50 p-3 rounded border-l-4 border-gray-400">
-                                                                                                        <p className="font-semibold text-gray-700 mb-1 text-sm">10. Immunization</p>
+                                                                                                        <p className="font-semibold text-gray-700 mb-1 text-sm">{t('10. Immunization')}</p>
                                                                                                         <p className="text-gray-800 whitespace-pre-wrap text-sm">{note.immunization}</p>
                                                                                                     </div>
                                                                                                 )}
                                                                                                 {note.nutritional && (
                                                                                                     <div className="bg-gray-50 p-3 rounded border-l-4 border-gray-400">
-                                                                                                        <p className="font-semibold text-gray-700 mb-1 text-sm">11. Nutritional</p>
+                                                                                                        <p className="font-semibold text-gray-700 mb-1 text-sm">{t('11. Nutritional')}</p>
                                                                                                         <p className="text-gray-800 whitespace-pre-wrap text-sm">{note.nutritional}</p>
                                                                                                     </div>
                                                                                                 )}
                                                                                                 {note.developmentalMilestones && (
                                                                                                     <div className="bg-gray-50 p-3 rounded border-l-4 border-gray-400">
-                                                                                                        <p className="font-semibold text-gray-700 mb-1 text-sm">12. Developmental Milestones</p>
+                                                                                                        <p className="font-semibold text-gray-700 mb-1 text-sm">{t('12. Developmental Milestones')}</p>
                                                                                                         <p className="text-gray-800 whitespace-pre-wrap text-sm">{note.developmentalMilestones}</p>
                                                                                                     </div>
                                                                                                 )}
@@ -4159,7 +4180,7 @@ const PatientDetails = () => {
                                                                                             className="w-full bg-gradient-to-r from-teal-700 to-emerald-700 hover:from-teal-800 hover:to-emerald-800 text-white p-3 flex justify-between items-center transition-colors"
                                                                                         >
                                                                                             <h4 className="text-base font-bold flex items-center gap-2">
-                                                                                                <FaEye className="text-teal-200" /> Eye Examination (Ophthalmic Assessment)
+                                                                                                <FaEye className="text-teal-200" /> {t('Eye Examination (Ophthalmic Assessment)')}
                                                                                             </h4>
                                                                                             {expandedSections[`eyeEx_${noteId}`] !== false ? <FaChevronUp className="text-white" /> : <FaChevronDown className="text-white" />}
                                                                                         </button>
@@ -4169,49 +4190,49 @@ const PatientDetails = () => {
                                                                                                 {(note.vaDistanceUnaidedOD || note.vaDistanceUnaidedOS || note.vaDistancePinholeOD || note.vaDistancePinholeOS || note.vaDistanceAidedOD || note.vaDistanceAidedOS || note.vaNearOD || note.vaNearOS || note.refractionOD || note.refractionOS) && (
                                                                                                     <div className="bg-slate-50 border rounded-lg p-3">
                                                                                                         <p className="font-bold text-teal-800 mb-2 text-sm flex items-center gap-1">
-                                                                                                            <FaEye /> 1. Visual Acuity & Refraction
+                                                                                                            <FaEye /> {t('1. Visual Acuity & Refraction')}
                                                                                                         </p>
                                                                                                         <div className="overflow-x-auto">
                                                                                                             <table className="w-full text-xs text-left border-collapse bg-white rounded border">
                                                                                                                 <thead>
                                                                                                                     <tr className="bg-slate-100 border-b text-gray-700">
-                                                                                                                        <th className="p-2 font-semibold">Test Parameter</th>
-                                                                                                                        <th className="p-2 font-bold text-blue-700 bg-blue-50/50">Right Eye (OD)</th>
-                                                                                                                        <th className="p-2 font-bold text-emerald-700 bg-emerald-50/50">Left Eye (OS)</th>
+                                                                                                                        <th className="p-2 font-semibold">{t('Test Parameter')}</th>
+                                                                                                                        <th className="p-2 font-bold text-blue-700 bg-blue-50/50">{t('Right Eye (OD)')}</th>
+                                                                                                                        <th className="p-2 font-bold text-emerald-700 bg-emerald-50/50">{t('Left Eye (OS)')}</th>
                                                                                                                     </tr>
                                                                                                                 </thead>
                                                                                                                 <tbody className="divide-y text-gray-800">
                                                                                                                     {(note.vaDistanceUnaidedOD || note.vaDistanceUnaidedOS) && (
                                                                                                                         <tr>
-                                                                                                                            <td className="p-2 font-medium text-gray-600">Distance VA (Unaided)</td>
+                                                                                                                            <td className="p-2 font-medium text-gray-600">{t('Distance VA (Unaided)')}</td>
                                                                                                                             <td className="p-2 font-bold text-blue-900 bg-blue-50/20">{note.vaDistanceUnaidedOD || '—'}</td>
                                                                                                                             <td className="p-2 font-bold text-emerald-900 bg-emerald-50/20">{note.vaDistanceUnaidedOS || '—'}</td>
                                                                                                                         </tr>
                                                                                                                     )}
                                                                                                                     {(note.vaDistancePinholeOD || note.vaDistancePinholeOS) && (
                                                                                                                         <tr>
-                                                                                                                            <td className="p-2 font-medium text-gray-600">Pinhole VA (PH)</td>
+                                                                                                                            <td className="p-2 font-medium text-gray-600">{t('Pinhole VA (PH)')}</td>
                                                                                                                             <td className="p-2 bg-blue-50/20">{note.vaDistancePinholeOD || '—'}</td>
                                                                                                                             <td className="p-2 bg-emerald-50/20">{note.vaDistancePinholeOS || '—'}</td>
                                                                                                                         </tr>
                                                                                                                     )}
                                                                                                                     {(note.vaDistanceAidedOD || note.vaDistanceAidedOS) && (
                                                                                                                         <tr>
-                                                                                                                            <td className="p-2 font-medium text-gray-600">Aided / BCVA</td>
+                                                                                                                            <td className="p-2 font-medium text-gray-600">{t('Aided / BCVA')}</td>
                                                                                                                             <td className="p-2 bg-blue-50/20">{note.vaDistanceAidedOD || '—'}</td>
                                                                                                                             <td className="p-2 bg-emerald-50/20">{note.vaDistanceAidedOS || '—'}</td>
                                                                                                                         </tr>
                                                                                                                     )}
                                                                                                                     {(note.vaNearOD || note.vaNearOS) && (
                                                                                                                         <tr>
-                                                                                                                            <td className="p-2 font-medium text-gray-600">Near Vision</td>
+                                                                                                                            <td className="p-2 font-medium text-gray-600">{t('Near Vision')}</td>
                                                                                                                             <td className="p-2 bg-blue-50/20">{note.vaNearOD || '—'}</td>
                                                                                                                             <td className="p-2 bg-emerald-50/20">{note.vaNearOS || '—'}</td>
                                                                                                                         </tr>
                                                                                                                     )}
                                                                                                                     {(note.refractionOD || note.refractionOS) && (
                                                                                                                         <tr>
-                                                                                                                            <td className="p-2 font-medium text-gray-600">Refraction</td>
+                                                                                                                            <td className="p-2 font-medium text-gray-600">{t('Refraction')}</td>
                                                                                                                             <td className="p-2 font-mono text-xs bg-blue-50/20">{note.refractionOD || '—'}</td>
                                                                                                                             <td className="p-2 font-mono text-xs bg-emerald-50/20">{note.refractionOS || '—'}</td>
                                                                                                                         </tr>
@@ -4226,16 +4247,16 @@ const PatientDetails = () => {
                                                                                                 {(note.iopOD || note.iopOS || note.iopMethod) && (
                                                                                                     <div className="bg-teal-50/60 border border-teal-200 rounded-lg p-3">
                                                                                                         <p className="font-bold text-teal-800 mb-2 text-sm flex items-center justify-between">
-                                                                                                            <span>🩺 2. Intraocular Pressure (Tonometry)</span>
-                                                                                                            {note.iopMethod && <span className="text-xs font-normal text-teal-700 bg-teal-100 px-2 py-0.5 rounded">{note.iopMethod} {note.iopTime ? `@ ${note.iopTime}` : ''}</span>}
+                                                                                                            <span>🩺 {t('2. Intraocular Pressure (Tonometry)')}</span>
+                                                                                                            {note.iopMethod && <span className="text-xs font-normal text-teal-700 bg-teal-100 px-2 py-0.5 rounded">{t(note.iopMethod)} {note.iopTime ? `@ ${note.iopTime}` : ''}</span>}
                                                                                                         </p>
                                                                                                         <div className="grid grid-cols-2 gap-3 text-sm">
                                                                                                             <div className="bg-white p-2.5 rounded border border-blue-200 text-center">
-                                                                                                                <span className="text-xs text-blue-600 font-bold block uppercase">Right Eye (OD)</span>
+                                                                                                                <span className="text-xs text-blue-600 font-bold block uppercase">{t('Right Eye (OD)')}</span>
                                                                                                                 <span className="text-xl font-black text-gray-800">{note.iopOD ? `${note.iopOD} mmHg` : '—'}</span>
                                                                                                             </div>
                                                                                                             <div className="bg-white p-2.5 rounded border border-emerald-200 text-center">
-                                                                                                                <span className="text-xs text-emerald-600 font-bold block uppercase">Left Eye (OS)</span>
+                                                                                                                <span className="text-xs text-emerald-600 font-bold block uppercase">{t('Left Eye (OS)')}</span>
                                                                                                                 <span className="text-xl font-black text-gray-800">{note.iopOS ? `${note.iopOS} mmHg` : '—'}</span>
                                                                                                             </div>
                                                                                                         </div>
@@ -4245,27 +4266,27 @@ const PatientDetails = () => {
                                                                                                 {/* 3. Anterior Segment Findings */}
                                                                                                 {(note.adnexaOD || note.adnexaOS || note.conjunctivaScleraOD || note.conjunctivaScleraOS || note.corneaOD || note.corneaOS || note.anteriorChamberOD || note.anteriorChamberOS || note.irisPupilOD || note.irisPupilOS || note.lensOD || note.lensOS) && (
                                                                                                     <div className="border rounded-lg p-3 bg-white">
-                                                                                                        <p className="font-bold text-teal-800 mb-2 text-sm">🔬 3. Anterior Segment (Slit Lamp Biomicroscopy)</p>
+                                                                                                        <p className="font-bold text-teal-800 mb-2 text-sm">🔬 {t('3. Anterior Segment (Slit Lamp Biomicroscopy)')}</p>
                                                                                                         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                                                                                                             {/* OD */}
                                                                                                             <div className="bg-blue-50/40 border border-blue-200 rounded p-3 space-y-2 text-xs">
-                                                                                                                <p className="font-bold text-blue-800 border-b pb-1 text-sm">Right Eye (OD)</p>
-                                                                                                                {note.adnexaOD && <div><span className="font-semibold text-gray-600">Adnexa/Lids: </span><span>{note.adnexaOD}</span></div>}
-                                                                                                                {note.conjunctivaScleraOD && <div><span className="font-semibold text-gray-600">Conjunctiva/Sclera: </span><span>{note.conjunctivaScleraOD}</span></div>}
-                                                                                                                {note.corneaOD && <div><span className="font-semibold text-gray-600">Cornea: </span><span>{note.corneaOD}</span></div>}
-                                                                                                                {note.anteriorChamberOD && <div><span className="font-semibold text-gray-600">Anterior Chamber: </span><span>{note.anteriorChamberOD}</span></div>}
-                                                                                                                {note.irisPupilOD && <div><span className="font-semibold text-gray-600">Iris & Pupil: </span><span>{note.irisPupilOD}</span></div>}
-                                                                                                                {note.lensOD && <div><span className="font-semibold text-gray-600">Lens: </span><span>{note.lensOD}</span></div>}
+                                                                                                                <p className="font-bold text-blue-800 border-b pb-1 text-sm">{t('Right Eye (OD)')}</p>
+                                                                                                                {note.adnexaOD && <div><span className="font-semibold text-gray-600">{t('Adnexa/Lids')}: </span><span>{note.adnexaOD}</span></div>}
+                                                                                                                {note.conjunctivaScleraOD && <div><span className="font-semibold text-gray-600">{t('Conjunctiva/Sclera')}: </span><span>{note.conjunctivaScleraOD}</span></div>}
+                                                                                                                {note.corneaOD && <div><span className="font-semibold text-gray-600">{t('Cornea')}: </span><span>{note.corneaOD}</span></div>}
+                                                                                                                {note.anteriorChamberOD && <div><span className="font-semibold text-gray-600">{t('Anterior Chamber')}: </span><span>{note.anteriorChamberOD}</span></div>}
+                                                                                                                {note.irisPupilOD && <div><span className="font-semibold text-gray-600">{t('Iris & Pupil')}: </span><span>{note.irisPupilOD}</span></div>}
+                                                                                                                {note.lensOD && <div><span className="font-semibold text-gray-600">{t('Lens')}: </span><span>{note.lensOD}</span></div>}
                                                                                                             </div>
                                                                                                             {/* OS */}
                                                                                                             <div className="bg-emerald-50/40 border border-emerald-200 rounded p-3 space-y-2 text-xs">
-                                                                                                                <p className="font-bold text-emerald-800 border-b pb-1 text-sm">Left Eye (OS)</p>
-                                                                                                                {note.adnexaOS && <div><span className="font-semibold text-gray-600">Adnexa/Lids: </span><span>{note.adnexaOS}</span></div>}
-                                                                                                                {note.conjunctivaScleraOS && <div><span className="font-semibold text-gray-600">Conjunctiva/Sclera: </span><span>{note.conjunctivaScleraOS}</span></div>}
-                                                                                                                {note.corneaOS && <div><span className="font-semibold text-gray-600">Cornea: </span><span>{note.corneaOS}</span></div>}
-                                                                                                                {note.anteriorChamberOS && <div><span className="font-semibold text-gray-600">Anterior Chamber: </span><span>{note.anteriorChamberOS}</span></div>}
-                                                                                                                {note.irisPupilOS && <div><span className="font-semibold text-gray-600">Iris & Pupil: </span><span>{note.irisPupilOS}</span></div>}
-                                                                                                                {note.lensOS && <div><span className="font-semibold text-gray-600">Lens: </span><span>{note.lensOS}</span></div>}
+                                                                                                                <p className="font-bold text-emerald-800 border-b pb-1 text-sm">{t('Left Eye (OS)')}</p>
+                                                                                                                {note.adnexaOS && <div><span className="font-semibold text-gray-600">{t('Adnexa/Lids')}: </span><span>{note.adnexaOS}</span></div>}
+                                                                                                                {note.conjunctivaScleraOS && <div><span className="font-semibold text-gray-600">{t('Conjunctiva/Sclera')}: </span><span>{note.conjunctivaScleraOS}</span></div>}
+                                                                                                                {note.corneaOS && <div><span className="font-semibold text-gray-600">{t('Cornea')}: </span><span>{note.corneaOS}</span></div>}
+                                                                                                                {note.anteriorChamberOS && <div><span className="font-semibold text-gray-600">{t('Anterior Chamber')}: </span><span>{note.anteriorChamberOS}</span></div>}
+                                                                                                                {note.irisPupilOS && <div><span className="font-semibold text-gray-600">{t('Iris & Pupil')}: </span><span>{note.irisPupilOS}</span></div>}
+                                                                                                                {note.lensOS && <div><span className="font-semibold text-gray-600">{t('Lens')}: </span><span>{note.lensOS}</span></div>}
                                                                                                             </div>
                                                                                                         </div>
                                                                                                     </div>
@@ -4275,27 +4296,27 @@ const PatientDetails = () => {
                                                                                                 {(note.dilatingDrops || note.opticDiscOD || note.opticDiscOS || note.maculaOD || note.maculaOS || note.retinaVesselsOD || note.retinaVesselsOS || note.retinaBackgroundOD || note.retinaBackgroundOS || note.vitreousOD || note.vitreousOS) && (
                                                                                                     <div className="border rounded-lg p-3 bg-white">
                                                                                                         <p className="font-bold text-teal-800 mb-2 text-sm flex items-center justify-between">
-                                                                                                            <span>👁️ 4. Posterior Segment / Fundus Examination</span>
-                                                                                                            {note.dilatingDrops && <span className="text-xs font-normal text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded">Drops: {note.dilatingDrops}</span>}
+                                                                                                            <span>👁️ {t('4. Posterior Segment / Fundus Examination')}</span>
+                                                                                                            {note.dilatingDrops && <span className="text-xs font-normal text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded">{t('Drops')}: {note.dilatingDrops}</span>}
                                                                                                         </p>
                                                                                                         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                                                                                                             {/* OD */}
                                                                                                             <div className="bg-blue-50/40 border border-blue-200 rounded p-3 space-y-2 text-xs">
-                                                                                                                <p className="font-bold text-blue-800 border-b pb-1 text-sm">Right Eye (OD)</p>
-                                                                                                                {note.opticDiscOD && <div><span className="font-semibold text-gray-600">Optic Disc / CDR: </span><span>{note.opticDiscOD}</span></div>}
-                                                                                                                {note.maculaOD && <div><span className="font-semibold text-gray-600">Macula & Fovea: </span><span>{note.maculaOD}</span></div>}
-                                                                                                                {note.retinaVesselsOD && <div><span className="font-semibold text-gray-600">Retinal Vessels: </span><span>{note.retinaVesselsOD}</span></div>}
-                                                                                                                {note.retinaBackgroundOD && <div><span className="font-semibold text-gray-600">Retinal Periphery: </span><span>{note.retinaBackgroundOD}</span></div>}
-                                                                                                                {note.vitreousOD && <div><span className="font-semibold text-gray-600">Vitreous: </span><span>{note.vitreousOD}</span></div>}
+                                                                                                                <p className="font-bold text-blue-800 border-b pb-1 text-sm">{t('Right Eye (OD)')}</p>
+                                                                                                                {note.opticDiscOD && <div><span className="font-semibold text-gray-600">{t('Optic Disc / CDR')}: </span><span>{note.opticDiscOD}</span></div>}
+                                                                                                                {note.maculaOD && <div><span className="font-semibold text-gray-600">{t('Macula & Fovea')}: </span><span>{note.maculaOD}</span></div>}
+                                                                                                                {note.retinaVesselsOD && <div><span className="font-semibold text-gray-600">{t('Retinal Vessels')}: </span><span>{note.retinaVesselsOD}</span></div>}
+                                                                                                                {note.retinaBackgroundOD && <div><span className="font-semibold text-gray-600">{t('Retinal Periphery')}: </span><span>{note.retinaBackgroundOD}</span></div>}
+                                                                                                                {note.vitreousOD && <div><span className="font-semibold text-gray-600">{t('Vitreous')}: </span><span>{note.vitreousOD}</span></div>}
                                                                                                             </div>
                                                                                                             {/* OS */}
                                                                                                             <div className="bg-emerald-50/40 border border-emerald-200 rounded p-3 space-y-2 text-xs">
-                                                                                                                <p className="font-bold text-emerald-800 border-b pb-1 text-sm">Left Eye (OS)</p>
-                                                                                                                {note.opticDiscOS && <div><span className="font-semibold text-gray-600">Optic Disc / CDR: </span><span>{note.opticDiscOS}</span></div>}
-                                                                                                                {note.maculaOS && <div><span className="font-semibold text-gray-600">Macula & Fovea: </span><span>{note.maculaOS}</span></div>}
-                                                                                                                {note.retinaVesselsOS && <div><span className="font-semibold text-gray-600">Retinal Vessels: </span><span>{note.retinaVesselsOS}</span></div>}
-                                                                                                                {note.retinaBackgroundOS && <div><span className="font-semibold text-gray-600">Retinal Periphery: </span><span>{note.retinaBackgroundOS}</span></div>}
-                                                                                                                {note.vitreousOS && <div><span className="font-semibold text-gray-600">Vitreous: </span><span>{note.vitreousOS}</span></div>}
+                                                                                                                <p className="font-bold text-emerald-800 border-b pb-1 text-sm">{t('Left Eye (OS)')}</p>
+                                                                                                                {note.opticDiscOS && <div><span className="font-semibold text-gray-600">{t('Optic Disc / CDR')}: </span><span>{note.opticDiscOS}</span></div>}
+                                                                                                                {note.maculaOS && <div><span className="font-semibold text-gray-600">{t('Macula & Fovea')}: </span><span>{note.maculaOS}</span></div>}
+                                                                                                                {note.retinaVesselsOS && <div><span className="font-semibold text-gray-600">{t('Retinal Vessels')}: </span><span>{note.retinaVesselsOS}</span></div>}
+                                                                                                                {note.retinaBackgroundOS && <div><span className="font-semibold text-gray-600">{t('Retinal Periphery')}: </span><span>{note.retinaBackgroundOS}</span></div>}
+                                                                                                                {note.vitreousOS && <div><span className="font-semibold text-gray-600">{t('Vitreous')}: </span><span>{note.vitreousOS}</span></div>}
                                                                                                             </div>
                                                                                                         </div>
                                                                                                     </div>
@@ -4304,17 +4325,17 @@ const PatientDetails = () => {
                                                                                                 {/* 5. Motility, Gonioscopy, Special & Systemic */}
                                                                                                 {(note.ocularMotility || note.gonioscopySpecialOD || note.gonioscopySpecialOS || note.ocularHistoryNotes || note.generalPhysicalExam || note.generalAppearance) && (
                                                                                                     <div className="bg-slate-50 border rounded-lg p-3 space-y-2 text-xs">
-                                                                                                        <p className="font-bold text-teal-800 text-sm">⚙️ 5. Motility, Special Investigations & Systemic</p>
-                                                                                                        {note.ocularMotility && <div><span className="font-semibold text-gray-700">Ocular Motility & Alignment: </span><span className="text-gray-900">{note.ocularMotility}</span></div>}
+                                                                                                        <p className="font-bold text-teal-800 text-sm">⚙️ {t('5. Motility, Special Investigations & Systemic')}</p>
+                                                                                                        {note.ocularMotility && <div><span className="font-semibold text-gray-700">{t('Ocular Motility & Alignment')}: </span><span className="text-gray-900">{note.ocularMotility}</span></div>}
                                                                                                         {(note.gonioscopySpecialOD || note.gonioscopySpecialOS) && (
                                                                                                             <div className="grid grid-cols-1 md:grid-cols-2 gap-2 pt-1">
-                                                                                                                {note.gonioscopySpecialOD && <div><span className="font-semibold text-blue-700">OD Gonioscopy/Special: </span><span className="text-gray-800">{note.gonioscopySpecialOD}</span></div>}
-                                                                                                                {note.gonioscopySpecialOS && <div><span className="font-semibold text-emerald-700">OS Gonioscopy/Special: </span><span className="text-gray-800">{note.gonioscopySpecialOS}</span></div>}
+                                                                                                                {note.gonioscopySpecialOD && <div><span className="font-semibold text-blue-700">{t('OD Gonioscopy/Special')}: </span><span className="text-gray-800">{note.gonioscopySpecialOD}</span></div>}
+                                                                                                                {note.gonioscopySpecialOS && <div><span className="font-semibold text-emerald-700">{t('OS Gonioscopy/Special')}: </span><span className="text-gray-800">{note.gonioscopySpecialOS}</span></div>}
                                                                                                             </div>
                                                                                                         )}
-                                                                                                        {note.ocularHistoryNotes && <div className="pt-1"><span className="font-semibold text-amber-800">Past Ocular History / TEM: </span><span className="text-gray-800">{note.ocularHistoryNotes}</span></div>}
+                                                                                                        {note.ocularHistoryNotes && <div className="pt-1"><span className="font-semibold text-amber-800">{t('Past Ocular History / TEM')}: </span><span className="text-gray-800">{note.ocularHistoryNotes}</span></div>}
                                                                                                         {(note.generalPhysicalExam || note.generalAppearance) && (
-                                                                                                            <div className="pt-1 border-t mt-1"><span className="font-semibold text-gray-700">General Appearance & Systemic Findings: </span><span className="text-gray-800">{note.generalPhysicalExam || note.generalAppearance}</span></div>
+                                                                                                            <div className="pt-1 border-t mt-1"><span className="font-semibold text-gray-700">{t('General Appearance & Systemic Findings')}: </span><span className="text-gray-800">{note.generalPhysicalExam || note.generalAppearance}</span></div>
                                                                                                         )}
                                                                                                     </div>
                                                                                                 )}
@@ -4331,7 +4352,7 @@ const PatientDetails = () => {
                                                                                             className="w-full bg-gradient-to-r from-teal-100 to-teal-50 hover:from-teal-200 hover:to-teal-100 p-3 flex justify-between items-center transition-colors"
                                                                                         >
                                                                                             <h4 className="text-base font-bold text-gray-800 flex items-center gap-2">
-                                                                                                <FaHeartbeat className="text-teal-600" /> Physical Examination
+                                                                                                <FaHeartbeat className="text-teal-600" /> {t('Physical Examination')}
                                                                                             </h4>
                                                                                             {expandedSections[`physEx_${noteId}`] ? <FaChevronUp className="text-gray-600" /> : <FaChevronDown className="text-gray-600" />}
                                                                                         </button>
@@ -4339,22 +4360,22 @@ const PatientDetails = () => {
                                                                                             <div className="p-4 space-y-3 bg-white">
                                                                                                 {note.generalAppearance && (
                                                                                                     <div className="bg-teal-50 p-3 rounded border-l-4 border-teal-500">
-                                                                                                        <p className="font-semibold text-gray-700 mb-1 text-sm">A. General Appearance</p>
+                                                                                                        <p className="font-semibold text-gray-700 mb-1 text-sm">{t('A. General Appearance')}</p>
                                                                                                         <p className="text-gray-800 whitespace-pre-wrap text-sm">{note.generalAppearance}</p>
                                                                                                     </div>
                                                                                                 )}
                                                                                                 {(note.heent || note.neck || note.cvs || note.resp || note.abd || note.neuro || note.msk || note.skin) && (
                                                                                                     <div className="bg-teal-50 p-3 rounded border-l-4 border-teal-400">
-                                                                                                        <p className="font-semibold text-gray-700 mb-2 text-sm">B. Systemic Examination</p>
+                                                                                                        <p className="font-semibold text-gray-700 mb-2 text-sm">{t('B. Systemic Examination')}</p>
                                                                                                         <div className="grid grid-cols-2 gap-2 text-sm">
-                                                                                                            {note.heent && <div><span className="font-semibold text-gray-600">HEENT: </span><span className="text-gray-800">{note.heent}</span></div>}
-                                                                                                            {note.neck && <div><span className="font-semibold text-gray-600">Neck: </span><span className="text-gray-800">{note.neck}</span></div>}
-                                                                                                            {note.cvs && <div><span className="font-semibold text-gray-600">CVS: </span><span className="text-gray-800">{note.cvs}</span></div>}
-                                                                                                            {note.resp && <div><span className="font-semibold text-gray-600">Resp: </span><span className="text-gray-800">{note.resp}</span></div>}
-                                                                                                            {note.abd && <div><span className="font-semibold text-gray-600">Abd: </span><span className="text-gray-800">{note.abd}</span></div>}
-                                                                                                            {note.neuro && <div><span className="font-semibold text-gray-600">Neuro: </span><span className="text-gray-800">{note.neuro}</span></div>}
-                                                                                                            {note.msk && <div><span className="font-semibold text-gray-600">MSK: </span><span className="text-gray-800">{note.msk}</span></div>}
-                                                                                                            {note.skin && <div><span className="font-semibold text-gray-600">Skin: </span><span className="text-gray-800">{note.skin}</span></div>}
+                                                                                                            {note.heent && <div><span className="font-semibold text-gray-600">{t('HEENT')}: </span><span className="text-gray-800">{note.heent}</span></div>}
+                                                                                                            {note.neck && <div><span className="font-semibold text-gray-600">{t('Neck')}: </span><span className="text-gray-800">{note.neck}</span></div>}
+                                                                                                            {note.cvs && <div><span className="font-semibold text-gray-600">{t('CVS')}: </span><span className="text-gray-800">{note.cvs}</span></div>}
+                                                                                                            {note.resp && <div><span className="font-semibold text-gray-600">{t('Resp')}: </span><span className="text-gray-800">{note.resp}</span></div>}
+                                                                                                            {note.abd && <div><span className="font-semibold text-gray-600">{t('Abd')}: </span><span className="text-gray-800">{note.abd}</span></div>}
+                                                                                                            {note.neuro && <div><span className="font-semibold text-gray-600">{t('Neuro')}: </span><span className="text-gray-800">{note.neuro}</span></div>}
+                                                                                                            {note.msk && <div><span className="font-semibold text-gray-600">{t('MSK')}: </span><span className="text-gray-800">{note.msk}</span></div>}
+                                                                                                            {note.skin && <div><span className="font-semibold text-gray-600">{t('Skin')}: </span><span className="text-gray-800">{note.skin}</span></div>}
                                                                                                         </div>
                                                                                                     </div>
                                                                                                 )}
@@ -4372,7 +4393,7 @@ const PatientDetails = () => {
                                                                                         className="w-full bg-gradient-to-r from-blue-100 to-blue-50 hover:from-blue-200 hover:to-blue-100 p-3 flex justify-between items-center transition-colors"
                                                                                     >
                                                                                         <h4 className="text-base font-bold text-gray-800 flex items-center gap-2">
-                                                                                            <FaFileMedical className="text-green-600" /> Assessment & Plan
+                                                                                            <FaFileMedical className="text-green-600" /> {t('Assessment & Plan')}
                                                                                         </h4>
                                                                                         {expandedSections[`assess_${noteId}`] ? <FaChevronUp className="text-gray-600" /> : <FaChevronDown className="text-gray-600" />}
                                                                                     </button>
@@ -4380,7 +4401,7 @@ const PatientDetails = () => {
                                                                                         <div className="p-4 space-y-3 bg-white">
                                                                                             {(note.assessment || (note.diagnosis && note.diagnosis.length > 0)) && (
                                                                                                 <div className="bg-blue-50 p-3 rounded border-l-4 border-blue-600">
-                                                                                                    <p className="font-semibold text-gray-700 mb-2 text-sm">Assessment (Diagnosis):</p>
+                                                                                                    <p className="font-semibold text-gray-700 mb-2 text-sm">{t('Assessment (Diagnosis)')}:</p>
                                                                                                     {note.diagnosis && note.diagnosis.length > 0 && (
                                                                                                         <div className="mb-2 flex flex-wrap gap-2">
                                                                                                             {note.diagnosis.map((d, i) => (
@@ -4395,7 +4416,7 @@ const PatientDetails = () => {
                                                                                             )}
                                                                                             {note.plan && (
                                                                                                 <div className="bg-green-50 p-3 rounded border-l-4 border-green-600">
-                                                                                                    <p className="font-semibold text-gray-700 mb-1 text-sm">Plan:</p>
+                                                                                                    <p className="font-semibold text-gray-700 mb-1 text-sm">{t('Plan')}:</p>
                                                                                                     <p className="text-gray-800 whitespace-pre-wrap text-sm">{note.plan}</p>
                                                                                                 </div>
                                                                                             )}
@@ -4418,14 +4439,14 @@ const PatientDetails = () => {
                                         {activeTab === 'lab' && (
                                             <div>
                                                 <div className="flex justify-between items-center mb-4">
-                                                    <h3 className="text-xl font-bold">Lab Orders</h3>
+                                                    <h3 className="text-xl font-bold">{t('Lab Orders')}</h3>
                                                     {(user.role === 'doctor' || (['lab_technician', 'lab_scientist'].includes(user.role) && encounter?.type === 'External Investigation')) && (
                                                         <button
                                                             onClick={() => setShowLabModal(true)}
                                                             disabled={!canEdit}
                                                             className={`px-4 py-2 rounded flex items-center gap-2 ${!canEdit ? 'bg-gray-300 cursor-not-allowed text-gray-500' : 'bg-purple-600 text-white hover:bg-purple-700'}`}
                                                         >
-                                                            <FaPlus /> Add Lab Order
+                                                            <FaPlus /> {t('Add Lab Order')}
                                                         </button>
                                                     )}
                                                 </div>
@@ -4436,10 +4457,10 @@ const PatientDetails = () => {
                                                                 <div className="flex justify-between items-start">
                                                                     <div className="flex-1">
                                                                         <p className="font-semibold text-lg">{order.testName}</p>
-                                                                        <p className="text-sm text-gray-600">Ordered: {new Date(order.createdAt).toLocaleString()}</p>
+                                                                        <p className="text-sm text-gray-600">{t('Ordered')}: {new Date(order.createdAt).toLocaleString(dateLocale)}</p>
                                                                         {order.clinicalDetails && (
                                                                             <div className="mt-2 p-2 bg-blue-50 border-l-4 border-blue-400 text-xs italic">
-                                                                                <span className="font-bold text-blue-800 not-italic">Clinical Detail: </span>
+                                                                                <span className="font-bold text-blue-800 not-italic">{t('Clinical Detail')}: </span>
                                                                                 {order.clinicalDetails}
                                                                             </div>
                                                                         )}
@@ -4447,20 +4468,20 @@ const PatientDetails = () => {
                                                                             <details className="mt-2" open={!order.approvedBy}>
                                                                                 <summary className="cursor-pointer text-blue-600 hover:text-blue-800 text-sm font-semibold flex items-center gap-2">
                                                                                     {order.approvedBy ? (
-                                                                                        <>View Official Results</>
+                                                                                        <>{t('View Official Results')}</>
                                                                                     ) : (
                                                                                         <>
                                                                                             <span className="bg-orange-100 text-orange-700 px-2 py-0.5 rounded-full text-[10px] font-bold border border-orange-200">
-                                                                                                PRELIMINARY
+                                                                                                {t('PRELIMINARY')}
                                                                                             </span>
-                                                                                            View Early Results
+                                                                                            {t('View Early Results')}
                                                                                         </>
                                                                                     )}
                                                                                 </summary>
                                                                                 {!order.approvedBy && (
                                                                                     <div className="mt-2 p-2 bg-orange-50 border-l-4 border-orange-400 text-xs text-orange-800 italic">
                                                                                         <FaInfoCircle className="inline mr-1" />
-                                                                                        These results have been entered but not yet formally reviewed and approved by a Lab Scientist.
+                                                                                        {t('These results have been entered but not yet formally reviewed and approved by a Lab Scientist.')}
                                                                                     </div>
                                                                                 )}
                                                                                 <div className="mt-2 p-3 bg-white rounded border text-sm">
@@ -4473,11 +4494,11 @@ const PatientDetails = () => {
                                                                                                         <table className="w-full border-collapse">
                                                                                                             <thead className="bg-gray-100 text-xs text-gray-700">
                                                                                                                 <tr>
-                                                                                                                    <th className="text-left p-2 font-semibold border">Parameter</th>
-                                                                                                                    <th className="text-left p-2 font-semibold border w-24">Value</th>
-                                                                                                                    <th className="text-left p-2 font-semibold border w-16">Unit</th>
-                                                                                                                    <th className="text-left p-2 font-semibold border w-32">Normal</th>
-                                                                                                                    <th className="text-center p-2 font-semibold border w-20">Status</th>
+                                                                                                                    <th className="text-left p-2 font-semibold border">{t('Parameter')}</th>
+                                                                                                                    <th className="text-left p-2 font-semibold border w-24">{t('Value')}</th>
+                                                                                                                    <th className="text-left p-2 font-semibold border w-16">{t('Unit')}</th>
+                                                                                                                    <th className="text-left p-2 font-semibold border w-32">{t('Normal')}</th>
+                                                                                                                    <th className="text-center p-2 font-semibold border w-20">{t('Status')}</th>
                                                                                                                 </tr>
                                                                                                             </thead>
                                                                                                             <tbody className="text-xs">
@@ -4497,9 +4518,7 @@ const PatientDetails = () => {
                                                                                                                                         rangeStatus === 'high' ? 'bg-red-200 text-red-900 border border-red-300' :
                                                                                                                                             'bg-green-200 text-green-900 border border-green-300'
                                                                                                                                         }`}>
-                                                                                                                                        {rangeStatus === 'low' ? 'LOW' :
-                                                                                                                                            rangeStatus === 'high' ? 'HIGH' :
-                                                                                                                                                'NORMAL'}
+                                                                                                                                        {rangeStatus === 'low' ? t('LOW') : rangeStatus === 'high' ? t('HIGH') : t('NORMAL')}
                                                                                                                                     </span>
                                                                                                                                 )}
                                                                                                                             </td>
@@ -4522,18 +4541,18 @@ const PatientDetails = () => {
                                                                     </div>
                                                                     <div className="flex gap-2 ml-4">
                                                                         <span className={`text-xs px-3 py-1 rounded ${order.charge?.status === 'paid' ? 'bg-green-200 text-green-800' : 'bg-yellow-200 text-yellow-800'}`}>
-                                                                            {order.charge?.status === 'paid' ? 'Paid' : 'Unpaid'}
+                                                                            {order.charge?.status === 'paid' ? t('Paid') : t('Unpaid')}
                                                                         </span>
                                                                         <span className={`text-xs px-3 py-1 rounded font-bold uppercase tracking-wider ${order.status === 'completed'
                                                                             ? (order.approvedBy ? 'bg-green-600 text-white' : 'bg-blue-200 text-blue-800')
                                                                             : order.status === 'rejected' ? 'bg-red-100 text-red-800' : 'bg-gray-200 text-gray-600'}`}>
-                                                                            {order.status === 'completed' ? (order.approvedBy ? 'Approved' : 'Review Pending') : order.status}
+                                                                            {order.status === 'completed' ? (order.approvedBy ? t('Approved') : t('Review Pending')) : translateStatus(order.status)}
                                                                         </span>
                                                                         {canEdit && (user.role === 'admin' || order.doctor === user._id || order.doctor?._id === user._id) && order.status !== 'completed' && order.charge?.status !== 'paid' && (
                                                                             <button
                                                                                 onClick={() => handleDeleteOrder('lab', order._id)}
                                                                                 className="p-1.5 text-red-600 hover:bg-red-100 rounded-full transition-colors"
-                                                                                title="Delete Order"
+                                                                                title={t('Delete Order')}
                                                                             >
                                                                                 <FaTrash />
                                                                             </button>
@@ -4543,8 +4562,8 @@ const PatientDetails = () => {
                                                                 {order.approvedBy && (
                                                                     <div className="mt-2 pt-2 border-t flex justify-between items-end">
                                                                         <div className="text-[10px] text-gray-500 italic">
-                                                                            <p>Result by: {order.signedBy?.name}</p>
-                                                                            <p>Approved by: {order.approvedBy.name}</p>
+                                                                            <p>{t('Result by')}: {order.signedBy?.name}</p>
+                                                                            <p>{t('Approved by')}: {order.approvedBy.name}</p>
                                                                         </div>
                                                                         <button
                                                                             type="button"
@@ -4553,7 +4572,7 @@ const PatientDetails = () => {
                                                                                 handleUniversalPrint(order);
                                                                             }}
                                                                             className="p-1 text-purple-600 hover:bg-purple-100 rounded"
-                                                                            title="Print Report"
+                                                                            title={t('Print Report')}
                                                                         >
                                                                             <FaFileAlt />
                                                                         </button>
@@ -4563,7 +4582,7 @@ const PatientDetails = () => {
                                                         ))}
                                                     </div>
                                                 ) : (
-                                                    <p className="text-gray-500">No lab orders yet. Click "Add Lab Order" to order tests.</p>
+                                                    <p className="text-gray-500">{t('No lab orders yet. Click "Add Lab Order" to order tests.')}</p>
                                                 )}
                                             </div>
                                         )}
@@ -4572,13 +4591,13 @@ const PatientDetails = () => {
                                         {activeTab === 'radiology' && (
                                             <div>
                                                 <div className="flex justify-between items-center mb-4">
-                                                    <h3 className="text-xl font-bold">Radiology Orders</h3>
+                                                    <h3 className="text-xl font-bold">{t('Radiology Orders')}</h3>
                                                     <button
                                                         onClick={() => setShowRadModal(true)}
                                                         disabled={!canEdit}
                                                         className={`px-4 py-2 rounded flex items-center gap-2 ${!canEdit ? 'bg-gray-300 cursor-not-allowed text-gray-500' : 'bg-indigo-600 text-white hover:bg-indigo-700'}`}
                                                     >
-                                                        <FaPlus /> Add Radiology Order
+                                                        <FaPlus /> {t('Add Radiology Order')}
                                                     </button>
                                                 </div>
                                                 {currentRadOrders.length > 0 ? (
@@ -4588,11 +4607,11 @@ const PatientDetails = () => {
                                                                 <div className="flex justify-between items-start">
                                                                     <div className="flex-1">
                                                                         <p className="font-semibold text-lg">{order.scanType}</p>
-                                                                        <p className="text-sm text-gray-600">Ordered: {new Date(order.createdAt).toLocaleString()}</p>
+                                                                        <p className="text-sm text-gray-600">{t('Ordered')}: {new Date(order.createdAt).toLocaleString(dateLocale)}</p>
                                                                         {order.report && (
                                                                             <details className="mt-2">
                                                                                 <summary className="cursor-pointer text-blue-600 hover:text-blue-800 text-sm font-semibold">
-                                                                                    View Report
+                                                                                    {t('View Report')}
                                                                                 </summary>
                                                                                 <div className="mt-2 p-3 bg-white rounded border text-sm whitespace-pre-wrap font-mono">
                                                                                     {order.report}
@@ -4601,7 +4620,7 @@ const PatientDetails = () => {
                                                                                 {/* Display uploaded images */}
                                                                                 {order.images && order.images.length > 0 && (
                                                                                     <div className="mt-3">
-                                                                                        <p className="font-semibold text-sm mb-2 text-indigo-700">Attached Images:</p>
+                                                                                        <p className="font-semibold text-sm mb-2 text-indigo-700">{t('Attached Images')}:</p>
                                                                                         <div className="grid grid-cols-2 gap-3">
                                                                                             {order.images.map((img, index) => (
                                                                                                 <div key={index} className="border rounded p-2 bg-gray-50">
@@ -4611,10 +4630,10 @@ const PatientDetails = () => {
                                                                                                         alt={img.name}
                                                                                                         className="w-full h-32 object-contain bg-white rounded cursor-pointer hover:opacity-80 border"
                                                                                                         onClick={() => window.open(`${backendUrl}/${img.path}`, '_blank')}
-                                                                                                        title="Click to view full size"
+                                                                                                        title={t('Click to view full size')}
                                                                                                     />
                                                                                                     <p className="text-xs text-gray-500 mt-1">
-                                                                                                        {new Date(img.uploadedAt).toLocaleString()}
+                                                                                                        {new Date(img.uploadedAt).toLocaleString(dateLocale)}
                                                                                                     </p>
                                                                                                 </div>
                                                                                             ))}
@@ -4626,7 +4645,7 @@ const PatientDetails = () => {
                                                                                 {order.resultImage && (
                                                                                     <div className="mt-2">
                                                                                         <a href={order.resultImage} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline text-sm">
-                                                                                            View Image (Legacy)
+                                                                                            {t('View Image (Legacy)')}
                                                                                         </a>
                                                                                     </div>
                                                                                 )}
@@ -4635,16 +4654,16 @@ const PatientDetails = () => {
                                                                     </div>
                                                                     <div className="flex gap-2 ml-4">
                                                                         <span className={`text-xs px-3 py-1 rounded ${order.charge?.status === 'paid' ? 'bg-green-200 text-green-800' : 'bg-yellow-200 text-yellow-800'}`}>
-                                                                            {order.charge?.status === 'paid' ? 'Paid' : 'Unpaid'}
+                                                                            {order.charge?.status === 'paid' ? t('Paid') : t('Unpaid')}
                                                                         </span>
                                                                         <span className={`text-xs px-3 py-1 rounded ${order.status === 'completed' ? 'bg-blue-200 text-blue-800' : 'bg-gray-200 text-gray-600'}`}>
-                                                                            {order.status}
+                                                                            {translateStatus(order.status)}
                                                                         </span>
                                                                         {canEdit && (user.role === 'admin' || order.doctor === user._id || order.doctor?._id === user._id) && order.status !== 'completed' && order.charge?.status !== 'paid' && (
                                                                             <button
                                                                                 onClick={() => handleDeleteOrder('radiology', order._id)}
                                                                                 className="p-1.5 text-red-600 hover:bg-red-100 rounded-full transition-colors"
-                                                                                title="Delete Order"
+                                                                                title={t('Delete Order')}
                                                                             >
                                                                                 <FaTrash />
                                                                             </button>
@@ -4653,14 +4672,14 @@ const PatientDetails = () => {
                                                                 </div>
                                                                 {order.signedBy && (
                                                                     <p className="text-xs text-gray-500 mt-2 italic border-t pt-2">
-                                                                        Report by: {order.signedBy.name}
+                                                                        {t('Report by')}: {order.signedBy.name}
                                                                     </p>
                                                                 )}
                                                             </div>
                                                         ))}
                                                     </div>
                                                 ) : (
-                                                    <p className="text-gray-500">No radiology orders yet. Click "Add Radiology Order" to order imaging studies.</p>
+                                                    <p className="text-gray-500">{t('No radiology orders yet. Click "Add Radiology Order" to order imaging studies.')}</p>
                                                 )}
                                             </div>
                                         )}
@@ -4669,13 +4688,13 @@ const PatientDetails = () => {
                                         {activeTab === 'prescriptions' && (
                                             <div>
                                                 <div className="flex justify-between items-center mb-4">
-                                                    <h3 className="text-xl font-bold">Prescriptions</h3>
+                                                    <h3 className="text-xl font-bold">{t('Prescriptions')}</h3>
                                                     <button
                                                         onClick={() => setShowRxModal(true)}
                                                         disabled={!canEdit}
                                                         className={`px-4 py-2 rounded flex items-center gap-2 ${!canEdit ? 'bg-gray-300 cursor-not-allowed text-gray-500' : 'bg-pink-600 text-white hover:bg-pink-700'}`}
                                                     >
-                                                        <FaPlus /> Add Prescription
+                                                        <FaPlus /> {t('Add Prescription')}
                                                     </button>
                                                 </div>
 
@@ -4707,7 +4726,7 @@ const PatientDetails = () => {
                                                                                 <FaChevronDown />
                                                                             </span>
                                                                             <h4 className="font-semibold text-lg">
-                                                                                {new Date(date).toLocaleDateString('en-US', {
+                                                                                {new Date(date).toLocaleDateString(language === 'fr' ? 'fr-FR' : 'en-US', {
                                                                                     weekday: 'long',
                                                                                     year: 'numeric',
                                                                                     month: 'long',
@@ -4715,7 +4734,7 @@ const PatientDetails = () => {
                                                                                 })}
                                                                             </h4>
                                                                             <span className="bg-pink-600 text-white text-xs px-2 py-1 rounded-full">
-                                                                                {prescriptions.length} prescription{prescriptions.length > 1 ? 's' : ''}
+                                                                                {prescriptions.length} {prescriptions.length > 1 ? t('prescriptions') : t('prescription')}
                                                                             </span>
                                                                         </div>
                                                                         <FaChevronDown className={`transform transition-transform ${expandedDays[date] ? 'rotate-180' : ''}`} />
@@ -4735,44 +4754,42 @@ const PatientDetails = () => {
                                                                                                         <p className="font-semibold text-lg text-gray-800 flex items-center gap-2">
                                                                                                             {med.name}
                                                                                                             {med.buyOutside && (
-                                                                                                                <span className="text-[10px] bg-orange-100 text-orange-800 px-2 py-0.5 rounded border border-orange-200">
-                                                                                                                    BUY OUTSIDE
-                                                                                                                </span>
+                                                                                                                <span className="text-[10px] bg-orange-100 text-orange-800 px-2 py-0.5 rounded border border-orange-200">{t('BUY OUTSIDE')}</span>
                                                                                                             )}
                                                                                                         </p>
                                                                                                         <div className="text-sm text-gray-600 space-y-1 mt-1">
-                                                                                                            {med.route && <p><span className="font-medium">Route:</span> {med.route}</p>}
-                                                                                                            {(med.strength || med.dosage) && <p><span className="font-medium">Strength:</span> {med.strength || med.dosage}</p>}
-                                                                                                            {(med.formulation || med.form) && <p><span className="font-medium">Formulation:</span> {med.formulation || med.form}</p>}
-                                                                                                            {med.dosageText && <p><span className="font-medium">Dosage:</span> {med.dosageText}</p>}
-                                                                                                            <p><span className="font-medium">Frequency:</span> {med.frequency}</p>
-                                                                                                            <p><span className="font-medium">Duration:</span> {(med.duration && !isNaN(med.duration)) ? `${med.duration} days` : med.duration}</p>
-                                                                                                            {med.note && <p><span className="font-medium">Note:</span> {med.note}</p>}
+                                                                                                            {med.route && <p><span className="font-medium">{t('Route')}:</span> {med.route}</p>}
+                                                                                                            {(med.strength || med.dosage) && <p><span className="font-medium">{t('Strength')}:</span> {med.strength || med.dosage}</p>}
+                                                                                                            {(med.formulation || med.form) && <p><span className="font-medium">{t('Formulation')}:</span> {med.formulation || med.form}</p>}
+                                                                                                            {med.dosageText && <p><span className="font-medium">{t('Dosage')}:</span> {med.dosageText}</p>}
+                                                                                                            <p><span className="font-medium">{t('Frequency')}:</span> {med.frequency}</p>
+                                                                                                            <p><span className="font-medium">{t('Duration')}:</span> {formatDurationText(med.duration)}</p>
+                                                                                                            {med.note && <p><span className="font-medium">{t('Note')}:</span> {med.note}</p>}
                                                                                                             {med.instructions && (
-                                                                                                                <p><span className="font-medium">Instructions:</span> {med.instructions}</p>
+                                                                                                                <p><span className="font-medium">{t('Instructions')}:</span> {med.instructions}</p>
                                                                                                             )}
                                                                                                         </div>
                                                                                                     </div>
                                                                                                 ))}
                                                                                                 <p className="text-xs text-gray-600 mt-2 flex flex-wrap items-center gap-1 font-medium">
-                                                                                                    <span className="font-bold text-gray-700">Prescribed by:</span>
-                                                                                                    <span className="text-blue-900 font-semibold">{rx.doctor?.name ? (rx.doctor.name.toLowerCase().startsWith('dr') ? rx.doctor.name : `Dr. ${rx.doctor.name}`) : 'Doctor'}</span>
+                                                                                                    <span className="font-bold text-gray-700">{t('Prescribed by')}:</span>
+                                                                                                    <span className="text-blue-900 font-semibold">{rx.doctor?.name ? (rx.doctor.name.toLowerCase().startsWith('dr') ? rx.doctor.name : `Dr. ${rx.doctor.name}`) : t('Doctor')}</span>
                                                                                                     <span className="text-gray-400 font-normal">|</span>
-                                                                                                    <span className="text-gray-500">{new Date(rx.createdAt).toLocaleString()}</span>
+                                                                                                    <span className="text-gray-500">{new Date(rx.createdAt).toLocaleString(dateLocale)}</span>
                                                                                                 </p>
                                                                                             </div>
                                                                                             <div className="flex flex-col gap-2 ml-4">
                                                                                                 <span className={`text-xs px-3 py-1 rounded text-center ${rx.charge?.status === 'paid' ? 'bg-green-200 text-green-800' : 'bg-yellow-200 text-yellow-800'}`}>
-                                                                                                    {rx.charge?.status === 'paid' ? 'Paid' : 'Unpaid'}
+                                                                                                    {rx.charge?.status === 'paid' ? t('Paid') : t('Unpaid')}
                                                                                                 </span>
                                                                                                 <span className={`text-xs px-3 py-1 rounded text-center ${rx.status === 'dispensed' ? 'bg-blue-200 text-blue-800' : 'bg-gray-200 text-gray-600'}`}>
-                                                                                                    {rx.status}
+                                                                                                    {translateStatus(rx.status)}
                                                                                                 </span>
                                                                                                 {canEdit && (user.role === 'admin' || rx.doctor === user._id || rx.doctor?._id === user._id) && rx.status !== 'dispensed' && rx.charge?.status !== 'paid' && (
                                                                                                     <button
                                                                                                         onClick={() => handleDeleteOrder('prescription', rx._id)}
                                                                                                         className="p-1.5 text-red-600 hover:bg-red-100 rounded-full transition-colors"
-                                                                                                        title="Delete Prescription"
+                                                                                                        title={t('Delete Prescription')}
                                                                                                     >
                                                                                                         <FaTrash />
                                                                                                     </button>
@@ -4781,7 +4798,7 @@ const PatientDetails = () => {
                                                                                         </div>
                                                                                         {rx.dispensedBy && (
                                                                                             <p className="text-xs text-gray-500 mt-2 italic border-t pt-2">
-                                                                                                Dispensed by: {rx.dispensedBy.name}
+                                                                                                {t('Dispensed by')}: {rx.dispensedBy.name}
                                                                                             </p>
                                                                                         )}
                                                                                     </div>
@@ -4792,7 +4809,7 @@ const PatientDetails = () => {
                                                             ))}
                                                     </div>
                                                 ) : (
-                                                    <p className="text-gray-500">No prescriptions yet. Click "Add Prescription" to prescribe medications.</p>
+                                                    <p className="text-gray-500">{t('No prescriptions yet. Click "Add Prescription" to prescribe medications.')}</p>
                                                 )}
                                             </div>
                                         )}
@@ -4801,20 +4818,20 @@ const PatientDetails = () => {
                                         {activeTab === 'referrals' && (
                                             <div className="p-6">
                                                 <div className="flex flex-wrap justify-between items-center mb-5 gap-3">
-                                                    <h3 className="text-xl font-bold text-gray-800">Operation / Theater</h3>
+                                                    <h3 className="text-xl font-bold text-gray-800">{t('Operation / Theater')}</h3>
                                                     <div className="flex flex-wrap gap-2">
                                                         {user.role === 'doctor' && (() => {
                                                             if (theatreNotes.length > 0) {
                                                                 return (
                                                                     <span className="px-4 py-2 rounded flex items-center gap-2 text-sm bg-green-100 text-green-700 border border-green-400 font-semibold cursor-default">
-                                                                        <FaCheckCircle /> Theatre Note ✓
+                                                                        <FaCheckCircle /> {t('Theatre Note')} ✓
                                                                     </span>
                                                                 );
                                                             }
                                                             const prereqsMet = consents.length > 0 && checklists.length > 0 && preAnaesthesiaChecklists.length > 0;
                                                             const isDisabled = !canEdit || !prereqsMet;
                                                             const title = !prereqsMet
-                                                                ? `Required before adding operation note:\n${consents.length === 0 ? '• Consent note\n' : ''}${checklists.length === 0 ? '• Anes. Med. Equip checklist\n' : ''}${preAnaesthesiaChecklists.length === 0 ? '• Pre-Anaesthesia checklist' : ''}`
+                                                                ? `${t('Required before adding operation note:')}\n${consents.length === 0 ? `• ${t('Consent note')}\n` : ''}${checklists.length === 0 ? `• ${t('Anes. Med. Equip checklist')}\n` : ''}${preAnaesthesiaChecklists.length === 0 ? `• ${t('Pre-Anaesthesia checklist')}` : ''}`
                                                                 : '';
                                                             return (
                                                                 <button
@@ -4823,14 +4840,14 @@ const PatientDetails = () => {
                                                                     title={title}
                                                                     className={`px-4 py-2 rounded flex items-center gap-2 text-sm ${isDisabled ? 'bg-gray-300 cursor-not-allowed text-gray-500' : 'bg-red-700 text-white hover:bg-red-800'}`}
                                                                 >
-                                                                    <FaPlus /> Add Theatre Note
+                                                                    <FaPlus /> {t('Add Theatre Note')}
                                                                 </button>
                                                             );
                                                         })()}
                                                         {['doctor', 'nurse', 'receptionist', 'admin'].includes(user.role) && (
                                                             consents.length > 0 ? (
                                                                 <span className="px-4 py-2 rounded flex items-center gap-2 text-sm bg-green-100 text-green-700 border border-green-400 font-semibold cursor-default">
-                                                                    <FaCheckCircle /> Consent note ✓
+                                                                    <FaCheckCircle /> {t('Consent note')} ✓
                                                                 </span>
                                                             ) : (
                                                                 <button
@@ -4838,14 +4855,14 @@ const PatientDetails = () => {
                                                                     disabled={!canEditNurse}
                                                                     className={`px-4 py-2 rounded flex items-center gap-2 text-sm ${!canEditNurse ? 'bg-gray-300 cursor-not-allowed text-gray-500' : 'bg-emerald-600 text-white hover:bg-emerald-700'}`}
                                                                 >
-                                                                    <FaPlus /> Consent note
+                                                                    <FaPlus /> {t('Consent note')}
                                                                 </button>
                                                             )
                                                         )}
                                                         {['doctor', 'nurse'].includes(user.role) && (
                                                             checklists.length > 0 ? (
                                                                 <span className="px-4 py-2 rounded flex items-center gap-2 text-sm bg-green-100 text-green-700 border border-green-400 font-semibold cursor-default">
-                                                                    <FaCheckCircle /> Anes. Med. Equip ✓
+                                                                    <FaCheckCircle /> {t('Anes. Med. Equip')} ✓
                                                                 </span>
                                                             ) : (
                                                                 <button
@@ -4853,14 +4870,14 @@ const PatientDetails = () => {
                                                                     disabled={!canEditNurse}
                                                                     className={`px-4 py-2 rounded flex items-center gap-2 text-sm ${!canEditNurse ? 'bg-gray-300 cursor-not-allowed text-gray-500' : 'bg-indigo-600 text-white hover:bg-indigo-700'}`}
                                                                 >
-                                                                    <FaPlus /> Anes. Med. Equip
+                                                                    <FaPlus /> {t('Anes. Med. Equip')}
                                                                 </button>
                                                             )
                                                         )}
                                                         {['doctor', 'nurse'].includes(user.role) && (
                                                             preAnaesthesiaChecklists.length > 0 ? (
                                                                 <span className="px-4 py-2 rounded flex items-center gap-2 text-sm bg-green-100 text-green-700 border border-green-400 font-semibold cursor-default">
-                                                                    <FaCheckCircle /> Pre-Anaes. ✓
+                                                                    <FaCheckCircle /> {t('Pre-Anaes.')} ✓
                                                                 </span>
                                                             ) : (
                                                                 <button
@@ -4868,14 +4885,14 @@ const PatientDetails = () => {
                                                                     disabled={!canEditNurse}
                                                                     className={`px-4 py-2 rounded flex items-center gap-2 text-sm ${!canEditNurse ? 'bg-gray-300 cursor-not-allowed text-gray-500' : 'bg-teal-600 text-white hover:bg-teal-700'}`}
                                                                 >
-                                                                    <FaPlus /> Pre-Anaes.
+                                                                    <FaPlus /> {t('Pre-Anaes.')}
                                                                 </button>
                                                             )
                                                         )}
                                                         {['doctor', 'nurse'].includes(user.role) && (
                                                             postoperativeHandoverChecklists.length > 0 ? (
                                                                 <span className="px-4 py-2 rounded flex items-center gap-2 text-sm bg-green-100 text-green-700 border border-green-400 font-semibold cursor-default">
-                                                                    <FaCheckCircle /> Post-Op Handover ✓
+                                                                    <FaCheckCircle /> {t('Post-Op Handover')} ✓
                                                                 </span>
                                                             ) : (
                                                                 <button
@@ -4892,10 +4909,10 @@ const PatientDetails = () => {
                                                                         setShowPostoperativeHandoverModal(true);
                                                                     }}
                                                                     disabled={!canEditNurse || theatreNotes.length === 0}
-                                                                    title={theatreNotes.length === 0 ? 'Required before adding postoperative handover:\n• Theatre Note' : ''}
+                                                                    title={theatreNotes.length === 0 ? `${t('Required before adding postoperative handover:')}\n• ${t('Theatre Note')}` : ''}
                                                                     className={`px-4 py-2 rounded flex items-center gap-2 text-sm ${(!canEditNurse || theatreNotes.length === 0) ? 'bg-gray-300 cursor-not-allowed text-gray-500' : 'bg-purple-600 text-white hover:bg-purple-700'}`}
                                                                 >
-                                                                    <FaPlus /> Post-Op Handover
+                                                                    <FaPlus /> {t('Post-Op Handover')}
                                                                 </button>
                                                             )
                                                         )}
@@ -4906,7 +4923,7 @@ const PatientDetails = () => {
                                                 <div className="mb-8 font-sans">
                                                     <div className="flex items-center gap-2 mb-3">
                                                         <FaProcedures className="text-red-600" />
-                                                        <h4 className="text-base font-bold text-red-700">Theatre Operation Notes</h4>
+                                                        <h4 className="text-base font-bold text-red-700">{t('Theatre Operation Notes')}</h4>
                                                         <span className="text-xs bg-red-100 text-red-700 px-2 py-0.5 rounded-full font-semibold">{theatreNotes.length}</span>
                                                     </div>
                                                     {theatreNotes.length > 0 ? (
@@ -4915,17 +4932,17 @@ const PatientDetails = () => {
                                                                 <div key={idx} className="border border-red-200 rounded-lg overflow-hidden bg-white mb-6">
                                                                     <div className="bg-red-700 text-white px-5 py-3 flex justify-between items-center">
                                                                         <div>
-                                                                            <p className="font-bold">{note.procedurePerformed || 'Operation Note'}</p>
+                                                                            <p className="font-bold">{note.procedurePerformed || t('Operation Note')}</p>
                                                                             <p className="text-xs opacity-80">
-                                                                                {note.dateOfSurgery ? new Date(note.dateOfSurgery).toLocaleDateString() : 'Date N/A'}
+                                                                                {note.dateOfSurgery ? new Date(note.dateOfSurgery).toLocaleDateString(dateLocale) : t('Date N/A')}
                                                                             </p>
                                                                         </div>
                                                                         <div className="flex items-center gap-2">
-                                                                            <span className="text-xs px-3 py-1 rounded-full font-bold bg-blue-300 text-blue-900">{note.status || 'Completed'}</span>
+                                                                            <span className="text-xs px-3 py-1 rounded-full font-bold bg-blue-300 text-blue-900">{translateStatus(note.status || 'Completed')}</span>
                                                                             {canEdit && (
                                                                                 <button
                                                                                     onClick={() => { setTheatreNoteForm({ ...note }); setEditingTheatreNote(note._id); setShowTheatreModal(true); }}
-                                                                                    className="text-white hover:text-yellow-300 transition" title="Edit"
+                                                                                    className="text-white hover:text-yellow-300 transition" title={t('Edit')}
                                                                                 >
                                                                                     <FaEdit />
                                                                                 </button>
@@ -4934,55 +4951,55 @@ const PatientDetails = () => {
                                                                     </div>
                                                                     <div className="bg-white divide-y divide-gray-100">
                                                                         <div className="p-3 grid grid-cols-3 gap-2 border-b">
-                                                                            <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">Diagnosis (Pre-op)</span>
-                                                                            <span className="text-sm text-gray-800 col-span-2">{note.preOperativeDiagnosis || 'N/A'}</span>
+                                                                            <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">{t('Diagnosis (Pre-op)')}</span>
+                                                                            <span className="text-sm text-gray-800 col-span-2">{note.preOperativeDiagnosis || t('N/A')}</span>
                                                                         </div>
                                                                         <div className="p-3 grid grid-cols-3 gap-2 border-b">
-                                                                            <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">Diagnosis (Operative)</span>
-                                                                            <span className="text-sm text-gray-800 col-span-2">{note.postOperativeDiagnosis || 'N/A'}</span>
+                                                                            <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">{t('Diagnosis (Operative)')}</span>
+                                                                            <span className="text-sm text-gray-800 col-span-2">{note.postOperativeDiagnosis || t('N/A')}</span>
                                                                         </div>
                                                                         <div className="p-3 grid grid-cols-3 gap-2 border-b">
-                                                                            <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">Operative</span>
-                                                                            <span className="text-sm text-gray-800 col-span-2">{note.procedurePerformed || 'N/A'}</span>
+                                                                            <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">{t('Operative')}</span>
+                                                                            <span className="text-sm text-gray-800 col-span-2">{note.procedurePerformed || t('N/A')}</span>
                                                                         </div>
                                                                         <div className="p-3 grid grid-cols-3 gap-2 border-b">
-                                                                            <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">Surgeon</span>
-                                                                            <span className="text-sm text-gray-800 col-span-2">{note.leadSurgeon || 'N/A'}</span>
+                                                                            <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">{t('Surgeon')}</span>
+                                                                            <span className="text-sm text-gray-800 col-span-2">{note.leadSurgeon || t('N/A')}</span>
                                                                         </div>
                                                                         <div className="p-3 grid grid-cols-3 gap-2 border-b">
-                                                                            <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">Assistant(s)</span>
-                                                                            <span className="text-sm text-gray-800 col-span-2">{note.assistantSurgeons || 'N/A'}</span>
+                                                                            <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">{t('Assistant(s)')}</span>
+                                                                            <span className="text-sm text-gray-800 col-span-2">{note.assistantSurgeons || t('N/A')}</span>
                                                                         </div>
                                                                         <div className="p-3 grid grid-cols-3 gap-2 border-b">
-                                                                            <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">Anaesthetist</span>
-                                                                            <span className="text-sm text-gray-800 col-span-2">{note.anaesthetist || 'N/A'}</span>
+                                                                            <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">{t('Anaesthetist')}</span>
+                                                                            <span className="text-sm text-gray-800 col-span-2">{note.anaesthetist || t('N/A')}</span>
                                                                         </div>
                                                                         <div className="p-3 grid grid-cols-3 gap-2 border-b">
-                                                                            <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">Anaesthetic</span>
-                                                                            <span className="text-sm text-gray-800 col-span-2">{note.anaesthesiaType || 'N/A'}</span>
+                                                                            <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">{t('Anaesthetic')}</span>
+                                                                            <span className="text-sm text-gray-800 col-span-2">{note.anaesthesiaType || t('N/A')}</span>
                                                                         </div>
                                                                         <div className="p-3 grid grid-cols-3 gap-2 border-b">
-                                                                            <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">Scrub Nurse</span>
-                                                                            <span className="text-sm text-gray-800 col-span-2">{note.scrubNurse || 'N/A'}</span>
+                                                                            <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">{t('Scrub Nurse')}</span>
+                                                                            <span className="text-sm text-gray-800 col-span-2">{note.scrubNurse || t('N/A')}</span>
                                                                         </div>
                                                                         <div className="p-3 grid grid-cols-3 gap-2 border-b">
-                                                                            <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">Date</span>
-                                                                            <span className="text-sm text-gray-800 col-span-2">{note.dateOfSurgery ? new Date(note.dateOfSurgery).toLocaleDateString() : 'N/A'}</span>
+                                                                            <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">{t('Date')}</span>
+                                                                            <span className="text-sm text-gray-800 col-span-2">{note.dateOfSurgery ? new Date(note.dateOfSurgery).toLocaleDateString(dateLocale) : t('N/A')}</span>
                                                                         </div>
                                                                         <div className="p-3">
-                                                                            <span className="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1">Findings:</span>
-                                                                            <div className="text-sm text-gray-800 whitespace-pre-wrap bg-gray-50 p-3 rounded border border-gray-200 min-h-[80px]">{note.operativeFindings || 'No findings recorded.'}</div>
+                                                                            <span className="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1">{t('Findings')}:</span>
+                                                                            <div className="text-sm text-gray-800 whitespace-pre-wrap bg-gray-50 p-3 rounded border border-gray-200 min-h-[80px]">{note.operativeFindings || t('No findings recorded.')}</div>
                                                                         </div>
                                                                     </div>
                                                                     <div className="bg-gray-50 px-4 py-2 text-xs text-gray-400 flex justify-between border-t">
-                                                                        <span>Created by: {note.createdBy} — {note.createdAt ? new Date(note.createdAt).toLocaleString() : ''}</span>
-                                                                        {note.updatedBy && <span>Updated by: {note.updatedBy} — {note.updatedAt ? new Date(note.updatedAt).toLocaleString() : ''}</span>}
+                                                                        <span>{t('Created by')}: {note.createdBy} — {note.createdAt ? new Date(note.createdAt).toLocaleString(dateLocale) : ''}</span>
+                                                                        {note.updatedBy && <span>{t('Updated by')}: {note.updatedBy} — {note.updatedAt ? new Date(note.updatedAt).toLocaleString(dateLocale) : ''}</span>}
                                                                     </div>
                                                                 </div>
                                                             ))}
                                                         </div>
                                                     ) : (
-                                                        <p className="text-sm text-gray-400 italic mb-6">No theatre operation notes recorded yet.</p>
+                                                        <p className="text-sm text-gray-400 italic mb-6">{t('No theatre operation notes recorded yet.')}</p>
                                                     )}
                                                 </div>
 
@@ -4990,7 +5007,7 @@ const PatientDetails = () => {
                                                 <div className="mb-8 font-sans">
                                                     <div className="flex items-center gap-2 mb-3">
                                                         <FaFileMedical className="text-emerald-600" />
-                                                        <h4 className="text-base font-bold text-emerald-700">Surgical Consents</h4>
+                                                        <h4 className="text-base font-bold text-emerald-700">{t('Surgical Consents')}</h4>
                                                         <span className="text-xs bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full font-semibold">{consents.length}</span>
                                                     </div>
                                                     {consents.length > 0 ? (
@@ -4998,21 +5015,17 @@ const PatientDetails = () => {
                                                             {consents.map(consent => (
                                                                 <div key={consent._id} className="border border-emerald-200 rounded-lg overflow-hidden bg-white p-4 flex justify-between items-center">
                                                                     <div>
-                                                                        <p className="font-bold text-gray-800 text-sm">{consent.procedureName || 'Surgical Consent'}</p>
+                                                                        <p className="font-bold text-gray-800 text-sm">{consent.procedureName || t('Surgical Consent')}</p>
                                                                         <p className="text-xs text-gray-600 mt-1">
-                                                                            Patient: <span className="font-semibold">{consent.patientName}</span> |
-                                                                            Physician: <span className="font-semibold">{consent.physicianName}</span> |
-                                                                            Date: <span className="font-semibold">{consent.consentDate ? new Date(consent.consentDate).toLocaleDateString() : 'N/A'}</span>
+                                                                            {t('Patient')}: <span className="font-semibold">{consent.patientName}</span> | {t('Physician')}: <span className="font-semibold">{consent.physicianName}</span> | {t('Date')}: <span className="font-semibold">{consent.consentDate ? new Date(consent.consentDate).toLocaleDateString(dateLocale) : t('N/A')}</span>
                                                                         </p>
                                                                         <div className="mt-2">
                                                                             {consent.uploadedFile ? (
                                                                                 <span className="text-xs font-bold text-green-700 bg-green-100 px-2 py-0.5 rounded-full">
-                                                                                    Uploaded File
-                                                                                </span>
+                                                                                    {t('Uploaded File')}</span>
                                                                             ) : (
                                                                                 <span className="text-xs font-bold text-blue-700 bg-blue-100 px-2 py-0.5 rounded-full">
-                                                                                    Digitally Signed
-                                                                                </span>
+                                                                                    {t('Digitally Signed')}</span>
                                                                             )}
                                                                         </div>
                                                                     </div>
@@ -5021,20 +5034,20 @@ const PatientDetails = () => {
                                                                             onClick={() => handleOpenConsentModal(consent)}
                                                                             className="text-emerald-600 hover:text-emerald-800 flex items-center gap-1 px-3 py-2 border border-emerald-600 rounded hover:bg-emerald-50 text-xs font-semibold"
                                                                         >
-                                                                            <FaEdit /> Edit / View
+                                                                            <FaEdit /> {t('Edit / View')}
                                                                         </button>
                                                                         <button
                                                                             onClick={() => printConsentFromData(consent)}
                                                                             className="text-blue-600 hover:text-blue-800 flex items-center gap-1 px-3 py-2 border border-blue-600 rounded hover:bg-blue-50 text-xs font-semibold"
                                                                         >
-                                                                            <FaFileMedical /> Print
+                                                                            <FaFileMedical /> {t('Print')}
                                                                         </button>
                                                                     </div>
                                                                 </div>
                                                             ))}
                                                         </div>
                                                     ) : (
-                                                        <p className="text-sm text-gray-400 italic mb-6">No surgical consents recorded yet.</p>
+                                                        <p className="text-sm text-gray-400 italic mb-6">{t('No surgical consents recorded yet.')}</p>
                                                     )}
                                                 </div>
 
@@ -5042,7 +5055,7 @@ const PatientDetails = () => {
                                                 <div className="mb-8 font-sans">
                                                     <div className="flex items-center gap-2 mb-3">
                                                         <FaCheckCircle className="text-indigo-600" />
-                                                        <h4 className="text-base font-bold text-indigo-700">Anaesthetic & Equipment Checklists</h4>
+                                                        <h4 className="text-base font-bold text-indigo-700">{t('Anaesthetic & Equipment Checklists')}</h4>
                                                         <span className="text-xs bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded-full font-semibold">{checklists.length}</span>
                                                     </div>
                                                     {checklists.length > 0 ? (
@@ -5050,10 +5063,9 @@ const PatientDetails = () => {
                                                             {checklists.map((chk) => (
                                                                 <div key={chk._id} className="border border-indigo-200 rounded-lg overflow-hidden bg-white p-4 flex justify-between items-center shadow-sm hover:shadow transition">
                                                                     <div>
-                                                                        <p className="font-bold text-gray-800 text-sm">Anaesthetic Machine/Medication & Equipment Checklist</p>
+                                                                        <p className="font-bold text-gray-800 text-sm">{t('Anaesthetic Machine/Medication & Equipment Checklist')}</p>
                                                                         <p className="text-xs text-gray-600 mt-1">
-                                                                            Filled by: <span className="font-semibold">{chk.filledBy}</span> |
-                                                                            Date: <span className="font-semibold">{chk.filledAt ? new Date(chk.filledAt).toLocaleString() : 'N/A'}</span>
+                                                                            {t('Filled by')}: <span className="font-semibold">{chk.filledBy}</span> | {t('Date')}: <span className="font-semibold">{chk.filledAt ? new Date(chk.filledAt).toLocaleString(dateLocale) : t('N/A')}</span>
                                                                         </p>
                                                                     </div>
                                                                     <div className="flex gap-2">
@@ -5065,20 +5077,20 @@ const PatientDetails = () => {
                                                                             }}
                                                                             className="text-indigo-600 hover:text-indigo-800 flex items-center gap-1 px-3 py-2 border border-indigo-600 rounded hover:bg-indigo-50 text-xs font-semibold"
                                                                         >
-                                                                            <FaEdit /> Edit / View
+                                                                            <FaEdit /> {t('Edit / View')}
                                                                         </button>
                                                                         <button
                                                                             onClick={() => printChecklistFromData(chk)}
                                                                             className="text-blue-600 hover:text-blue-800 flex items-center gap-1 px-3 py-2 border border-blue-600 rounded hover:bg-blue-50 text-xs font-semibold"
                                                                         >
-                                                                            <FaPrint /> Print
+                                                                            <FaPrint /> {t('Print')}
                                                                         </button>
                                                                     </div>
                                                                 </div>
                                                             ))}
                                                         </div>
                                                     ) : (
-                                                        <p className="text-sm text-gray-400 italic mb-6">No checklists recorded yet.</p>
+                                                        <p className="text-sm text-gray-400 italic mb-6">{t('No checklists recorded yet.')}</p>
                                                     )}
                                                 </div>
 
@@ -5086,7 +5098,7 @@ const PatientDetails = () => {
                                                 <div className="mb-8 font-sans">
                                                     <div className="flex items-center gap-2 mb-3">
                                                         <FaCheckCircle className="text-teal-600" />
-                                                        <h4 className="text-base font-bold text-teal-700">Pre-Anaesthesia Checklists</h4>
+                                                        <h4 className="text-base font-bold text-teal-700">{t('Pre-Anaesthesia Checklists')}</h4>
                                                         <span className="text-xs bg-teal-100 text-teal-700 px-2 py-0.5 rounded-full font-semibold">{preAnaesthesiaChecklists.length}</span>
                                                     </div>
                                                     {preAnaesthesiaChecklists.length > 0 ? (
@@ -5094,11 +5106,10 @@ const PatientDetails = () => {
                                                             {preAnaesthesiaChecklists.map((chk) => (
                                                                 <div key={chk._id} className="border border-teal-200 rounded-lg bg-white p-4 flex justify-between items-center shadow-sm hover:shadow transition">
                                                                     <div>
-                                                                        <p className="font-bold text-gray-800 text-sm">Pre-Anaesthesia Checklist</p>
+                                                                        <p className="font-bold text-gray-800 text-sm">{t('Pre-Anaesthesia Checklist')}</p>
                                                                         <p className="text-xs text-gray-600 mt-1">
-                                                                            Patient: <span className="font-semibold">{chk.firstName} {chk.lastName}</span> |
-                                                                            Filled by: <span className="font-semibold">{chk.filledBy}</span> |
-                                                                            Date: <span className="font-semibold">{chk.filledAt ? new Date(chk.filledAt).toLocaleString() : 'N/A'}</span>
+                                                                            {t('Patient')}: <span className="font-semibold">{chk.firstName} {chk.lastName}</span> |
+                                                                            {t('Filled by')}: <span className="font-semibold">{chk.filledBy}</span> | {t('Date')}: <span className="font-semibold">{chk.filledAt ? new Date(chk.filledAt).toLocaleString(dateLocale) : t('N/A')}</span>
                                                                         </p>
                                                                     </div>
                                                                     <div className="flex gap-2">
@@ -5106,20 +5117,20 @@ const PatientDetails = () => {
                                                                             onClick={() => { setPreAnaesthesiaForm({ ...chk }); setEditingPreAnaesthesiaChecklist(chk._id); setShowPreAnaesthesiaModal(true); }}
                                                                             className="text-teal-600 hover:text-teal-800 flex items-center gap-1 px-3 py-2 border border-teal-600 rounded hover:bg-teal-50 text-xs font-semibold"
                                                                         >
-                                                                            <FaEdit /> Edit / View
+                                                                            <FaEdit /> {t('Edit / View')}
                                                                         </button>
                                                                         <button
                                                                             onClick={() => printPreAnaesthesiaChecklist(chk)}
                                                                             className="text-blue-600 hover:text-blue-800 flex items-center gap-1 px-3 py-2 border border-blue-600 rounded hover:bg-blue-50 text-xs font-semibold"
                                                                         >
-                                                                            <FaPrint /> Print
+                                                                            <FaPrint /> {t('Print')}
                                                                         </button>
                                                                     </div>
                                                                 </div>
                                                             ))}
                                                         </div>
                                                     ) : (
-                                                        <p className="text-sm text-gray-400 italic mb-6">No pre-anaesthesia checklists recorded yet.</p>
+                                                        <p className="text-sm text-gray-400 italic mb-6">{t('No pre-anaesthesia checklists recorded yet.')}</p>
                                                     )}
                                                 </div>
 
@@ -5127,7 +5138,7 @@ const PatientDetails = () => {
                                                 <div className="mb-8 font-sans">
                                                     <div className="flex items-center gap-2 mb-3">
                                                         <FaCheckCircle className="text-purple-600" />
-                                                        <h4 className="text-base font-bold text-purple-700">Postoperative Handover Checklists</h4>
+                                                        <h4 className="text-base font-bold text-purple-700">{t('Postoperative Handover Checklists')}</h4>
                                                         <span className="text-xs bg-purple-100 text-purple-700 px-2 py-0.5 rounded-full font-semibold">{postoperativeHandoverChecklists.length}</span>
                                                     </div>
                                                     {postoperativeHandoverChecklists.length > 0 ? (
@@ -5135,11 +5146,10 @@ const PatientDetails = () => {
                                                             {postoperativeHandoverChecklists.map((chk) => (
                                                                 <div key={chk._id} className="border border-purple-200 rounded-lg bg-white p-4 flex justify-between items-center shadow-sm hover:shadow transition">
                                                                     <div>
-                                                                        <p className="font-bold text-gray-800 text-sm">Postoperative Handover Checklist</p>
+                                                                        <p className="font-bold text-gray-800 text-sm">{t('Postoperative Handover Checklist')}</p>
                                                                         <p className="text-xs text-gray-600 mt-1">
-                                                                            Patient: <span className="font-semibold">{chk.firstName} {chk.lastName}</span> |
-                                                                            Filled by: <span className="font-semibold">{chk.filledBy}</span> |
-                                                                            Date: <span className="font-semibold">{chk.filledAt ? new Date(chk.filledAt).toLocaleString() : 'N/A'}</span>
+                                                                            {t('Patient')}: <span className="font-semibold">{chk.firstName} {chk.lastName}</span> |
+                                                                            {t('Filled by')}: <span className="font-semibold">{chk.filledBy}</span> | {t('Date')}: <span className="font-semibold">{chk.filledAt ? new Date(chk.filledAt).toLocaleString(dateLocale) : t('N/A')}</span>
                                                                         </p>
                                                                     </div>
                                                                     <div className="flex gap-2">
@@ -5147,20 +5157,20 @@ const PatientDetails = () => {
                                                                             onClick={() => { setPostoperativeHandoverForm({ ...chk }); setEditingPostoperativeHandoverChecklist(chk._id); setShowPostoperativeHandoverModal(true); }}
                                                                             className="text-purple-600 hover:text-purple-800 flex items-center gap-1 px-3 py-2 border border-purple-600 rounded hover:bg-purple-50 text-xs font-semibold"
                                                                         >
-                                                                            <FaEdit /> Edit / View
+                                                                            <FaEdit /> {t('Edit / View')}
                                                                         </button>
                                                                         <button
                                                                             onClick={() => printPostoperativeHandoverChecklist(chk)}
                                                                             className="text-blue-600 hover:text-blue-800 flex items-center gap-1 px-3 py-2 border border-blue-600 rounded hover:bg-blue-50 text-xs font-semibold"
                                                                         >
-                                                                            <FaPrint /> Print
+                                                                            <FaPrint /> {t('Print')}
                                                                         </button>
                                                                     </div>
                                                                 </div>
                                                             ))}
                                                         </div>
                                                     ) : (
-                                                        <p className="text-sm text-gray-400 italic mb-6">No postoperative handover checklists recorded yet.</p>
+                                                        <p className="text-sm text-gray-400 italic mb-6">{t('No postoperative handover checklists recorded yet.')}</p>
                                                     )}
                                                 </div>
 
@@ -5173,7 +5183,7 @@ const PatientDetails = () => {
                                             <div>
                                                 {/* Header: title + action buttons */}
                                                 <div className="flex flex-wrap justify-between items-center mb-5 gap-3">
-                                                    <h3 className="text-xl font-bold text-gray-800">Inpatient Notes</h3>
+                                                    <h3 className="text-xl font-bold text-gray-800">{t('Inpatient Notes')}</h3>
                                                     <div className="flex flex-wrap gap-2">
 
                                                         {/* Add Ward Round Note button â€” doctors & nurses */}
@@ -5184,7 +5194,7 @@ const PatientDetails = () => {
                                                                 className={`px-4 py-2 rounded flex items-center gap-2 text-sm ${!canEdit ? 'bg-gray-300 cursor-not-allowed text-gray-500' : 'bg-teal-600 text-white hover:bg-teal-700'
                                                                     }`}
                                                             >
-                                                                <FaPlus /> Add Ward Round Note
+                                                                <FaPlus /> {t('Add Ward Round Note')}
                                                             </button>
                                                         )}
                                                         {/* Discharge button */}
@@ -5196,12 +5206,12 @@ const PatientDetails = () => {
                                                                     }`}
                                                             >
                                                                 <FaTimes />
-                                                                {encounter.encounterStatus === 'admitted' ? 'Discharge Patient' : 'Mark as Discharged'}
+                                                                {encounter.encounterStatus === 'admitted' ? t('Discharge Patient') : t('Mark as Discharged')}
                                                             </button>
                                                         )}
                                                         {(encounter.encounterStatus === 'discharged' || encounter.status === 'Discharged') && (
                                                             <div className="px-4 py-2 bg-green-600 text-white rounded flex items-center gap-2 text-sm">
-                                                                <FaTimes /> Discharged
+                                                                <FaTimes /> {t('Discharged')}
                                                             </div>
                                                         )}
                                                     </div>
@@ -5212,23 +5222,21 @@ const PatientDetails = () => {
                                                     <div className={`p-4 rounded mb-5 border ${(encounter.encounterStatus === 'discharged' || encounter.status === 'Discharged') ? 'bg-green-50 border-green-200' : 'bg-blue-50 border-blue-200'}`}>
                                                         <p className={`font-semibold ${(encounter.encounterStatus === 'discharged' || encounter.status === 'Discharged') ? 'text-green-800' : 'text-blue-800'}`}>
                                                             <FaProcedures className="inline mr-2" />
-                                                            {(encounter.encounterStatus === 'discharged' || encounter.status === 'Discharged') ? 'Discharge Record' : 'Admitted In:'}
+                                                            {(encounter.encounterStatus === 'discharged' || encounter.status === 'Discharged') ? t('Discharge Record') : `${t('Admitted In')}:`}
                                                         </p>
                                                         <p className="text-sm text-gray-700 ml-6 mt-1">
-                                                            Ward: {typeof encounter.ward === 'object' && encounter.ward?.name ? encounter.ward.name : (typeof encounter.ward === 'string' ? `ID: ${encounter.ward}` : 'N/A')} |
-                                                            Bed: {encounter.bed || 'N/A'} |
-                                                            Admitted On: {encounter.admissionDate ? new Date(encounter.admissionDate).toLocaleString() : 'N/A'}
+                                                            {t('Ward')}: {typeof encounter.ward === 'object' && encounter.ward?.name ? encounter.ward.name : (typeof encounter.ward === 'string' ? `ID: ${encounter.ward}` : t('N/A'))} | {t('Bed')}: {encounter.bed || t('N/A')} | {t('Admitted On')}: {encounter.admissionDate ? new Date(encounter.admissionDate).toLocaleString(dateLocale) : t('N/A')}
                                                         </p>
                                                         {(encounter.encounterStatus === 'discharged' || encounter.status === 'Discharged' || Boolean(encounter.dischargeNotes)) && (
                                                             <div className="mt-3 pt-3 border-t border-green-200 space-y-3">
                                                                 <div className="flex flex-wrap gap-4 text-sm">
                                                                     <span className="text-green-800 font-semibold">
-                                                                        ✓ Discharged On: {encounter.dischargeDate ? new Date(encounter.dischargeDate).toLocaleString() : (encounter.updatedAt ? new Date(encounter.updatedAt).toLocaleString() : 'N/A')}
+                                                                        ✓ {t('Discharged On')}: {encounter.dischargeDate ? new Date(encounter.dischargeDate).toLocaleString(dateLocale) : (encounter.updatedAt ? new Date(encounter.updatedAt).toLocaleString(dateLocale) : t('N/A'))}
                                                                     </span>
                                                                     {encounter.dischargedBy?.name && (
                                                                         <span className="text-gray-600">
-                                                                            By: <span className="font-semibold text-gray-800">{encounter.dischargedBy.name}</span>
-                                                                            {encounter.dischargedBy.role && <span className="ml-1 text-xs bg-gray-200 text-gray-700 px-2 py-0.5 rounded-full capitalize">{encounter.dischargedBy.role}</span>}
+                                                                            {t('By')}: <span className="font-semibold text-gray-800">{encounter.dischargedBy.name}</span>
+                                                                            {encounter.dischargedBy.role && <span className="ml-1 text-xs bg-gray-200 text-gray-700 px-2 py-0.5 rounded-full capitalize">{translateRole(encounter.dischargedBy.role)}</span>}
                                                                         </span>
                                                                     )}
                                                                 </div>
@@ -5236,13 +5244,13 @@ const PatientDetails = () => {
                                                                     <div className="bg-white rounded-lg border border-green-300 overflow-hidden">
                                                                         <div className="bg-green-600 text-white px-3 py-2 text-xs font-semibold flex items-center gap-2">
                                                                             <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
-                                                                            DISCHARGE SUMMARY
+                                                                            {t('DISCHARGE SUMMARY')}
                                                                         </div>
                                                                         <p className="text-sm text-gray-700 p-3 whitespace-pre-wrap">{encounter.dischargeNotes}</p>
                                                                     </div>
                                                                 ) : (
                                                                     <div className="text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded px-3 py-2">
-                                                                        ⚠ No discharge summary was recorded for this encounter.
+                                                                        ⚠ {t('No discharge summary was recorded for this encounter.')}
                                                                     </div>
                                                                 )}
                                                             </div>
@@ -5254,25 +5262,25 @@ const PatientDetails = () => {
                                                 {showEditEncounterModal && (
                                                     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
                                                         <div className="bg-white p-6 rounded shadow-lg w-96">
-                                                            <h3 className="text-lg font-semibold mb-4">Edit Encounter Status</h3>
-                                                            <label className="block mb-2">Encounter Status</label>
+                                                            <h3 className="text-lg font-semibold mb-4">{t('Edit Encounter Status')}</h3>
+                                                            <label className="block mb-2">{t('Encounter Status')}</label>
                                                             <select
                                                                 className="w-full border rounded p-2 mb-4"
                                                                 value={editEncounterStatus}
                                                                 onChange={(e) => setEditEncounterStatus(e.target.value)}
                                                             >
-                                                                <option value="admitted">Admitted</option>
-                                                                <option value="in_progress">In Progress</option>
-                                                                <option value="with_doctor">With Doctor</option>
-                                                                <option value="in_nursing">In Nursing</option>
-                                                                <option value="in_lab">In Lab</option>
-                                                                <option value="in_radiology">In Radiology</option>
-                                                                <option value="in_pharmacy">In Pharmacy</option>
-                                                                <option value="discharged">Discharged</option>
+                                                                <option value="admitted">{t('Admitted')}</option>
+                                                                <option value="in_progress">{t('In Progress')}</option>
+                                                                <option value="with_doctor">{t('With Doctor')}</option>
+                                                                <option value="in_nursing">{t('In Nursing')}</option>
+                                                                <option value="in_lab">{t('In Lab')}</option>
+                                                                <option value="in_radiology">{t('In Radiology')}</option>
+                                                                <option value="in_pharmacy">{t('In Pharmacy')}</option>
+                                                                <option value="discharged">{t('Discharged')}</option>
                                                             </select>
                                                             <div className="flex justify-end space-x-2">
-                                                                <button className="px-4 py-2 bg-gray-300 rounded hover:bg-gray-400" onClick={() => setShowEditEncounterModal(false)}>Cancel</button>
-                                                                <button className="px-4 py-2 bg-indigo-600 text-white rounded hover:bg-indigo-700" onClick={handleEditEncounterSave}>Save</button>
+                                                                <button className="px-4 py-2 bg-gray-300 rounded hover:bg-gray-400" onClick={() => setShowEditEncounterModal(false)}>{t('Cancel')}</button>
+                                                                <button className="px-4 py-2 bg-indigo-600 text-white rounded hover:bg-indigo-700" onClick={handleEditEncounterSave}>{t('Save')}</button>
                                                             </div>
                                                         </div>
                                                     </div>
@@ -5282,7 +5290,7 @@ const PatientDetails = () => {
                                                 <div className="mb-8">
                                                     <div className="flex items-center gap-2 mb-3">
                                                         <FaNotesMedical className="text-teal-600" />
-                                                        <h4 className="text-base font-bold text-teal-700">Ward Round Notes</h4>
+                                                        <h4 className="text-base font-bold text-teal-700">{t('Ward Round Notes')}</h4>
                                                         <span className="text-xs bg-teal-100 text-teal-700 px-2 py-0.5 rounded-full font-semibold">{wardRoundNotes.length}</span>
                                                     </div>
                                                     {wardRoundNotes.length > 0 ? (
@@ -5291,14 +5299,14 @@ const PatientDetails = () => {
                                                                 <div key={idx} className="bg-teal-50 p-4 rounded-lg border border-teal-200">
                                                                     <p className="whitespace-pre-wrap text-gray-800 text-sm">{note.text}</p>
                                                                     <div className="mt-2 text-xs text-gray-500 flex justify-between border-t border-teal-200 pt-2">
-                                                                        <span>By: {note.author} ({note.role})</span>
-                                                                        <span>{new Date(note.createdAt).toLocaleString()}</span>
+                                                                        <span>{t('By')}: {note.author} ({translateRole(note.role)})</span>
+                                                                        <span>{new Date(note.createdAt).toLocaleString(dateLocale)}</span>
                                                                     </div>
                                                                 </div>
                                                             ))}
                                                         </div>
                                                     ) : (
-                                                        <p className="text-sm text-gray-400 italic">No ward round notes recorded yet.</p>
+                                                        <p className="text-sm text-gray-400 italic">{t('No ward round notes recorded yet.')}</p>
                                                     )}
                                                 </div>
 
@@ -5309,7 +5317,7 @@ const PatientDetails = () => {
                                                     <div className="mb-4">
                                                         <div className="flex items-center gap-2 mb-3">
                                                             <FaFileMedical className="text-yellow-600" />
-                                                            <h4 className="text-base font-bold text-yellow-700">General Notes</h4>
+                                                            <h4 className="text-base font-bold text-yellow-700">{t('General Notes')}</h4>
                                                             <span className="text-xs bg-yellow-100 text-yellow-700 px-2 py-0.5 rounded-full font-semibold">{clinicalNotes.length}</span>
                                                         </div>
                                                         <div className="space-y-3">
@@ -5317,8 +5325,8 @@ const PatientDetails = () => {
                                                                 <div key={index} className="bg-yellow-50 p-4 rounded-lg border border-yellow-200">
                                                                     <p className="whitespace-pre-wrap text-gray-800 text-sm">{note.text}</p>
                                                                     <div className="mt-2 text-xs text-gray-500 flex justify-between border-t border-yellow-200 pt-2">
-                                                                        <span>By: {note.author} ({note.role})</span>
-                                                                        <span>{new Date(note.createdAt).toLocaleString()}</span>
+                                                                        <span>{t('By')}: {note.author} ({translateRole(note.role)})</span>
+                                                                        <span>{new Date(note.createdAt).toLocaleString(dateLocale)}</span>
                                                                     </div>
                                                                 </div>
                                                             ))}
@@ -5328,7 +5336,7 @@ const PatientDetails = () => {
 
                                                 {/* Empty state */}
                                                 {wardRoundNotes.length === 0 && theatreNotes.length === 0 && clinicalNotes.length === 0 && (
-                                                    <p className="text-gray-400 italic text-sm">No inpatient notes recorded yet. Use the buttons above to add ward round or theatre operation notes.</p>
+                                                    <p className="text-gray-400 italic text-sm">{t('No inpatient notes recorded yet. Use the buttons above to add ward round or theatre operation notes.')}</p>
                                                 )}
                                             </div>
                                         )}
@@ -5346,7 +5354,7 @@ const PatientDetails = () => {
                     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
                         <div className="bg-white rounded-lg p-6 w-full max-w-lg">
                             <div className="flex justify-between items-center mb-4">
-                                <h3 className="text-xl font-bold">Add Clinical Note</h3>
+                                <h3 className="text-xl font-bold">{t('Add Clinical Note')}</h3>
                                 <button onClick={() => setShowNoteModal(false)} className="text-gray-500 hover:text-gray-700">
                                     <FaTimes size={24} />
                                 </button>
@@ -5354,7 +5362,7 @@ const PatientDetails = () => {
                             <textarea
                                 className="w-full border p-3 rounded mb-4"
                                 rows="5"
-                                placeholder="Enter clinical note..."
+                                placeholder={t('Enter clinical note...')}
                                 value={newNote}
                                 onChange={(e) => setNewNote(e.target.value)}
                             />
@@ -5363,13 +5371,13 @@ const PatientDetails = () => {
                                     onClick={() => setShowNoteModal(false)}
                                     className="bg-gray-300 text-gray-700 px-4 py-2 rounded hover:bg-gray-400"
                                 >
-                                    Cancel
+                                    {t('Cancel')}
                                 </button>
                                 <button
                                     onClick={handleAddNote}
                                     className="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700"
                                 >
-                                    Save Note
+                                    {t('Save Note')}
                                 </button>
                             </div>
                         </div>
@@ -5382,7 +5390,7 @@ const PatientDetails = () => {
                 <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
                     <div className="bg-white rounded-lg p-6 w-full max-w-lg">
                         <div className="flex justify-between items-center mb-4">
-                            <h3 className="text-xl font-bold text-teal-700">Add Ward Round Note</h3>
+                            <h3 className="text-xl font-bold text-teal-700">{t('Add Ward Round Note')}</h3>
                             <button onClick={() => { setShowWardRoundModal(false); setNewWardRoundNote(''); }} className="text-gray-500 hover:text-gray-700">
                                 <FaTimes size={24} />
                             </button>
@@ -5390,7 +5398,7 @@ const PatientDetails = () => {
                         <textarea
                             className="w-full border p-3 rounded mb-4 focus:ring-2 focus:ring-teal-400"
                             rows="6"
-                            placeholder="Enter ward round note..."
+                            placeholder={t('Enter ward round note...')}
                             value={newWardRoundNote}
                             onChange={(e) => setNewWardRoundNote(e.target.value)}
                         />
@@ -5399,7 +5407,7 @@ const PatientDetails = () => {
                                 onClick={() => { setShowWardRoundModal(false); setNewWardRoundNote(''); }}
                                 className="bg-gray-300 text-gray-700 px-4 py-2 rounded hover:bg-gray-400"
                             >
-                                Cancel
+                                {t('Cancel')}
                             </button>
                             <button
                                 onClick={async () => {
@@ -5415,16 +5423,16 @@ const PatientDetails = () => {
                                         setWardRoundNotes(data);
                                         setNewWardRoundNote('');
                                         setShowWardRoundModal(false);
-                                        toast.success('Ward round note added');
+                                        toast.success(t('Ward round note added'));
                                     } catch (error) {
-                                        toast.error(error.response?.data?.message || 'Error adding ward round note');
+                                        toast.error(error.response?.data?.message || t('Error adding ward round note'));
                                     } finally {
                                         setLoading(false);
                                     }
                                 }}
                                 className="bg-teal-600 text-white px-4 py-2 rounded hover:bg-teal-700"
                             >
-                                Save Note
+                                {t('Save Note')}
                             </button>
                         </div>
                     </div>
@@ -5438,7 +5446,7 @@ const PatientDetails = () => {
                         {/* Modal Header */}
                         <div className="bg-red-700 text-white px-6 py-4 flex justify-between items-center rounded-t-xl sticky top-0 z-10 shadow-md">
                             <h3 className="text-xl font-bold flex items-center gap-2">
-                                <FaProcedures /> {editingTheatreNote ? 'Edit Operation Note' : 'New Theatre Operation Note'}
+                                <FaProcedures /> {editingTheatreNote ? t('Edit Operation Note') : t('New Theatre Operation Note')}
                             </h3>
                             <button onClick={() => { setShowTheatreModal(false); setEditingTheatreNote(null); }} className="hover:text-red-200">
                                 <FaTimes size={24} />
@@ -5447,87 +5455,87 @@ const PatientDetails = () => {
 
                         <div className="p-6 space-y-4">
                             <div>
-                                <label className="block text-sm font-bold text-gray-700 mb-1">Diagnosis (Pre-op)</label>
+                                <label className="block text-sm font-bold text-gray-700 mb-1">{t('Diagnosis (Pre-op)')}</label>
                                 <textarea
                                     rows="2"
                                     className="w-full border rounded p-2.5 text-sm focus:ring-2 focus:ring-red-500/20 focus:border-red-500 outline-none transition"
-                                    placeholder="Pre-operative Diagnosis"
+                                    placeholder={t('Pre-operative Diagnosis')}
                                     value={theatreNoteForm.preOperativeDiagnosis || ''}
                                     onChange={e => setTheatreNoteForm(p => ({ ...p, preOperativeDiagnosis: e.target.value }))}
                                 />
                             </div>
                             <div>
-                                <label className="block text-sm font-bold text-gray-700 mb-1">Diagnosis (Operative)</label>
+                                <label className="block text-sm font-bold text-gray-700 mb-1">{t('Diagnosis (Operative)')}</label>
                                 <textarea
                                     rows="2"
                                     className="w-full border rounded p-2.5 text-sm focus:ring-2 focus:ring-red-500/20 focus:border-red-500 outline-none transition"
-                                    placeholder="Post-operative / Operative Diagnosis"
+                                    placeholder={t('Post-operative / Operative Diagnosis')}
                                     value={theatreNoteForm.postOperativeDiagnosis || ''}
                                     onChange={e => setTheatreNoteForm(p => ({ ...p, postOperativeDiagnosis: e.target.value }))}
                                 />
                             </div>
                             <div>
-                                <label className="block text-sm font-bold text-gray-700 mb-1">Operative</label>
+                                <label className="block text-sm font-bold text-gray-700 mb-1">{t('Operative')}</label>
                                 <textarea
                                     rows="2"
                                     className="w-full border rounded p-2.5 text-sm focus:ring-2 focus:ring-red-500/20 focus:border-red-500 outline-none transition"
-                                    placeholder="Procedure Performed"
+                                    placeholder={t('Procedure Performed')}
                                     value={theatreNoteForm.procedurePerformed || ''}
                                     onChange={e => setTheatreNoteForm(p => ({ ...p, procedurePerformed: e.target.value }))}
                                 />
                             </div>
                             <div>
-                                <label className="block text-sm font-bold text-gray-700 mb-1">Surgeon</label>
+                                <label className="block text-sm font-bold text-gray-700 mb-1">{t('Surgeon')}</label>
                                 <input
                                     type="text"
                                     className="w-full border rounded p-2.5 text-sm focus:ring-2 focus:ring-red-500/20 focus:border-red-500 outline-none transition"
-                                    placeholder="Lead Surgeon"
+                                    placeholder={t('Lead Surgeon')}
                                     value={theatreNoteForm.leadSurgeon || ''}
                                     onChange={e => setTheatreNoteForm(p => ({ ...p, leadSurgeon: e.target.value }))}
                                 />
                             </div>
                             <div>
-                                <label className="block text-sm font-bold text-gray-700 mb-1">Assistant(s)</label>
+                                <label className="block text-sm font-bold text-gray-700 mb-1">{t('Assistant(s)')}</label>
                                 <input
                                     type="text"
                                     className="w-full border rounded p-2.5 text-sm focus:ring-2 focus:ring-red-500/20 focus:border-red-500 outline-none transition"
-                                    placeholder="Assistant Surgeon(s)"
+                                    placeholder={t('Assistant Surgeon(s)')}
                                     value={theatreNoteForm.assistantSurgeons || ''}
                                     onChange={e => setTheatreNoteForm(p => ({ ...p, assistantSurgeons: e.target.value }))}
                                 />
                             </div>
                             <div>
-                                <label className="block text-sm font-bold text-gray-700 mb-1">Anaesthetist</label>
+                                <label className="block text-sm font-bold text-gray-700 mb-1">{t('Anaesthetist')}</label>
                                 <input
                                     type="text"
                                     className="w-full border rounded p-2.5 text-sm focus:ring-2 focus:ring-red-500/20 focus:border-red-500 outline-none transition"
-                                    placeholder="Anaesthetist"
+                                    placeholder={t('Anaesthetist')}
                                     value={theatreNoteForm.anaesthetist || ''}
                                     onChange={e => setTheatreNoteForm(p => ({ ...p, anaesthetist: e.target.value }))}
                                 />
                             </div>
                             <div>
-                                <label className="block text-sm font-bold text-gray-700 mb-1">Anaesthetic</label>
+                                <label className="block text-sm font-bold text-gray-700 mb-1">{t('Anaesthetic')}</label>
                                 <input
                                     type="text"
                                     className="w-full border rounded p-2.5 text-sm focus:ring-2 focus:ring-red-500/20 focus:border-red-500 outline-none transition"
-                                    placeholder="Anaesthesia Type (e.g. General, Spinal)"
+                                    placeholder={t('Anaesthesia Type (e.g. General, Spinal)')}
                                     value={theatreNoteForm.anaesthesiaType || ''}
                                     onChange={e => setTheatreNoteForm(p => ({ ...p, anaesthesiaType: e.target.value }))}
                                 />
                             </div>
                             <div>
-                                <label className="block text-sm font-bold text-gray-700 mb-1">Scrub Nurse</label>
+                                <label className="block text-sm font-bold text-gray-700 mb-1">{t('Scrub Nurse')}</label>
                                 <input
                                     type="text"
                                     className="w-full border rounded p-2.5 text-sm focus:ring-2 focus:ring-red-500/20 focus:border-red-500 outline-none transition"
-                                    placeholder="Scrub Nurse"
+                                    placeholder={t('Scrub Nurse')}
                                     value={theatreNoteForm.scrubNurse || ''}
                                     onChange={e => setTheatreNoteForm(p => ({ ...p, scrubNurse: e.target.value }))}
                                 />
                             </div>
                             <div>
-                                <label className="block text-sm font-bold text-gray-700 mb-1">Date</label>
+                                <label className="block text-sm font-bold text-gray-700 mb-1">{t('Date')}</label>
                                 <input
                                     type="date"
                                     className="w-full border rounded p-2.5 text-sm focus:ring-2 focus:ring-red-500/20 focus:border-red-500 outline-none transition"
@@ -5536,11 +5544,11 @@ const PatientDetails = () => {
                                 />
                             </div>
                             <div>
-                                <label className="block text-sm font-bold text-gray-700 mb-1">Findings:</label>
+                                <label className="block text-sm font-bold text-gray-700 mb-1">{t('Findings')}:</label>
                                 <textarea
                                     rows="5"
                                     className="w-full border rounded p-2.5 text-sm focus:ring-2 focus:ring-red-500/20 focus:border-red-500 outline-none transition"
-                                    placeholder="Operative Findings..."
+                                    placeholder={t('Operative Findings...')}
                                     value={theatreNoteForm.operativeFindings || ''}
                                     onChange={e => setTheatreNoteForm(p => ({ ...p, operativeFindings: e.target.value }))}
                                 />
@@ -5553,7 +5561,7 @@ const PatientDetails = () => {
                                 onClick={() => { setShowTheatreModal(false); setEditingTheatreNote(null); }}
                                 className="bg-gray-200 text-gray-700 px-5 py-2 rounded hover:bg-gray-300 font-semibold"
                             >
-                                Cancel
+                                {t('Cancel')}
                             </button>
                             <button
                                 onClick={async () => {
@@ -5571,16 +5579,16 @@ const PatientDetails = () => {
                                         setTheatreNotes(data.theatreNotes || data);
                                         setShowTheatreModal(false);
                                         setEditingTheatreNote(null);
-                                        toast.success('Theatre note saved successfully');
+                                        toast.success(t('Theatre note saved successfully'));
                                     } catch (error) {
-                                        toast.error(error.response?.data?.message || 'Error saving theatre note');
+                                        toast.error(error.response?.data?.message || t('Error saving theatre note'));
                                     } finally {
                                         setLoading(false);
                                     }
                                 }}
                                 className="bg-red-600 text-white px-5 py-2 rounded hover:bg-red-700 font-semibold shadow-md hover:shadow-lg transition"
                             >
-                                Save Operation Note
+                                {t('Save Operation Note')}
                             </button>
                         </div>
                     </div>
@@ -5592,188 +5600,188 @@ const PatientDetails = () => {
                 <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4">
                     <div className="bg-white rounded-xl shadow-2xl w-full max-w-2xl max-h-[95vh] overflow-y-auto flex flex-col">
                         <div className="bg-purple-700 text-white px-6 py-4 flex justify-between items-center rounded-t-xl sticky top-0 z-20 shadow-md">
-                            <h3 className="text-xl font-bold flex items-center gap-2"><FaCheckCircle /> Postoperative Handover Checklist</h3>
+                            <h3 className="text-xl font-bold flex items-center gap-2"><FaCheckCircle /> {t('Postoperative Handover Checklist')}</h3>
                             <button onClick={() => { setShowPostoperativeHandoverModal(false); setEditingPostoperativeHandoverChecklist(null); }} className="text-white hover:text-red-300 text-2xl font-bold">&times;</button>
                         </div>
                         <div className="p-6 space-y-5">
                             {/* Section 1 */}
-                            <h4 className="text-md font-bold text-purple-700 border-b pb-1">1. Patient Specific Information</h4>
+                            <h4 className="text-md font-bold text-purple-700 border-b pb-1">{t('1. Patient Specific Information')}</h4>
                             <div className="grid grid-cols-2 gap-4">
                                 <div>
-                                    <label className="block text-xs font-semibold text-gray-600 mb-1">Patient Number</label>
+                                    <label className="block text-xs font-semibold text-gray-600 mb-1">{t('Patient Number')}</label>
                                     <input type="text" value={postoperativeHandoverForm.patientNumber || ''} onChange={e => setPostoperativeHandoverForm(f => ({ ...f, patientNumber: e.target.value }))} className="w-full border rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400" />
                                 </div>
                                 <div>
-                                    <label className="block text-xs font-semibold text-gray-600 mb-1">Age</label>
+                                    <label className="block text-xs font-semibold text-gray-600 mb-1">{t('Age')}</label>
                                     <input type="text" value={postoperativeHandoverForm.age || ''} onChange={e => setPostoperativeHandoverForm(f => ({ ...f, age: e.target.value }))} className="w-full border rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400" />
                                 </div>
                             </div>
                             <div className="grid grid-cols-2 gap-4">
                                 <div>
-                                    <label className="block text-xs font-semibold text-gray-600 mb-1">First Name</label>
+                                    <label className="block text-xs font-semibold text-gray-600 mb-1">{t('First Name')}</label>
                                     <input type="text" value={postoperativeHandoverForm.firstName || ''} onChange={e => setPostoperativeHandoverForm(f => ({ ...f, firstName: e.target.value }))} className="w-full border rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400" />
                                 </div>
                                 <div>
-                                    <label className="block text-xs font-semibold text-gray-600 mb-1">Last Name</label>
+                                    <label className="block text-xs font-semibold text-gray-600 mb-1">{t('Last Name')}</label>
                                     <input type="text" value={postoperativeHandoverForm.lastName || ''} onChange={e => setPostoperativeHandoverForm(f => ({ ...f, lastName: e.target.value }))} className="w-full border rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400" />
                                 </div>
                             </div>
                             <div className="grid grid-cols-2 gap-4">
                                 <div>
-                                    <label className="block text-xs font-semibold text-gray-600 mb-1">Allergy Status</label>
+                                    <label className="block text-xs font-semibold text-gray-600 mb-1">{t('Allergy Status')}</label>
                                     <input type="text" value={postoperativeHandoverForm.allergyStatus || ''} onChange={e => setPostoperativeHandoverForm(f => ({ ...f, allergyStatus: e.target.value }))} className="w-full border rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400" />
                                 </div>
                                 <div>
-                                    <label className="block text-xs font-semibold text-gray-600 mb-1">Diagnosis</label>
+                                    <label className="block text-xs font-semibold text-gray-600 mb-1">{t('Diagnosis')}</label>
                                     <input type="text" value={postoperativeHandoverForm.diagnosis || ''} onChange={e => setPostoperativeHandoverForm(f => ({ ...f, diagnosis: e.target.value }))} className="w-full border rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400" />
                                 </div>
                             </div>
                             <div>
-                                <label className="block text-xs font-semibold text-gray-600 mb-1">Procedure</label>
+                                <label className="block text-xs font-semibold text-gray-600 mb-1">{t('Procedure')}</label>
                                 <input type="text" value={postoperativeHandoverForm.procedure || ''} onChange={e => setPostoperativeHandoverForm(f => ({ ...f, procedure: e.target.value }))} className="w-full border rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400" />
                             </div>
                             <div className="grid grid-cols-2 gap-4">
                                 <div>
-                                    <label className="block text-xs font-semibold text-gray-600 mb-1">Current Patient Status</label>
+                                    <label className="block text-xs font-semibold text-gray-600 mb-1">{t('Current Patient Status')}</label>
                                     <select value={postoperativeHandoverForm.currentPatientStatusSelect || ''} onChange={e => setPostoperativeHandoverForm(f => ({ ...f, currentPatientStatusSelect: e.target.value }))} className="w-full border rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400">
-                                        <option value="">Please Select</option>
-                                        <option value="Drowsy">Drowsy</option>
-                                        <option value="Unconscious">Unconscious</option>
-                                        <option value="In serious pain">In serious pain</option>
-                                        <option value="Fully awake, conscious and doing well">Fully awake, conscious and doing well</option>
+                                        <option value="">{t('Please Select')}</option>
+                                        <option value="Drowsy">{t('Drowsy')}</option>
+                                        <option value="Unconscious">{t('Unconscious')}</option>
+                                        <option value="In serious pain">{t('In serious pain')}</option>
+                                        <option value="Fully awake, conscious and doing well">{t('Fully awake, conscious and doing well')}</option>
                                     </select>
                                 </div>
                                 <div>
-                                    <label className="block text-xs font-semibold text-gray-600 mb-1">Current Patient Status (Details)</label>
+                                    <label className="block text-xs font-semibold text-gray-600 mb-1">{t('Current Patient Status (Details)')}</label>
                                     <input type="text" value={postoperativeHandoverForm.currentPatientStatusDetails || ''} onChange={e => setPostoperativeHandoverForm(f => ({ ...f, currentPatientStatusDetails: e.target.value }))} className="w-full border rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400" />
                                 </div>
                             </div>
                             <div>
-                                <label className="block text-sm font-semibold text-orange-700 mb-1">Has the zonal/ward nurse recorded the vital signs of the patient in the EMR?</label>
+                                <label className="block text-sm font-semibold text-orange-700 mb-1">{t('Has the zonal/ward nurse recorded the vital signs of the patient in the EMR?')}</label>
                                 <select value={postoperativeHandoverForm.vitalsRecordedInEmr || ''} onChange={e => setPostoperativeHandoverForm(f => ({ ...f, vitalsRecordedInEmr: e.target.value }))} className="w-full border rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400">
-                                    <option value="">Please Select</option>
-                                    <option value="yes">Yes</option>
-                                    <option value="no">No</option>
+                                    <option value="">{t('Please Select')}</option>
+                                    <option value="yes">{t('Yes')}</option>
+                                    <option value="no">{t('No')}</option>
                                 </select>
                             </div>
 
                             {/* Section 2 */}
-                            <h4 className="text-md font-bold text-purple-700 border-b pb-1 pt-3">2. Anaesthetic Information</h4>
+                            <h4 className="text-md font-bold text-purple-700 border-b pb-1 pt-3">{t('2. Anaesthetic Information')}</h4>
                             <div>
-                                <label className="block text-xs font-semibold text-gray-600 mb-1">Anaesthesia Type</label>
+                                <label className="block text-xs font-semibold text-gray-600 mb-1">{t('Anaesthesia Type')}</label>
                                 <select value={postoperativeHandoverForm.anaesthesiaType || ''} onChange={e => setPostoperativeHandoverForm(f => ({ ...f, anaesthesiaType: e.target.value }))} className="w-full border rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400">
-                                    <option value="">Please Select</option>
-                                    <option value="GA (General Anaesthesia)">GA (General Anaesthesia)</option>
-                                    <option value="LA (Local Anaesthesia)">LA (Local Anaesthesia)</option>
-                                    <option value="Spinal">Spinal</option>
-                                    <option value="Epidural">Epidural</option>
-                                    <option value="CSE (Combined Spinal and Epidural)">CSE (Combined Spinal and Epidural)</option>
+                                    <option value="">{t('Please Select')}</option>
+                                    <option value="GA (General Anaesthesia)">{t('GA (General Anaesthesia)')}</option>
+                                    <option value="LA (Local Anaesthesia)">{t('LA (Local Anaesthesia)')}</option>
+                                    <option value="Spinal">{t('Spinal')}</option>
+                                    <option value="Epidural">{t('Epidural')}</option>
+                                    <option value="CSE (Combined Spinal and Epidural)">{t('CSE (Combined Spinal and Epidural)')}</option>
                                 </select>
                             </div>
                             <div>
-                                <label className="block text-sm font-semibold text-orange-700 mb-1">Intraoperative anaesthetic course and any complications</label>
+                                <label className="block text-sm font-semibold text-orange-700 mb-1">{t('Intraoperative anaesthetic course and any complications')}</label>
                                 <textarea rows={3} value={postoperativeHandoverForm.intraoperativeAnaestheticCourse || ''} onChange={e => setPostoperativeHandoverForm(f => ({ ...f, intraoperativeAnaestheticCourse: e.target.value }))} className="w-full border rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400 resize-y" />
                             </div>
                             <div>
-                                <label className="block text-sm font-semibold text-gray-700 mb-1">Is a postoperative blood transfusion required?</label>
+                                <label className="block text-sm font-semibold text-gray-700 mb-1">{t('Is a postoperative blood transfusion required?')}</label>
                                 <input type="text" value={postoperativeHandoverForm.postoperativeBloodTransfusionRequired || ''} onChange={e => setPostoperativeHandoverForm(f => ({ ...f, postoperativeBloodTransfusionRequired: e.target.value }))} className="w-full border rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400" />
                             </div>
                             <div>
-                                <label className="block text-sm font-semibold text-orange-700 mb-1">Medications given in theatre</label>
+                                <label className="block text-sm font-semibold text-orange-700 mb-1">{t('Medications given in theatre')}</label>
                                 <textarea rows={3} value={postoperativeHandoverForm.medicationsGivenInTheatre || ''} onChange={e => setPostoperativeHandoverForm(f => ({ ...f, medicationsGivenInTheatre: e.target.value }))} className="w-full border rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400 resize-y" />
                             </div>
                             <div>
-                                <label className="block text-sm font-semibold text-orange-700 mb-1">Plan for monitoring (Vitals parameter range and action)</label>
+                                <label className="block text-sm font-semibold text-orange-700 mb-1">{t('Plan for monitoring (Vitals parameter range and action)')}</label>
                                 <textarea rows={3} value={postoperativeHandoverForm.planForMonitoring || ''} onChange={e => setPostoperativeHandoverForm(f => ({ ...f, planForMonitoring: e.target.value }))} className="w-full border rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400 resize-y" />
                             </div>
                             <div>
-                                <label className="block text-sm font-semibold text-orange-700 mb-1">Plan for intravenous fluids</label>
+                                <label className="block text-sm font-semibold text-orange-700 mb-1">{t('Plan for intravenous fluids')}</label>
                                 <textarea rows={3} value={postoperativeHandoverForm.planForIntravenousFluids || ''} onChange={e => setPostoperativeHandoverForm(f => ({ ...f, planForIntravenousFluids: e.target.value }))} className="w-full border rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400 resize-y" />
                             </div>
                             <div>
-                                <label className="block text-sm font-semibold text-orange-700 mb-1">Plan for pain relief</label>
+                                <label className="block text-sm font-semibold text-orange-700 mb-1">{t('Plan for pain relief')}</label>
                                 <textarea rows={3} value={postoperativeHandoverForm.planForPainRelief || ''} onChange={e => setPostoperativeHandoverForm(f => ({ ...f, planForPainRelief: e.target.value }))} className="w-full border rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400 resize-y" />
                             </div>
                             <div>
-                                <label className="block text-sm font-semibold text-orange-700 mb-1">Plan for lines, eg- central venous, arterial</label>
+                                <label className="block text-sm font-semibold text-orange-700 mb-1">{t('Plan for lines, eg- central venous, arterial')}</label>
                                 <textarea rows={3} value={postoperativeHandoverForm.planForLines || ''} onChange={e => setPostoperativeHandoverForm(f => ({ ...f, planForLines: e.target.value }))} className="w-full border rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400 resize-y" />
                             </div>
                             <div>
-                                <label className="block text-sm font-semibold text-orange-700 mb-1">Any postoperative investigations required?</label>
+                                <label className="block text-sm font-semibold text-orange-700 mb-1">{t('Any postoperative investigations required?')}</label>
                                 <textarea rows={3} value={postoperativeHandoverForm.postoperativeInvestigationsRequired || ''} onChange={e => setPostoperativeHandoverForm(f => ({ ...f, postoperativeInvestigationsRequired: e.target.value }))} className="w-full border rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400 resize-y" />
                             </div>
 
                             {/* Section 3 */}
-                            <h4 className="text-md font-bold text-purple-700 border-b pb-1 pt-3">3. Surgical Information</h4>
+                            <h4 className="text-md font-bold text-purple-700 border-b pb-1 pt-3">{t('3. Surgical Information')}</h4>
                             <div className="grid grid-cols-2 gap-4">
                                 <div>
-                                    <label className="block text-xs font-semibold text-gray-600 mb-1">Consultant Surgeon</label>
+                                    <label className="block text-xs font-semibold text-gray-600 mb-1">{t('Consultant Surgeon')}</label>
                                     <input type="text" value={postoperativeHandoverForm.consultantSurgeon || ''} onChange={e => setPostoperativeHandoverForm(f => ({ ...f, consultantSurgeon: e.target.value }))} className="w-full border rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400" />
                                 </div>
                                 <div>
-                                    <label className="block text-xs font-semibold text-gray-600 mb-1">Duration of Surgery</label>
+                                    <label className="block text-xs font-semibold text-gray-600 mb-1">{t('Duration of Surgery')}</label>
                                     <input type="text" value={postoperativeHandoverForm.durationOfSurgery || ''} onChange={e => setPostoperativeHandoverForm(f => ({ ...f, durationOfSurgery: e.target.value }))} className="w-full border rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400" />
                                 </div>
                             </div>
                             <div>
-                                <label className="block text-sm font-semibold text-orange-700 mb-1">Intraoperative surgical course and any complications</label>
+                                <label className="block text-sm font-semibold text-orange-700 mb-1">{t('Intraoperative surgical course and any complications')}</label>
                                 <textarea rows={3} value={postoperativeHandoverForm.intraoperativeSurgicalCourse || ''} onChange={e => setPostoperativeHandoverForm(f => ({ ...f, intraoperativeSurgicalCourse: e.target.value }))} className="w-full border rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400 resize-y" />
                             </div>
                             <div>
-                                <label className="block text-sm font-semibold text-orange-700 mb-1">How much blood was lost (if any)? Any blood transfusions during surgery? If so, how many pints?</label>
+                                <label className="block text-sm font-semibold text-orange-700 mb-1">{t('How much blood was lost (if any)? Any blood transfusions during surgery? If so, how many pints?')}</label>
                                 <textarea rows={3} value={postoperativeHandoverForm.bloodLossTransfusions || ''} onChange={e => setPostoperativeHandoverForm(f => ({ ...f, bloodLossTransfusions: e.target.value }))} className="w-full border rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400 resize-y" />
                             </div>
                             <div>
-                                <label className="block text-sm font-semibold text-orange-700 mb-1">Plan for nasogastric tube/feeding</label>
+                                <label className="block text-sm font-semibold text-orange-700 mb-1">{t('Plan for nasogastric tube/feeding')}</label>
                                 <textarea rows={3} value={postoperativeHandoverForm.planForNasogastricTube || ''} onChange={e => setPostoperativeHandoverForm(f => ({ ...f, planForNasogastricTube: e.target.value }))} className="w-full border rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400 resize-y" />
                             </div>
                             <div>
-                                <label className="block text-sm font-semibold text-orange-700 mb-1">DVT prophylaxis plan</label>
+                                <label className="block text-sm font-semibold text-orange-700 mb-1">{t('DVT prophylaxis plan')}</label>
                                 <textarea rows={3} value={postoperativeHandoverForm.dvtProphylaxisPlan || ''} onChange={e => setPostoperativeHandoverForm(f => ({ ...f, dvtProphylaxisPlan: e.target.value }))} className="w-full border rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400 resize-y" />
                             </div>
                             <div>
-                                <label className="block text-sm font-semibold text-orange-700 mb-1">Antibiotic plan</label>
+                                <label className="block text-sm font-semibold text-orange-700 mb-1">{t('Antibiotic plan')}</label>
                                 <textarea rows={3} value={postoperativeHandoverForm.antibioticPlan || ''} onChange={e => setPostoperativeHandoverForm(f => ({ ...f, antibioticPlan: e.target.value }))} className="w-full border rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400 resize-y" />
                             </div>
 
                             <div className="grid grid-cols-2 gap-4">
                                 <div>
-                                    <label className="block text-xs font-semibold text-gray-600 mb-1">Consultant Anaesthesiologist First Name</label>
+                                    <label className="block text-xs font-semibold text-gray-600 mb-1">{t('Consultant Anaesthesiologist First Name')}</label>
                                     <input type="text" value={postoperativeHandoverForm.consultantAnaesthesiologistFirstName || ''} onChange={e => setPostoperativeHandoverForm(f => ({ ...f, consultantAnaesthesiologistFirstName: e.target.value }))} className="w-full border rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400" />
                                 </div>
                                 <div>
-                                    <label className="block text-xs font-semibold text-gray-600 mb-1">Consultant Anaesthesiologist Last Name</label>
+                                    <label className="block text-xs font-semibold text-gray-600 mb-1">{t('Consultant Anaesthesiologist Last Name')}</label>
                                     <input type="text" value={postoperativeHandoverForm.consultantAnaesthesiologistLastName || ''} onChange={e => setPostoperativeHandoverForm(f => ({ ...f, consultantAnaesthesiologistLastName: e.target.value }))} className="w-full border rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400" />
                                 </div>
                             </div>
                             <div className="grid grid-cols-2 gap-4">
                                 <div>
-                                    <label className="block text-xs font-semibold text-gray-600 mb-1">Nurse Anaesthetist First Name</label>
+                                    <label className="block text-xs font-semibold text-gray-600 mb-1">{t('Nurse Anaesthetist First Name')}</label>
                                     <input type="text" value={postoperativeHandoverForm.nurseAnaesthetistFirstName || ''} onChange={e => setPostoperativeHandoverForm(f => ({ ...f, nurseAnaesthetistFirstName: e.target.value }))} className="w-full border rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400" />
                                 </div>
                                 <div>
-                                    <label className="block text-xs font-semibold text-gray-600 mb-1">Nurse Anaesthetist Last Name</label>
+                                    <label className="block text-xs font-semibold text-gray-600 mb-1">{t('Nurse Anaesthetist Last Name')}</label>
                                     <input type="text" value={postoperativeHandoverForm.nurseAnaesthetistLastName || ''} onChange={e => setPostoperativeHandoverForm(f => ({ ...f, nurseAnaesthetistLastName: e.target.value }))} className="w-full border rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400" />
                                 </div>
                             </div>
                             <div className="grid grid-cols-2 gap-4">
                                 <div>
-                                    <label className="block text-xs font-semibold text-gray-600 mb-1">Zonal/Ward Nurse First Name</label>
+                                    <label className="block text-xs font-semibold text-gray-600 mb-1">{t('Zonal/Ward Nurse First Name')}</label>
                                     <input type="text" value={postoperativeHandoverForm.zonalWardNurseFirstName || ''} onChange={e => setPostoperativeHandoverForm(f => ({ ...f, zonalWardNurseFirstName: e.target.value }))} className="w-full border rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400" />
                                 </div>
                                 <div>
-                                    <label className="block text-xs font-semibold text-gray-600 mb-1">Zonal/Ward Nurse Last Name</label>
+                                    <label className="block text-xs font-semibold text-gray-600 mb-1">{t('Zonal/Ward Nurse Last Name')}</label>
                                     <input type="text" value={postoperativeHandoverForm.zonalWardNurseLastName || ''} onChange={e => setPostoperativeHandoverForm(f => ({ ...f, zonalWardNurseLastName: e.target.value }))} className="w-full border rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400" />
                                 </div>
                             </div>
                             <div>
-                                <label className="block text-xs font-semibold text-gray-600 mb-1">Filled by</label>
+                                <label className="block text-xs font-semibold text-gray-600 mb-1">{t('Filled by')}</label>
                                 <input type="text" value={postoperativeHandoverForm.filledBy || ''} onChange={e => setPostoperativeHandoverForm(f => ({ ...f, filledBy: e.target.value }))} className="w-full border rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400" />
                             </div>
                         </div>
                         <div className="px-6 py-4 border-t bg-gray-50 flex justify-end gap-3 rounded-b-xl sticky bottom-0">
-                            <button onClick={() => { setShowPostoperativeHandoverModal(false); setEditingPostoperativeHandoverChecklist(null); }} className="px-5 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-100 text-sm font-semibold">Cancel</button>
-                            <button onClick={handleSavePostoperativeHandoverChecklist} className="px-6 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 text-sm font-semibold">Save Checklist</button>
+                            <button onClick={() => { setShowPostoperativeHandoverModal(false); setEditingPostoperativeHandoverChecklist(null); }} className="px-5 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-100 text-sm font-semibold">{t('Cancel')}</button>
+                            <button onClick={handleSavePostoperativeHandoverChecklist} className="px-6 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 text-sm font-semibold">{t('Save Checklist')}</button>
                         </div>
                     </div>
                 </div>
@@ -5784,28 +5792,28 @@ const PatientDetails = () => {
                 <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4">
                     <div className="bg-white rounded-xl shadow-2xl w-full max-w-2xl max-h-[95vh] overflow-y-auto flex flex-col">
                         <div className="bg-teal-700 text-white px-6 py-4 flex justify-between items-center rounded-t-xl sticky top-0 z-20 shadow-md">
-                            <h3 className="text-xl font-bold flex items-center gap-2"><FaCheckCircle /> Pre-Anaesthesia Checklist</h3>
+                            <h3 className="text-xl font-bold flex items-center gap-2"><FaCheckCircle /> {t('Pre-Anaesthesia Checklist')}</h3>
                             <button onClick={() => { setShowPreAnaesthesiaModal(false); setEditingPreAnaesthesiaChecklist(null); }} className="text-white hover:text-red-300 text-2xl font-bold">&times;</button>
                         </div>
                         <div className="p-6 space-y-5">
                             {/* Name + MRN */}
                             <div className="grid grid-cols-2 gap-4">
                                 <div>
-                                    <label className="block text-xs font-semibold text-gray-600 mb-1">First Name</label>
+                                    <label className="block text-xs font-semibold text-gray-600 mb-1">{t('First Name')}</label>
                                     <input type="text" value={preAnaesthesiaForm.firstName || ''} onChange={e => setPreAnaesthesiaForm(f => ({ ...f, firstName: e.target.value }))} className="w-full border rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-400" />
                                 </div>
                                 <div>
-                                    <label className="block text-xs font-semibold text-gray-600 mb-1">Last Name</label>
+                                    <label className="block text-xs font-semibold text-gray-600 mb-1">{t('Last Name')}</label>
                                     <input type="text" value={preAnaesthesiaForm.lastName || ''} onChange={e => setPreAnaesthesiaForm(f => ({ ...f, lastName: e.target.value }))} className="w-full border rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-400" />
                                 </div>
                             </div>
                             <div className="grid grid-cols-2 gap-4">
                                 <div>
-                                    <label className="block text-xs font-semibold text-gray-600 mb-1">Patient Number (MRN)</label>
+                                    <label className="block text-xs font-semibold text-gray-600 mb-1">{t('Patient Number (MRN)')}</label>
                                     <input type="text" value={preAnaesthesiaForm.patientMRN || ''} onChange={e => setPreAnaesthesiaForm(f => ({ ...f, patientMRN: e.target.value }))} className="w-full border rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-400" />
                                 </div>
                                 <div>
-                                    <label className="block text-xs font-semibold text-gray-600 mb-1">Filled by</label>
+                                    <label className="block text-xs font-semibold text-gray-600 mb-1">{t('Filled by')}</label>
                                     <input type="text" value={preAnaesthesiaForm.filledBy || ''} onChange={e => setPreAnaesthesiaForm(f => ({ ...f, filledBy: e.target.value }))} className="w-full border rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-400" />
                                 </div>
                             </div>
@@ -5819,11 +5827,11 @@ const PatientDetails = () => {
                                 { key: 'facilitiesAvailable', label: 'Are the required facilities, personnel & medications available?' },
                             ].map(({ key, label }) => (
                                 <div key={key}>
-                                    <label className="block text-sm font-semibold text-orange-700 mb-1">{label}</label>
+                                    <label className="block text-sm font-semibold text-orange-700 mb-1">{t(label)}</label>
                                     <select value={preAnaesthesiaForm[key] || ''} onChange={e => setPreAnaesthesiaForm(f => ({ ...f, [key]: e.target.value }))} className="w-full border rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-400">
-                                        <option value="">Please Select</option>
-                                        <option value="yes">Yes</option>
-                                        <option value="no">No</option>
+                                        <option value="">{t('Please Select')}</option>
+                                    <option value="yes">{t('Yes')}</option>
+                                    <option value="no">{t('No')}</option>
                                     </select>
                                 </div>
                             ))}
@@ -5842,14 +5850,14 @@ const PatientDetails = () => {
                                 { key: 'unavailableResourcesDetails', label: 'If not, then list what or who is currently unavailable and whether it is appropriate to proceed with the surgery' },
                             ].map(({ key, label }) => (
                                 <div key={key}>
-                                    <label className="block text-sm font-semibold text-orange-700 mb-1">{label}</label>
+                                    <label className="block text-sm font-semibold text-orange-700 mb-1">{t(label)}</label>
                                     <textarea rows={3} value={preAnaesthesiaForm[key] || ''} onChange={e => setPreAnaesthesiaForm(f => ({ ...f, [key]: e.target.value }))} className="w-full border rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-400 resize-y" />
                                 </div>
                             ))}
                         </div>
                         <div className="px-6 py-4 border-t bg-gray-50 flex justify-end gap-3 rounded-b-xl sticky bottom-0">
-                            <button onClick={() => { setShowPreAnaesthesiaModal(false); setEditingPreAnaesthesiaChecklist(null); }} className="px-5 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-100 text-sm font-semibold">Cancel</button>
-                            <button onClick={handleSavePreAnaesthesiaChecklist} className="px-6 py-2 bg-teal-600 text-white rounded-lg hover:bg-teal-700 text-sm font-semibold">Save Checklist</button>
+                            <button onClick={() => { setShowPreAnaesthesiaModal(false); setEditingPreAnaesthesiaChecklist(null); }} className="px-5 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-100 text-sm font-semibold">{t('Cancel')}</button>
+                            <button onClick={handleSavePreAnaesthesiaChecklist} className="px-6 py-2 bg-teal-600 text-white rounded-lg hover:bg-teal-700 text-sm font-semibold">{t('Save Checklist')}</button>
                         </div>
                     </div>
                 </div>
@@ -5861,36 +5869,36 @@ const PatientDetails = () => {
                     <div className="bg-white rounded-xl shadow-2xl w-full max-w-3xl max-h-[95vh] overflow-y-auto flex flex-col">
                         <div className="bg-indigo-700 text-white px-6 py-4 flex justify-between items-center rounded-t-xl sticky top-0 z-20 shadow-md">
                             <h3 className="text-xl font-bold flex items-center gap-2">
-                                <FaCheckCircle /> Anaesthetic Machine / Medication &amp; Equipment Checklist
+                                <FaCheckCircle /> {t('Anaesthetic Machine / Medication & Equipment Checklist')}
                             </h3>
                             <button onClick={() => { setShowChecklistModal(false); setEditingChecklist(null); }} className="text-white hover:text-red-300 text-2xl font-bold">&times;</button>
                         </div>
                         <div className="p-6 space-y-6">
                             <div>
-                                <label className="block text-sm font-semibold text-gray-700 mb-1">Filled by (Name)</label>
+                                <label className="block text-sm font-semibold text-gray-700 mb-1">{t('Filled by (Name)')}</label>
                                 <input
                                     type="text"
                                     value={checklistForm.filledBy || ''}
                                     onChange={e => setChecklistForm(f => ({ ...f, filledBy: e.target.value }))}
                                     className="w-full border rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
-                                    placeholder="Enter name of person filling this form"
+                                    placeholder={t('Enter name of person filling this form')}
                                 />
                             </div>
                             <div>
-                                <h4 className="font-bold text-indigo-700 text-base mb-3 border-b border-indigo-200 pb-1">Section 1: Anaesthetic Machine</h4>
+                                <h4 className="font-bold text-indigo-700 text-base mb-3 border-b border-indigo-200 pb-1">{t('Section 1: Anaesthetic Machine')}</h4>
                                 <table className="w-full text-sm border-collapse">
                                     <thead>
                                         <tr className="bg-indigo-50">
-                                            <th className="text-left px-3 py-2 border border-gray-200 font-semibold text-gray-700">Item</th>
-                                            <th className="px-3 py-2 border border-gray-200 font-semibold text-gray-700 text-center w-20">Yes</th>
-                                            <th className="px-3 py-2 border border-gray-200 font-semibold text-gray-700 text-center w-20">No</th>
-                                            <th className="px-3 py-2 border border-gray-200 font-semibold text-gray-700 text-center w-32">Not Applicable</th>
+                                            <th className="text-left px-3 py-2 border border-gray-200 font-semibold text-gray-700">{t('Item')}</th>
+                                            <th className="px-3 py-2 border border-gray-200 font-semibold text-gray-700 text-center w-20">{t('Yes')}</th>
+                                            <th className="px-3 py-2 border border-gray-200 font-semibold text-gray-700 text-center w-20">{t('No')}</th>
+                                            <th className="px-3 py-2 border border-gray-200 font-semibold text-gray-700 text-center w-32">{t('Not Applicable')}</th>
                                         </tr>
                                     </thead>
                                     <tbody>
                                         {anaestheticMachineItems.map((item, i) => (
                                             <tr key={item.key} className={i % 2 === 0 ? 'bg-white' : 'bg-gray-50'}>
-                                                <td className="px-3 py-2 border border-gray-200 text-gray-800">{item.label}</td>
+                                                <td className="px-3 py-2 border border-gray-200 text-gray-800">{t(item.label)}</td>
                                                 {['yes', 'no', 'na'].map(val => (
                                                     <td key={val} className="px-3 py-2 border border-gray-200 text-center">
                                                         <input type="radio" name={item.key} value={val} checked={checklistForm[item.key] === val} onChange={() => setChecklistForm(f => ({ ...f, [item.key]: val }))} className="w-4 h-4 accent-indigo-600" />
@@ -5902,20 +5910,20 @@ const PatientDetails = () => {
                                 </table>
                             </div>
                             <div>
-                                <h4 className="font-bold text-indigo-700 text-base mb-3 border-b border-indigo-200 pb-1">Section 2: Medications / Equipment</h4>
+                                <h4 className="font-bold text-indigo-700 text-base mb-3 border-b border-indigo-200 pb-1">{t('Section 2: Medications / Equipment')}</h4>
                                 <table className="w-full text-sm border-collapse">
                                     <thead>
                                         <tr className="bg-indigo-50">
-                                            <th className="text-left px-3 py-2 border border-gray-200 font-semibold text-gray-700">Item</th>
-                                            <th className="px-3 py-2 border border-gray-200 font-semibold text-gray-700 text-center w-20">Yes</th>
-                                            <th className="px-3 py-2 border border-gray-200 font-semibold text-gray-700 text-center w-20">No</th>
-                                            <th className="px-3 py-2 border border-gray-200 font-semibold text-gray-700 text-center w-32">Not Applicable</th>
+                                            <th className="text-left px-3 py-2 border border-gray-200 font-semibold text-gray-700">{t('Item')}</th>
+                                            <th className="px-3 py-2 border border-gray-200 font-semibold text-gray-700 text-center w-20">{t('Yes')}</th>
+                                            <th className="px-3 py-2 border border-gray-200 font-semibold text-gray-700 text-center w-20">{t('No')}</th>
+                                            <th className="px-3 py-2 border border-gray-200 font-semibold text-gray-700 text-center w-32">{t('Not Applicable')}</th>
                                         </tr>
                                     </thead>
                                     <tbody>
                                         {medicationsEquipmentItems.map((item, i) => (
                                             <tr key={item.key} className={i % 2 === 0 ? 'bg-white' : 'bg-gray-50'}>
-                                                <td className="px-3 py-2 border border-gray-200 text-gray-800">{item.label}</td>
+                                                <td className="px-3 py-2 border border-gray-200 text-gray-800">{t(item.label)}</td>
                                                 {['yes', 'no', 'na'].map(val => (
                                                     <td key={val} className="px-3 py-2 border border-gray-200 text-center">
                                                         <input type="radio" name={item.key} value={val} checked={checklistForm[item.key] === val} onChange={() => setChecklistForm(f => ({ ...f, [item.key]: val }))} className="w-4 h-4 accent-indigo-600" />
@@ -5928,8 +5936,8 @@ const PatientDetails = () => {
                             </div>
                         </div>
                         <div className="px-6 py-4 border-t bg-gray-50 flex justify-end gap-3 rounded-b-xl sticky bottom-0">
-                            <button onClick={() => { setShowChecklistModal(false); setEditingChecklist(null); }} className="px-5 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-100 text-sm font-semibold">Cancel</button>
-                            <button onClick={handleSaveChecklist} className="px-6 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 text-sm font-semibold">Save Checklist</button>
+                            <button onClick={() => { setShowChecklistModal(false); setEditingChecklist(null); }} className="px-5 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-100 text-sm font-semibold">{t('Cancel')}</button>
+                            <button onClick={handleSaveChecklist} className="px-6 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 text-sm font-semibold">{t('Save Checklist')}</button>
                         </div>
                     </div>
                 </div>
@@ -5942,7 +5950,7 @@ const PatientDetails = () => {
                         {/* Modal Header */}
                         <div className="bg-indigo-700 text-white px-6 py-4 flex justify-between items-center rounded-t-xl sticky top-0 z-20 shadow-md">
                             <h3 className="text-xl font-bold flex items-center gap-2">
-                                <FaFileAlt /> Surgical Consent Registry
+                                <FaFileAlt /> {t('Surgical Consent Registry')}
                             </h3>
                             <button
                                 onClick={() => { setShowConsentModal(false); setConsentActiveNote(null); }}
@@ -5963,7 +5971,7 @@ const PatientDetails = () => {
                                         : 'bg-white border text-gray-700 hover:bg-gray-100'
                                         }`}
                                 >
-                                    Digital Consent Form
+                                    {t('Digital Consent Form')}
                                 </button>
                                 <button
                                     type="button"
@@ -5973,7 +5981,7 @@ const PatientDetails = () => {
                                         : 'bg-white border text-gray-700 hover:bg-gray-100'
                                         }`}
                                 >
-                                    Upload Filled Form (PDF/Image)
+                                    {t('Upload Filled Form (PDF/Image)')}
                                 </button>
                             </div>
 
@@ -5986,7 +5994,7 @@ const PatientDetails = () => {
                                                 onClick={handlePrintConsent}
                                                 className="bg-gray-700 hover:bg-gray-800 text-white px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-1.5 transition"
                                             >
-                                                <FaPrint /> Print Form
+                                                <FaPrint /> {t('Print Form')}
                                             </button>
                                         )}
                                         <button
@@ -5994,7 +6002,7 @@ const PatientDetails = () => {
                                             onClick={() => setIsConsentViewing(false)}
                                             className="bg-amber-600 hover:bg-amber-700 text-white px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-1.5 transition"
                                         >
-                                            <FaEdit /> Edit Consent
+                                            <FaEdit /> {t('Edit Consent')}
                                         </button>
                                     </>
                                 )}
@@ -6019,39 +6027,39 @@ const PatientDetails = () => {
                                                             className="max-h-20 max-w-[150px] mx-auto object-contain mb-3"
                                                         />
                                                     )}
-                                                    <h2 className="text-xl font-bold uppercase tracking-wider">{hospitalSettings?.hospitalName || 'Hospital Consent Registry'}</h2>
+                                                    <h2 className="text-xl font-bold uppercase tracking-wider">{hospitalSettings?.hospitalName || t('Hospital Consent Registry')}</h2>
                                                     <p className="text-sm text-gray-500">{hospitalSettings?.address || ''}</p>
-                                                    {hospitalSettings?.phone && <p className="text-xs text-gray-400">Phone: {hospitalSettings.phone}</p>}
+                                                    {hospitalSettings?.phone && <p className="text-xs text-gray-400">{t('Phone')}: {hospitalSettings.phone}</p>}
                                                 </div>
 
-                                                <h3 className="text-center text-lg font-bold uppercase underline">Consent for Surgery/Procedures</h3>
+                                                <h3 className="text-center text-lg font-bold uppercase underline">{t('Consent for Surgery/Procedures')}</h3>
 
                                                 <div className="space-y-4 text-base leading-relaxed">
                                                     <p>
-                                                        I, <span className="font-bold underline px-1">{consentForm.patientName || 'N/A'}</span>,
+                                                        {t('I,')} <span className="font-bold underline px-1">{consentForm.patientName || t('N/A')}</span>,
                                                     </p>
                                                     <p>
-                                                        of <span className="font-bold underline px-1">{consentForm.patientAddress || 'N/A'}</span>,
+                                                        {t('of')} <span className="font-bold underline px-1">{consentForm.patientAddress || t('N/A')}</span>,
                                                     </p>
                                                     <p>
-                                                        Hereby, after detailed explanation of the risks and benefits to me by Dr. <span className="font-bold underline px-1">{consentForm.physicianName || 'N/A'}</span>,
+                                                        {t('Hereby, after detailed explanation of the risks and benefits to me by')} Dr. <span className="font-bold underline px-1">{consentForm.physicianName || t('N/A')}</span>,
                                                     </p>
                                                     <p>
-                                                        Willingly consent to the procedure of <span className="font-bold underline px-1">{consentForm.procedureName || 'N/A'}</span> on <span className="font-bold underline px-1">{consentForm.consentDate ? new Date(consentForm.consentDate).toLocaleDateString() : 'N/A'}</span>.
+                                                        {t('Willingly consent to the procedure of')} <span className="font-bold underline px-1">{consentForm.procedureName || t('N/A')}</span> {t('on')} <span className="font-bold underline px-1">{consentForm.consentDate ? new Date(consentForm.consentDate).toLocaleDateString(dateLocale) : t('N/A')}</span>.
                                                     </p>
                                                     <p>
-                                                        Relationship to Patient: <span className="font-bold underline px-1">{consentForm.relationship || 'N/A'}</span>.
+                                                        {t('Relationship to Patient')}: <span className="font-bold underline px-1">{consentForm.relationship ? translateRelationship(consentForm.relationship) : t('N/A')}</span>.
                                                     </p>
                                                     <p className="pt-2">
-                                                        I affirm that I clearly understand the language of presentation. The option to think over the procedure for a period before assenting was also presented to me.
+                                                        {t('I affirm that I clearly understand the language of presentation. The option to think over the procedure for a period before assenting was also presented to me.')}
                                                     </p>
                                                     <div className="pt-2">
-                                                        <p className="font-bold">I further affirm:</p>
+                                                        <p className="font-bold">{t('I further affirm:')}</p>
                                                         <ul className="list-disc pl-5 space-y-1">
-                                                            <li>That explanation about this Surgery/procedure was first given to me at presentation date <span className="font-bold underline px-1">{consentForm.explanationDate ? new Date(consentForm.explanationDate).toLocaleDateString() : 'N/A'}</span>.</li>
-                                                            <li>That the extent of the procedure and mode of Anaesthesia are left to the discretion of the Physician, including the use of blood and/or its product.</li>
-                                                            <li>That any additional surgery or procedure to that described above will only be carried out if necessary and in my best interest and can be justified for medical reasons.</li>
-                                                            <li>I understand that an assurance has not been given that the operation will be performed by a particular surgeon.</li>
+                                                            <li>{t('That explanation about this Surgery/procedure was first given to me at presentation date')} <span className="font-bold underline px-1">{consentForm.explanationDate ? new Date(consentForm.explanationDate).toLocaleDateString(dateLocale) : t('N/A')}</span>.</li>
+                                                            <li>{t('That the extent of the procedure and mode of Anaesthesia are left to the discretion of the Physician, including the use of blood and/or its product.')}</li>
+                                                            <li>{t('That any additional surgery or procedure to that described above will only be carried out if necessary and in my best interest and can be justified for medical reasons.')}</li>
+                                                            <li>{t('I understand that an assurance has not been given that the operation will be performed by a particular surgeon.')}</li>
                                                         </ul>
                                                     </div>
                                                 </div>
@@ -6059,52 +6067,52 @@ const PatientDetails = () => {
                                                 {/* Signatures Display Grid */}
                                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-6 border-t mt-6">
                                                     <div className="bg-white p-4 rounded border">
-                                                        <p className="text-xs text-gray-500 uppercase font-bold mb-1">Patient</p>
-                                                        <p className="font-semibold text-sm">{consentForm.patientSignatureName || 'Not signed'}</p>
-                                                        <p className="text-xs text-gray-400">Date: {consentForm.patientSignatureDate ? new Date(consentForm.patientSignatureDate).toLocaleDateString() : 'N/A'}</p>
+                                                        <p className="text-xs text-gray-500 uppercase font-bold mb-1">{t('Patient')}</p>
+                                                        <p className="font-semibold text-sm">{consentForm.patientSignatureName || t('Not signed')}</p>
+                                                        <p className="text-xs text-gray-400">{t('Date')}: {consentForm.patientSignatureDate ? new Date(consentForm.patientSignatureDate).toLocaleDateString(dateLocale) : t('N/A')}</p>
                                                     </div>
                                                     <div className="bg-white p-4 rounded border">
-                                                        <p className="text-xs text-gray-500 uppercase font-bold mb-1">Surgeon</p>
-                                                        <p className="font-semibold text-sm">{consentForm.surgeonSignatureName || 'Not signed'}</p>
-                                                        <p className="text-xs text-gray-400">Date: {consentForm.surgeonSignatureDate ? new Date(consentForm.surgeonSignatureDate).toLocaleDateString() : 'N/A'}</p>
+                                                        <p className="text-xs text-gray-500 uppercase font-bold mb-1">{t('Surgeon')}</p>
+                                                        <p className="font-semibold text-sm">{consentForm.surgeonSignatureName || t('Not signed')}</p>
+                                                        <p className="text-xs text-gray-400">{t('Date')}: {consentForm.surgeonSignatureDate ? new Date(consentForm.surgeonSignatureDate).toLocaleDateString(dateLocale) : t('N/A')}</p>
                                                     </div>
                                                     <div className="bg-white p-4 rounded border">
-                                                        <p className="text-xs text-gray-500 uppercase font-bold mb-1">Guardian/Witness</p>
-                                                        <p className="font-semibold text-sm">{consentForm.guardianSignatureName || 'Not signed'}</p>
-                                                        {consentForm.relationshipWithPatient && <p className="text-xs text-gray-600">Relationship: {consentForm.relationshipWithPatient}</p>}
-                                                        <p className="text-xs text-gray-400">Date: {consentForm.guardianSignatureDate ? new Date(consentForm.guardianSignatureDate).toLocaleDateString() : 'N/A'}</p>
+                                                        <p className="text-xs text-gray-500 uppercase font-bold mb-1">{t('Guardian/Witness')}</p>
+                                                        <p className="font-semibold text-sm">{consentForm.guardianSignatureName || t('Not signed')}</p>
+                                                        {consentForm.relationshipWithPatient && <p className="text-xs text-gray-600">{t('Relationship')}: {consentForm.relationshipWithPatient}</p>}
+                                                        <p className="text-xs text-gray-400">{t('Date')}: {consentForm.guardianSignatureDate ? new Date(consentForm.guardianSignatureDate).toLocaleDateString(dateLocale) : t('N/A')}</p>
                                                     </div>
                                                     <div className="bg-white p-4 rounded border">
-                                                        <p className="text-xs text-gray-500 uppercase font-bold mb-1">Anaesthetist</p>
-                                                        <p className="font-semibold text-sm">{consentForm.anaesthetistSignatureName || 'Not signed'}</p>
-                                                        <p className="text-xs text-gray-400">Date: {consentForm.anaesthetistSignatureDate ? new Date(consentForm.anaesthetistSignatureDate).toLocaleDateString() : 'N/A'}</p>
+                                                        <p className="text-xs text-gray-500 uppercase font-bold mb-1">{t('Anaesthetist')}</p>
+                                                        <p className="font-semibold text-sm">{consentForm.anaesthetistSignatureName || t('Not signed')}</p>
+                                                        <p className="text-xs text-gray-400">{t('Date')}: {consentForm.anaesthetistSignatureDate ? new Date(consentForm.anaesthetistSignatureDate).toLocaleDateString(dateLocale) : t('N/A')}</p>
                                                     </div>
                                                 </div>
 
                                                 {/* Thumbprints Display Grid */}
                                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4">
                                                     <div className="bg-white p-4 rounded border">
-                                                        <p className="text-xs text-gray-500 uppercase font-bold mb-1">Patient Thumbprint Confirmation</p>
-                                                        <p className="font-semibold text-sm text-green-700">{consentForm.patientThumbprint ? 'Confirmed' : 'No thumbprint recorded'}</p>
-                                                        {consentForm.patientThumbprintDate && <p className="text-xs text-gray-400">Date: {new Date(consentForm.patientThumbprintDate).toLocaleDateString()}</p>}
+                                                        <p className="text-xs text-gray-500 uppercase font-bold mb-1">{t('Patient Thumbprint Confirmation')}</p>
+                                                        <p className="font-semibold text-sm text-green-700">{consentForm.patientThumbprint ? t('Confirmed') : t('No thumbprint recorded')}</p>
+                                                        {consentForm.patientThumbprintDate && <p className="text-xs text-gray-400">{t('Date')}: {new Date(consentForm.patientThumbprintDate).toLocaleDateString(dateLocale)}</p>}
                                                     </div>
                                                     <div className="bg-white p-4 rounded border">
-                                                        <p className="text-xs text-gray-500 uppercase font-bold mb-1">Witness/Guardian Thumbprint Confirmation</p>
-                                                        <p className="font-semibold text-sm text-green-700">{consentForm.witnessThumbprint ? 'Confirmed' : 'No thumbprint recorded'}</p>
-                                                        {consentForm.witnessThumbprintDate && <p className="text-xs text-gray-400">Date: {new Date(consentForm.witnessThumbprintDate).toLocaleDateString()}</p>}
+                                                        <p className="text-xs text-gray-500 uppercase font-bold mb-1">{t('Witness/Guardian Thumbprint Confirmation')}</p>
+                                                        <p className="font-semibold text-sm text-green-700">{consentForm.witnessThumbprint ? t('Confirmed') : t('No thumbprint recorded')}</p>
+                                                        {consentForm.witnessThumbprintDate && <p className="text-xs text-gray-400">{t('Date')}: {new Date(consentForm.witnessThumbprintDate).toLocaleDateString(dateLocale)}</p>}
                                                     </div>
                                                 </div>
 
                                                 <div className="bg-gray-100 p-3 rounded text-center text-xs text-gray-500 mt-6 border">
-                                                    Filled at: {consentActiveNote?.filledAt ? new Date(consentActiveNote.filledAt).toLocaleString() : ''} by {consentActiveNote?.filledBy || ''}
+                                                    {t('Filled at')}: {consentActiveNote?.filledAt ? new Date(consentActiveNote.filledAt).toLocaleString(dateLocale) : ''} {t('by')} {consentActiveNote?.filledBy || ''}
                                                 </div>
                                             </div>
                                         ) : (
                                             <div className="text-center py-16 px-4 bg-gray-50 border border-dashed rounded-xl max-w-md mx-auto my-8">
                                                 <FaFileMedical className="mx-auto text-5xl text-gray-300 mb-4" />
-                                                <h4 className="text-base font-bold text-gray-700">No Digital Form Recorded</h4>
+                                                <h4 className="text-base font-bold text-gray-700">{t('No Digital Form Recorded')}</h4>
                                                 <p className="text-xs text-gray-400 mt-2">
-                                                    Only the physical uploaded document was saved for this operation note.
+                                                    {t('Only the physical uploaded document was saved for this operation note.')}
                                                 </p>
                                                 {consentActiveNote?.uploadedFile && (
                                                     <button
@@ -6112,7 +6120,7 @@ const PatientDetails = () => {
                                                         onClick={() => setConsentTab('upload')}
                                                         className="mt-5 inline-flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold transition shadow-sm"
                                                     >
-                                                        <FaEye /> View Uploaded Form
+                                                        <FaEye /> {t('View Uploaded Form')}
                                                     </button>
                                                 )}
                                             </div>
@@ -6120,7 +6128,7 @@ const PatientDetails = () => {
                                     ) : (
                                         /* Upload File View */
                                         <div className="flex flex-col items-center justify-center space-y-4 max-w-4xl mx-auto">
-                                            <p className="text-sm text-gray-600 font-semibold">Consent Document Preview:</p>
+                                            <p className="text-sm text-gray-600 font-semibold">{t('Consent Document Preview')}:</p>
                                             {consentActiveNote?.uploadedFile ? (
                                                 <div className="border w-full rounded-xl overflow-hidden shadow-lg bg-gray-50 flex flex-col items-center p-4">
                                                     {consentActiveNote.uploadedFile.toLowerCase().endsWith('.pdf') ? (
@@ -6129,7 +6137,7 @@ const PatientDetails = () => {
                                                                 <iframe
                                                                     src={`${backendUrl}/${consentActiveNote.uploadedFile}`}
                                                                     className="w-full h-full"
-                                                                    title="Uploaded Consent PDF"
+                                                                    title={t('Uploaded Consent PDF')}
                                                                 />
                                                             </div>
                                                             <a
@@ -6138,14 +6146,14 @@ const PatientDetails = () => {
                                                                 rel="noopener noreferrer"
                                                                 className="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2.5 rounded-lg font-bold text-sm flex items-center gap-2 shadow-md transition"
                                                             >
-                                                                <FaDownload /> Open PDF in New Tab
+                                                                <FaDownload /> {t('Open PDF in New Tab')}
                                                             </a>
                                                         </div>
                                                     ) : (
                                                         <div className="w-full flex flex-col items-center space-y-4">
                                                             <img
                                                                 src={`${backendUrl}/${consentActiveNote.uploadedFile}`}
-                                                                alt="Uploaded Consent"
+                                                                alt={t('Uploaded Consent')}
                                                                 className="max-w-full max-h-[600px] rounded-lg object-contain shadow-md"
                                                             />
                                                             <a
@@ -6155,13 +6163,13 @@ const PatientDetails = () => {
                                                                 rel="noopener noreferrer"
                                                                 className="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2.5 rounded-lg font-bold text-sm flex items-center gap-2 shadow-md transition"
                                                             >
-                                                                <FaDownload /> Download Image
+                                                                <FaDownload /> {t('Download Image')}
                                                             </a>
                                                         </div>
                                                     )}
                                                 </div>
                                             ) : (
-                                                <div className="text-gray-400 italic">No file uploaded.</div>
+                                                <div className="text-gray-400 italic">{t('No file uploaded.')}</div>
                                             )}
                                         </div>
                                     )}
@@ -6181,32 +6189,32 @@ const PatientDetails = () => {
                                                         className="max-h-20 max-w-[150px] mx-auto object-contain mb-3"
                                                     />
                                                 )}
-                                                <h2 className="text-xl font-bold uppercase tracking-wider">{hospitalSettings?.hospitalName || 'Hospital Consent Registry'}</h2>
+                                                <h2 className="text-xl font-bold uppercase tracking-wider">{hospitalSettings?.hospitalName || t('Hospital Consent Registry')}</h2>
                                                 <p className="text-sm text-gray-500">{hospitalSettings?.address || ''}</p>
-                                                {hospitalSettings?.phone && <p className="text-xs text-gray-400">Phone: {hospitalSettings.phone}</p>}
+                                                {hospitalSettings?.phone && <p className="text-xs text-gray-400">{t('Phone')}: {hospitalSettings.phone}</p>}
                                             </div>
 
-                                            <h3 className="text-center text-lg font-bold uppercase underline">Consent for Surgery/Procedures</h3>
+                                            <h3 className="text-center text-lg font-bold uppercase underline">{t('Consent for Surgery/Procedures')}</h3>
 
                                             {/* Digital Form Fields */}
                                             <div className="space-y-6">
                                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                                     <div>
-                                                        <label className="block text-xs font-bold text-gray-600 uppercase mb-1">Full Name of Patient (Surname first)</label>
+                                                        <label className="block text-xs font-bold text-gray-600 uppercase mb-1">{t('Full Name of Patient (Surname first)')}</label>
                                                         <input
                                                             type="text"
                                                             className="w-full border rounded p-2 text-sm bg-gray-50"
-                                                            placeholder="Patient Name"
+                                                            placeholder={t('Patient Name')}
                                                             value={consentForm.patientName}
                                                             onChange={e => setConsentForm(p => ({ ...p, patientName: e.target.value }))}
                                                         />
                                                     </div>
                                                     <div>
-                                                        <label className="block text-xs font-bold text-gray-600 uppercase mb-1">Full Address of Patient (Not P.O. Box)</label>
+                                                        <label className="block text-xs font-bold text-gray-600 uppercase mb-1">{t('Full Address of Patient (Not P.O. Box)')}</label>
                                                         <input
                                                             type="text"
                                                             className="w-full border rounded p-2 text-sm"
-                                                            placeholder="Patient Address"
+                                                            placeholder={t('Patient Address')}
                                                             value={consentForm.patientAddress}
                                                             onChange={e => setConsentForm(p => ({ ...p, patientAddress: e.target.value }))}
                                                         />
@@ -6214,16 +6222,16 @@ const PatientDetails = () => {
                                                 </div>
 
                                                 <div className="text-sm font-semibold text-gray-700 italic border-l-4 border-indigo-500 pl-3 py-1.5 bg-indigo-50/50 rounded-r">
-                                                    Hereby, after detailed explanation of the risks and benefits to me by:
+                                                    {t('Hereby, after detailed explanation of the risks and benefits to me by:')}
                                                 </div>
 
                                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                                     <div>
-                                                        <label className="block text-xs font-bold text-gray-600 uppercase mb-1">Full Name of Physician (Surname first)</label>
+                                                        <label className="block text-xs font-bold text-gray-600 uppercase mb-1">{t('Full Name of Physician (Surname first)')}</label>
                                                         <input
                                                             type="text"
                                                             className="w-full border rounded p-2 text-sm"
-                                                            placeholder="Dr. Surname First"
+                                                            placeholder={t('Dr. Surname First')}
                                                             value={consentForm.physicianName}
                                                             onChange={e => setConsentForm(p => ({ ...p, physicianName: e.target.value }))}
                                                         />
@@ -6231,22 +6239,22 @@ const PatientDetails = () => {
                                                 </div>
 
                                                 <div className="text-sm font-semibold text-gray-700 italic border-l-4 border-indigo-500 pl-3 py-1.5 bg-indigo-50/50 rounded-r">
-                                                    willingly consent to the procedure of:
+                                                    {t('willingly consent to the procedure of:')}
                                                 </div>
 
                                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                                     <div>
-                                                        <label className="block text-xs font-bold text-gray-600 uppercase mb-1">Procedure</label>
+                                                        <label className="block text-xs font-bold text-gray-600 uppercase mb-1">{t('Procedure')}</label>
                                                         <input
                                                             type="text"
                                                             className="w-full border rounded p-2 text-sm bg-gray-50"
-                                                            placeholder="Procedure Name"
+                                                            placeholder={t('Procedure Name')}
                                                             value={consentForm.procedureName}
                                                             onChange={e => setConsentForm(p => ({ ...p, procedureName: e.target.value }))}
                                                         />
                                                     </div>
                                                     <div>
-                                                        <label className="block text-xs font-bold text-gray-600 uppercase mb-1">Consent Date</label>
+                                                        <label className="block text-xs font-bold text-gray-600 uppercase mb-1">{t('Consent Date')}</label>
                                                         <input
                                                             type="date"
                                                             className="w-full border rounded p-2 text-sm"
@@ -6258,22 +6266,22 @@ const PatientDetails = () => {
 
                                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                                     <div>
-                                                        <label className="block text-xs font-bold text-gray-600 uppercase mb-1">Relationship to Patient (e.g. self/child/spouse/etc.)</label>
+                                                        <label className="block text-xs font-bold text-gray-600 uppercase mb-1">{t('Relationship to Patient (e.g. self/child/spouse/etc.)')}</label>
                                                         <select
                                                             className="w-full border rounded p-2 text-sm"
                                                             value={consentForm.relationship}
                                                             onChange={e => setConsentForm(p => ({ ...p, relationship: e.target.value }))}
                                                         >
-                                                            <option value="self">Self</option>
-                                                            <option value="child">Child</option>
-                                                            <option value="spouse">Spouse</option>
-                                                            <option value="mother">Mother</option>
-                                                            <option value="father">Father</option>
-                                                            <option value="other">Other</option>
+                                                            <option value="self">{t('Self')}</option>
+                                                            <option value="child">{t('Child')}</option>
+                                                            <option value="spouse">{t('Spouse')}</option>
+                                                            <option value="mother">{t('Mother')}</option>
+                                                            <option value="father">{t('Father')}</option>
+                                                            <option value="other">{t('Other')}</option>
                                                         </select>
                                                     </div>
                                                     <div>
-                                                        <label className="block text-xs font-bold text-gray-600 uppercase mb-1">Explanation Date (Presentation Date)</label>
+                                                        <label className="block text-xs font-bold text-gray-600 uppercase mb-1">{t('Explanation Date (Presentation Date)')}</label>
                                                         <input
                                                             type="date"
                                                             className="w-full border rounded p-2 text-sm"
@@ -6285,30 +6293,30 @@ const PatientDetails = () => {
 
                                                 {/* Affirmations */}
                                                 <div className="bg-indigo-50 border border-indigo-100 rounded-lg p-4 text-xs space-y-2 text-indigo-900">
-                                                    <p className="font-semibold text-sm">Patient Affirmation & Disclaimer Statement:</p>
-                                                    <p>I affirm that I clearly understand the language of presentation. The option to think over the procedure for a period before assenting was also presented to me.</p>
+                                                    <p className="font-semibold text-sm">{t('Patient Affirmation & Disclaimer Statement:')}</p>
+                                                    <p>{t('I affirm that I clearly understand the language of presentation. The option to think over the procedure for a period before assenting was also presented to me.')}</p>
                                                     <ul className="list-disc pl-5 space-y-1 mt-2">
-                                                        <li>That explanation about this Surgery/procedure was first given to me at presentation date.</li>
-                                                        <li>That the extent of the procedure and mode of Anaesthesia are left to the discretion of the Physician, including the use of blood and/or its product.</li>
-                                                        <li>That any additional surgery or procedure to that described above will only be carried out if necessary and in my best interest and can be justified for medical reasons.</li>
-                                                        <li>I understand that an assurance has not been given that the operation will be performed by a particular surgeon.</li>
+                                                        <li>{t('That explanation about this Surgery/procedure was first given to me at presentation date.')}</li>
+                                                        <li>{t('That the extent of the procedure and mode of Anaesthesia are left to the discretion of the Physician, including the use of blood and/or its product.')}</li>
+                                                        <li>{t('That any additional surgery or procedure to that described above will only be carried out if necessary and in my best interest and can be justified for medical reasons.')}</li>
+                                                        <li>{t('I understand that an assurance has not been given that the operation will be performed by a particular surgeon.')}</li>
                                                     </ul>
                                                 </div>
 
                                                 {/* Signatures Fields */}
-                                                <h4 className="text-sm font-bold text-gray-700 border-b pb-1 mt-6">Signatures & Approvals</h4>
+                                                <h4 className="text-sm font-bold text-gray-700 border-b pb-1 mt-6">{t('Signatures & Approvals')}</h4>
 
                                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                                     {/* Patient Signature */}
                                                     <div className="border p-4 rounded bg-gray-50 space-y-3">
-                                                        <h5 className="text-xs font-bold text-gray-600 uppercase">Patient Signature</h5>
+                                                        <h5 className="text-xs font-bold text-gray-600 uppercase">{t('Patient Signature')}</h5>
                                                         <div>
-                                                            <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Name / Signature text</label>
-                                                            <input type="text" className="w-full border rounded p-2 text-xs bg-white" placeholder="Type name to sign"
+                                                            <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">{t('Name / Signature text')}</label>
+                                                            <input type="text" className="w-full border rounded p-2 text-xs bg-white" placeholder={t('Type name to sign')}
                                                                 value={consentForm.patientSignatureName} onChange={e => setConsentForm(p => ({ ...p, patientSignatureName: e.target.value }))} />
                                                         </div>
                                                         <div>
-                                                            <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Date</label>
+                                                            <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">{t('Date')}</label>
                                                             <input type="date" className="w-full border rounded p-2 text-xs bg-white"
                                                                 value={consentForm.patientSignatureDate} onChange={e => setConsentForm(p => ({ ...p, patientSignatureDate: e.target.value }))} />
                                                         </div>
@@ -6316,14 +6324,14 @@ const PatientDetails = () => {
 
                                                     {/* Surgeon Signature */}
                                                     <div className="border p-4 rounded bg-gray-50 space-y-3">
-                                                        <h5 className="text-xs font-bold text-gray-600 uppercase">Surgeon Signature</h5>
+                                                        <h5 className="text-xs font-bold text-gray-600 uppercase">{t('Surgeon Signature')}</h5>
                                                         <div>
-                                                            <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Name / Signature text</label>
-                                                            <input type="text" className="w-full border rounded p-2 text-xs bg-white" placeholder="Type surgeon name"
+                                                            <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">{t('Name / Signature text')}</label>
+                                                            <input type="text" className="w-full border rounded p-2 text-xs bg-white" placeholder={t('Type surgeon name')}
                                                                 value={consentForm.surgeonSignatureName} onChange={e => setConsentForm(p => ({ ...p, surgeonSignatureName: e.target.value }))} />
                                                         </div>
                                                         <div>
-                                                            <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Date</label>
+                                                            <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">{t('Date')}</label>
                                                             <input type="date" className="w-full border rounded p-2 text-xs bg-white"
                                                                 value={consentForm.surgeonSignatureDate} onChange={e => setConsentForm(p => ({ ...p, surgeonSignatureDate: e.target.value }))} />
                                                         </div>
@@ -6331,21 +6339,21 @@ const PatientDetails = () => {
 
                                                     {/* Guardian/Witness Signature */}
                                                     <div className="border p-4 rounded bg-gray-50 space-y-3">
-                                                        <h5 className="text-xs font-bold text-gray-600 uppercase">Guardian / Witness Signature</h5>
+                                                        <h5 className="text-xs font-bold text-gray-600 uppercase">{t('Guardian / Witness Signature')}</h5>
                                                         <div className="grid grid-cols-2 gap-2">
                                                             <div>
-                                                                <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Name / Signature</label>
-                                                                <input type="text" className="w-full border rounded p-2 text-xs bg-white" placeholder="Type witness name"
+                                                                <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">{t('Name / Signature')}</label>
+                                                                <input type="text" className="w-full border rounded p-2 text-xs bg-white" placeholder={t('Type witness name')}
                                                                     value={consentForm.guardianSignatureName} onChange={e => setConsentForm(p => ({ ...p, guardianSignatureName: e.target.value }))} />
                                                             </div>
                                                             <div>
-                                                                <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Relationship</label>
-                                                                <input type="text" className="w-full border rounded p-2 text-xs bg-white" placeholder="e.g. Brother, Friend"
+                                                                <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">{t('Relationship')}</label>
+                                                                <input type="text" className="w-full border rounded p-2 text-xs bg-white" placeholder={t('e.g. Brother, Friend')}
                                                                     value={consentForm.relationshipWithPatient} onChange={e => setConsentForm(p => ({ ...p, relationshipWithPatient: e.target.value }))} />
                                                             </div>
                                                         </div>
                                                         <div>
-                                                            <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Date</label>
+                                                            <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">{t('Date')}</label>
                                                             <input type="date" className="w-full border rounded p-2 text-xs bg-white"
                                                                 value={consentForm.guardianSignatureDate} onChange={e => setConsentForm(p => ({ ...p, guardianSignatureDate: e.target.value }))} />
                                                         </div>
@@ -6353,14 +6361,14 @@ const PatientDetails = () => {
 
                                                     {/* Anaesthetist Signature */}
                                                     <div className="border p-4 rounded bg-gray-50 space-y-3">
-                                                        <h5 className="text-xs font-bold text-gray-600 uppercase">Anaesthetist Signature</h5>
+                                                        <h5 className="text-xs font-bold text-gray-600 uppercase">{t('Anaesthetist Signature')}</h5>
                                                         <div>
-                                                            <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Name / Signature text</label>
-                                                            <input type="text" className="w-full border rounded p-2 text-xs bg-white" placeholder="Type anaesthetist name"
+                                                            <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">{t('Name / Signature text')}</label>
+                                                            <input type="text" className="w-full border rounded p-2 text-xs bg-white" placeholder={t('Type anaesthetist name')}
                                                                 value={consentForm.anaesthetistSignatureName} onChange={e => setConsentForm(p => ({ ...p, anaesthetistSignatureName: e.target.value }))} />
                                                         </div>
                                                         <div>
-                                                            <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Date</label>
+                                                            <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">{t('Date')}</label>
                                                             <input type="date" className="w-full border rounded p-2 text-xs bg-white"
                                                                 value={consentForm.anaesthetistSignatureDate} onChange={e => setConsentForm(p => ({ ...p, anaesthetistSignatureDate: e.target.value }))} />
                                                         </div>
@@ -6368,16 +6376,16 @@ const PatientDetails = () => {
                                                 </div>
 
                                                 {/* Thumbprints */}
-                                                <h4 className="text-sm font-bold text-gray-700 border-b pb-1 mt-6">Thumbprints (Confirmation)</h4>
+                                                <h4 className="text-sm font-bold text-gray-700 border-b pb-1 mt-6">{t('Thumbprints (Confirmation)')}</h4>
                                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                                     <div className="border p-4 rounded bg-gray-50 space-y-2">
                                                         <label className="flex items-center gap-2 cursor-pointer">
                                                             <input type="checkbox" className="rounded text-indigo-600 focus:ring-indigo-500"
                                                                 checked={consentForm.patientThumbprint === 'Yes'} onChange={e => setConsentForm(p => ({ ...p, patientThumbprint: e.target.checked ? 'Yes' : '' }))} />
-                                                            <span className="text-xs font-bold text-gray-600 uppercase">Patient Thumbprint Assent</span>
+                                                            <span className="text-xs font-bold text-gray-600 uppercase">{t('Patient Thumbprint Assent')}</span>
                                                         </label>
                                                         <div>
-                                                            <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Assent Date</label>
+                                                            <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">{t('Assent Date')}</label>
                                                             <input type="date" className="w-full border rounded p-2 text-xs bg-white"
                                                                 value={consentForm.patientThumbprintDate} onChange={e => setConsentForm(p => ({ ...p, patientThumbprintDate: e.target.value }))} />
                                                         </div>
@@ -6387,10 +6395,10 @@ const PatientDetails = () => {
                                                         <label className="flex items-center gap-2 cursor-pointer">
                                                             <input type="checkbox" className="rounded text-indigo-600 focus:ring-indigo-500"
                                                                 checked={consentForm.witnessThumbprint === 'Yes'} onChange={e => setConsentForm(p => ({ ...p, witnessThumbprint: e.target.checked ? 'Yes' : '' }))} />
-                                                            <span className="text-xs font-bold text-gray-600 uppercase">Witness / Guardian Thumbprint Assent</span>
+                                                            <span className="text-xs font-bold text-gray-600 uppercase">{t('Witness / Guardian Thumbprint Assent')}</span>
                                                         </label>
                                                         <div>
-                                                            <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Assent Date</label>
+                                                            <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">{t('Assent Date')}</label>
                                                             <input type="date" className="w-full border rounded p-2 text-xs bg-white"
                                                                 value={consentForm.witnessThumbprintDate} onChange={e => setConsentForm(p => ({ ...p, witnessThumbprintDate: e.target.value }))} />
                                                         </div>
@@ -6405,8 +6413,8 @@ const PatientDetails = () => {
                                                 <FaUpload size={32} />
                                             </div>
                                             <div className="text-center">
-                                                <p className="text-sm font-semibold text-gray-700">Upload Consent Document</p>
-                                                <p className="text-xs text-gray-400 mt-1">Accepts PDF or Image (JPG, PNG, WebP) files up to 10MB</p>
+                                                <p className="text-sm font-semibold text-gray-700">{t('Upload Consent Document')}</p>
+                                                <p className="text-xs text-gray-400 mt-1">{t('Accepts PDF or Image (JPG, PNG, WebP) files up to 10MB')}</p>
                                             </div>
 
                                             <div className="w-full max-w-xs">
@@ -6421,7 +6429,7 @@ const PatientDetails = () => {
                                                     htmlFor="consent-file-upload"
                                                     className="block text-center cursor-pointer bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm py-2 px-4 rounded-lg shadow transition"
                                                 >
-                                                    Select File
+                                                    {t('Select File')}
                                                 </label>
                                             </div>
 
@@ -6432,12 +6440,12 @@ const PatientDetails = () => {
                                                         onClick={() => setConsentFile(null)}
                                                         className="text-red-500 hover:text-red-700 font-bold ml-2 text-sm"
                                                     >
-                                                        Remove
+                                                        {t('Remove')}
                                                     </button>
                                                 </div>
                                             ) : consentActiveNote?.uploadedFile ? (
                                                 <div className="bg-indigo-50 border border-indigo-200 text-indigo-800 text-xs px-3 py-2 rounded-lg w-full text-center">
-                                                    Current File: <span className="font-semibold truncate max-w-[70%] inline-block align-bottom">{consentActiveNote.uploadedFile.split('/').pop()}</span>
+                                                    {t('Current File')}: <span className="font-semibold truncate max-w-[70%] inline-block align-bottom">{consentActiveNote.uploadedFile.split('/').pop()}</span>
                                                 </div>
                                             ) : null}
                                         </div>
@@ -6453,7 +6461,7 @@ const PatientDetails = () => {
                                 onClick={() => { setShowConsentModal(false); setConsentActiveNote(null); }}
                                 className="bg-gray-200 text-gray-700 px-5 py-2 rounded-lg font-semibold hover:bg-gray-300 transition"
                             >
-                                Close
+                                {t('Close')}
                             </button>
                             {!isConsentViewing && (
                                 <button
@@ -6461,7 +6469,7 @@ const PatientDetails = () => {
                                     onClick={handleSaveConsent}
                                     className="bg-indigo-600 text-white px-6 py-2 rounded-lg font-bold hover:bg-indigo-700 shadow-md hover:shadow-lg transition"
                                 >
-                                    Save Consent
+                                    {t('Save Consent')}
                                 </button>
                             )}
                         </div>
@@ -6476,7 +6484,7 @@ const PatientDetails = () => {
                         {/* Modal Header */}
                         <div className="bg-blue-600 text-white px-6 py-4 flex justify-between items-center">
                             <h3 className="text-lg font-bold flex items-center gap-2">
-                                <FaClipboardList /> Order Task for Nurse
+                                <FaClipboardList /> {t('Order Task for Nurse')}
                             </h3>
                             <button
                                 type="button"
@@ -6492,7 +6500,7 @@ const PatientDetails = () => {
                             {/* Order Type Dropdown */}
                             <div>
                                 <label className="block text-sm font-semibold text-gray-700 mb-1">
-                                    Order Type <span className="text-red-500">*</span>
+                                    {t('Order Type')} <span className="text-red-500">*</span>
                                 </label>
                                 <select
                                     value={orderType}
@@ -6500,10 +6508,10 @@ const PatientDetails = () => {
                                     className="w-full border border-gray-300 rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white"
                                     required
                                 >
-                                    <option value="">Select Order Type</option>
-                                    <option value="Admission order">Admission order</option>
-                                    <option value="Discharge order">Discharge order</option>
-                                    <option value="Others">Others</option>
+                                    <option value="">{t('Select Order Type')}</option>
+                                    <option value="Admission order">{t('Admission order')}</option>
+                                    <option value="Discharge order">{t('Discharge order')}</option>
+                                    <option value="Others">{t('Others')}</option>
                                 </select>
                             </div>
 
@@ -6511,7 +6519,7 @@ const PatientDetails = () => {
                             {orderType === 'Admission order' && (
                                 <div className="animate-in fade-in duration-200">
                                     <label className="block text-sm font-semibold text-gray-700 mb-1">
-                                        Expected Date of Discharge <span className="text-red-500">*</span>
+                                        {t('Expected Date of Discharge')} <span className="text-red-500">*</span>
                                     </label>
                                     <input
                                         type="date"
@@ -6527,12 +6535,12 @@ const PatientDetails = () => {
                             {orderType === 'Others' && (
                                 <div className="animate-in fade-in duration-200">
                                     <label className="block text-sm font-semibold text-gray-700 mb-1">
-                                        Order Task Title <span className="text-red-500">*</span>
+                                        {t('Order Task Title')} <span className="text-red-500">*</span>
                                     </label>
                                     <input
                                         type="text"
                                         required
-                                        placeholder="e.g. Catheterization, Wound Dressing, ECG Check..."
+                                        placeholder={t('e.g. Catheterization, Wound Dressing, ECG Check...')}
                                         value={customOrderTask}
                                         onChange={(e) => setCustomOrderTask(e.target.value)}
                                         className="w-full border border-gray-300 rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
@@ -6543,12 +6551,12 @@ const PatientDetails = () => {
                             {/* Doctor Instructions Textarea */}
                             <div>
                                 <label className="block text-sm font-semibold text-gray-700 mb-1">
-                                    Doctor Instructions <span className="text-red-500">*</span>
+                                    {t('Doctor Instructions')} <span className="text-red-500">*</span>
                                 </label>
                                 <textarea
                                     required
                                     rows={4}
-                                    placeholder="Write detailed instructions for the nurse to carry out..."
+                                    placeholder={t('Write detailed instructions for the nurse to carry out...')}
                                     value={orderInstructions}
                                     onChange={(e) => setOrderInstructions(e.target.value)}
                                     className="w-full border border-gray-300 rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
@@ -6562,14 +6570,14 @@ const PatientDetails = () => {
                                     onClick={() => setShowOrderTaskModal(false)}
                                     className="px-4 py-2 text-sm font-semibold text-gray-600 hover:text-gray-800 bg-gray-100 rounded-lg hover:bg-gray-200 transition"
                                 >
-                                    Cancel
+                                    {t('Cancel')}
                                 </button>
                                 <button
                                     type="submit"
                                     disabled={submittingOrderTask}
                                     className="px-5 py-2 text-sm font-semibold text-white bg-blue-600 rounded-lg hover:bg-blue-700 transition flex items-center gap-2 shadow disabled:opacity-50"
                                 >
-                                    {submittingOrderTask ? 'Saving...' : 'Save Order Task'}
+                                    {submittingOrderTask ? t('Saving...') : t('Save Order Task')}
                                 </button>
                             </div>
                         </form>
@@ -6587,28 +6595,28 @@ const PatientDetails = () => {
                                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
                             </div>
                             <div>
-                                <h3 className="text-lg font-bold">Discharge Patient</h3>
-                                <p className="text-red-200 text-sm">A discharge note is required to complete this process</p>
+                                <h3 className="text-lg font-bold">{t('Discharge Patient')}</h3>
+                                <p className="text-red-200 text-sm">{t('A discharge note is required to complete this process')}</p>
                             </div>
                         </div>
                         {/* Body */}
                         <div className="p-6 space-y-4">
                             <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 flex gap-2 text-sm text-amber-800">
                                 <svg className="w-5 h-5 mt-0.5 flex-shrink-0 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01M12 3a9 9 0 110 18A9 9 0 0112 3z" /></svg>
-                                <span>Discharging will <strong>release the bed</strong> and close the encounter. This action cannot be undone.</span>
+                                <span>{language === 'fr' ? <>La sortie <strong>libérera le lit</strong> et clôturera la consultation. Cette action est irréversible.</> : <>Discharging will <strong>release the bed</strong> and close the encounter. This action cannot be undone.</>}</span>
                             </div>
                             <div>
                                 <label className="block text-sm font-semibold text-gray-700 mb-2">
-                                    Discharge Note / Summary <span className="text-red-500">*</span>
+                                    {t('Discharge Note / Summary')} <span className="text-red-500">*</span>
                                 </label>
                                 <textarea
                                     value={dischargeNote}
                                     onChange={e => setDischargeNote(e.target.value)}
                                     rows={6}
-                                    placeholder="Write a discharge summary including: condition at discharge, instructions given, follow-up plan, medications prescribed on discharge, etc."
+                                    placeholder={t('Write a discharge summary including: condition at discharge, instructions given, follow-up plan, medications prescribed on discharge, etc.')}
                                     className="w-full border-2 border-gray-200 focus:border-red-400 rounded-lg p-3 text-sm resize-none outline-none transition"
                                 />
-                                <p className="text-xs text-gray-400 mt-1">{dischargeNote.length} characters</p>
+                                <p className="text-xs text-gray-400 mt-1">{dischargeNote.length} {t('characters')}</p>
                             </div>
                         </div>
                         {/* Footer */}
@@ -6618,14 +6626,14 @@ const PatientDetails = () => {
                                 disabled={!dischargeNote.trim() || loading}
                                 className={`flex-1 py-3 rounded-lg font-semibold text-sm transition ${!dischargeNote.trim() || loading ? 'bg-gray-200 text-gray-400 cursor-not-allowed' : 'bg-red-600 text-white hover:bg-red-700'}`}
                             >
-                                {loading ? 'Discharging...' : 'Confirm Discharge'}
+                                {loading ? t('Discharging...') : t('Confirm Discharge')}
                             </button>
                             <button
                                 onClick={() => { setShowDischargeModal(false); setDischargeNote(''); }}
                                 disabled={loading}
                                 className="flex-1 py-3 rounded-lg font-semibold text-sm bg-gray-100 text-gray-700 hover:bg-gray-200 transition"
                             >
-                                Cancel
+                                {t('Cancel')}
                             </button>
                         </div>
                     </div>
@@ -6643,11 +6651,11 @@ const PatientDetails = () => {
                             <div className="flex justify-between items-center mb-4">
                                 <h3 className="text-xl font-bold flex items-center gap-2">
                                     {isAncVisit ? (
-                                        <><span>🤰</span>{editingNoteId ? 'Edit ANC Note' : 'Add ANC Note'}</>
+                                        <><span>🤰</span>{editingNoteId ? t('Edit ANC Note') : t('Add ANC Note')}</>
                                     ) : isEyeVisit ? (
-                                        <><span>👁️</span>{editingNoteId ? 'Edit Ophthalmology Clinical Note' : 'Add Ophthalmology Clinical Note'}</>
+                                        <><span>👁️</span>{editingNoteId ? t('Edit Ophthalmology Clinical Note') : t('Add Ophthalmology Clinical Note')}</>
                                     ) : (
-                                        editingNoteId ? 'Edit Clinical Note' : 'Add Clinical Note'
+                                        editingNoteId ? t('Edit Clinical Note') : t('Add Clinical Note')
                                     )}
                                 </h3>
                                 <button onClick={() => { setShowSoapModal(false); setEditingNoteId(null); }} className="text-gray-500 hover:text-gray-700">
@@ -6660,42 +6668,42 @@ const PatientDetails = () => {
                                     {/* ANC Visit Header Banner */}
                                     <div className="bg-pink-50 border border-pink-200 rounded-lg p-3 flex items-center gap-2 text-sm text-pink-800">
                                         <span className="text-lg">🤰</span>
-                                        <span><strong>Antenatal Care Note</strong> — Complete the obstetric assessment below</span>
+                                        <span><strong>{t('Antenatal Care Note')}</strong> — {t('Complete the obstetric assessment below')}</span>
                                     </div>
 
                                     {/* Section 1: Booking / Obstetric History */}
                                     <div className="bg-gray-50 rounded-lg p-4 border">
-                                        <h4 className="font-bold text-gray-700 mb-3 text-sm uppercase tracking-wide">📋 A. Booking / Obstetric History</h4>
+                                        <h4 className="font-bold text-gray-700 mb-3 text-sm uppercase tracking-wide">📋 {t('A. Booking / Obstetric History')}</h4>
                                         <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
                                             <div>
-                                                <label className="block text-xs font-semibold text-gray-600 mb-1">Visit Number</label>
+                                                <label className="block text-xs font-semibold text-gray-600 mb-1">{t('Visit Number')}</label>
                                                 <input
                                                     className="w-full border rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-pink-400"
-                                                    placeholder="e.g. 1st, 2nd"
+                                                    placeholder={t('e.g. 1st, 2nd')}
                                                     value={ancNote.ancVisitNumber}
                                                     onChange={e => setAncNote({ ...ancNote, ancVisitNumber: e.target.value })}
                                                 />
                                             </div>
                                             <div>
-                                                <label className="block text-xs font-semibold text-gray-600 mb-1">Gravida (G)</label>
+                                                <label className="block text-xs font-semibold text-gray-600 mb-1">{t('Gravida (G)')}</label>
                                                 <input
                                                     className="w-full border rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-pink-400"
-                                                    placeholder="e.g. G3"
+                                                    placeholder={t('e.g. G3')}
                                                     value={ancNote.gravida}
                                                     onChange={e => setAncNote({ ...ancNote, gravida: e.target.value })}
                                                 />
                                             </div>
                                             <div>
-                                                <label className="block text-xs font-semibold text-gray-600 mb-1">Para (P)</label>
+                                                <label className="block text-xs font-semibold text-gray-600 mb-1">{t('Para (P)')}</label>
                                                 <input
                                                     className="w-full border rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-pink-400"
-                                                    placeholder="e.g. P2+0"
+                                                    placeholder={t('e.g. P2+0')}
                                                     value={ancNote.para}
                                                     onChange={e => setAncNote({ ...ancNote, para: e.target.value })}
                                                 />
                                             </div>
                                             <div>
-                                                <label className="block text-xs font-semibold text-gray-600 mb-1">LMP (Last Menstrual Period)</label>
+                                                <label className="block text-xs font-semibold text-gray-600 mb-1">{t('LMP (Last Menstrual Period)')}</label>
                                                 <input
                                                     type="date"
                                                     className="w-full border rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-pink-400"
@@ -6723,7 +6731,7 @@ const PatientDetails = () => {
                                                 />
                                             </div>
                                             <div>
-                                                <label className="block text-xs font-semibold text-gray-600 mb-1">EDD (Expected Delivery Date)</label>
+                                                <label className="block text-xs font-semibold text-gray-600 mb-1">{t('EDD (Expected Delivery Date)')}</label>
                                                 <input
                                                     type="date"
                                                     className="w-full border rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-pink-400"
@@ -6732,10 +6740,10 @@ const PatientDetails = () => {
                                                 />
                                             </div>
                                             <div>
-                                                <label className="block text-xs font-semibold text-gray-600 mb-1">Gestational Age</label>
+                                                <label className="block text-xs font-semibold text-gray-600 mb-1">{t('Gestational Age')}</label>
                                                 <input
                                                     className="w-full border rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-pink-400"
-                                                    placeholder="e.g. 28+2 weeks"
+                                                    placeholder={t('e.g. 28+2 weeks')}
                                                     value={ancNote.gestation}
                                                     onChange={e => setAncNote({ ...ancNote, gestation: e.target.value })}
                                                 />
@@ -6743,19 +6751,19 @@ const PatientDetails = () => {
                                         </div>
                                         <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-3">
                                             <div>
-                                                <label className="block text-xs font-semibold text-gray-600 mb-1">Chief Complaints This Visit</label>
-                                                <textarea className="w-full border rounded px-2 py-1.5 text-sm" rows="2" placeholder="e.g. leg swelling, abdominal pain..." value={ancNote.ancComplaints} onChange={e => setAncNote({ ...ancNote, ancComplaints: e.target.value })} />
+                                                <label className="block text-xs font-semibold text-gray-600 mb-1">{t('Chief Complaints This Visit')}</label>
+                                                <textarea className="w-full border rounded px-2 py-1.5 text-sm" rows="2" placeholder={t('e.g. leg swelling, abdominal pain...')} value={ancNote.ancComplaints} onChange={e => setAncNote({ ...ancNote, ancComplaints: e.target.value })} />
                                             </div>
                                             <div>
-                                                <label className="block text-xs font-semibold text-gray-600 mb-1">Risk Factors Identified</label>
-                                                <textarea className="w-full border rounded px-2 py-1.5 text-sm" rows="2" placeholder="e.g. elderly gravida, pre-eclampsia..." value={ancNote.ancRiskFactors} onChange={e => setAncNote({ ...ancNote, ancRiskFactors: e.target.value })} />
+                                                <label className="block text-xs font-semibold text-gray-600 mb-1">{t('Risk Factors Identified')}</label>
+                                                <textarea className="w-full border rounded px-2 py-1.5 text-sm" rows="2" placeholder={t('e.g. elderly gravida, pre-eclampsia...')} value={ancNote.ancRiskFactors} onChange={e => setAncNote({ ...ancNote, ancRiskFactors: e.target.value })} />
                                             </div>
                                         </div>
                                     </div>
 
                                     {/* Section 2: Maternal Vitals */}
                                     <div className="bg-blue-50 rounded-lg p-4 border border-blue-100">
-                                        <h4 className="font-bold text-blue-700 mb-3 text-sm uppercase tracking-wide">💊 B. Maternal Vitals & Investigations</h4>
+                                        <h4 className="font-bold text-blue-700 mb-3 text-sm uppercase tracking-wide">💊 {t('B. Maternal Vitals & Investigations')}</h4>
                                         <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
                                             {[
                                                 { label: 'Weight (kg)', key: 'maternalWeight', placeholder: 'e.g. 68' },
@@ -6766,8 +6774,8 @@ const PatientDetails = () => {
                                                 { label: 'Urinalysis', key: 'urinalysis', placeholder: 'Protein/Sugar/Ketones' },
                                             ].map(({ label, key, placeholder }) => (
                                                 <div key={key}>
-                                                    <label className="block text-xs font-semibold text-gray-600 mb-1">{label}</label>
-                                                    <input className="w-full border rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-blue-400" placeholder={placeholder} value={ancNote[key]} onChange={e => setAncNote({ ...ancNote, [key]: e.target.value })} />
+                                                    <label className="block text-xs font-semibold text-gray-600 mb-1">{t(label)}</label>
+                                                    <input className="w-full border rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-blue-400" placeholder={t(placeholder)} value={ancNote[key]} onChange={e => setAncNote({ ...ancNote, [key]: e.target.value })} />
                                                 </div>
                                             ))}
                                         </div>
@@ -6781,8 +6789,8 @@ const PatientDetails = () => {
                                                 { label: 'Blood Group / Genotype', key: 'bloodGroupGenotype', placeholder: 'e.g. A+ / AA' },
                                             ].map(({ label, key, placeholder }) => (
                                                 <div key={key}>
-                                                    <label className="block text-xs font-semibold text-gray-600 mb-1">{label}</label>
-                                                    <input className="w-full border rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-blue-400" placeholder={placeholder} value={ancNote[key]} onChange={e => setAncNote({ ...ancNote, [key]: e.target.value })} />
+                                                    <label className="block text-xs font-semibold text-gray-600 mb-1">{t(label)}</label>
+                                                    <input className="w-full border rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-blue-400" placeholder={t(placeholder)} value={ancNote[key]} onChange={e => setAncNote({ ...ancNote, [key]: e.target.value })} />
                                                 </div>
                                             ))}
                                         </div>
@@ -6790,7 +6798,7 @@ const PatientDetails = () => {
 
                                     {/* Section 3: Obstetric Examination */}
                                     <div className="bg-green-50 rounded-lg p-4 border border-green-100">
-                                        <h4 className="font-bold text-green-700 mb-3 text-sm uppercase tracking-wide">🩺 C. Obstetric Examination (Abdominal)</h4>
+                                        <h4 className="font-bold text-green-700 mb-3 text-sm uppercase tracking-wide">🩺 {t('C. Obstetric Examination (Abdominal)')}</h4>
                                         <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
                                             {[
                                                 { label: 'Fundal Height (cm)', key: 'fundalHeight', placeholder: 'e.g. 28 cm' },
@@ -6805,8 +6813,8 @@ const PatientDetails = () => {
                                                 { label: 'Placental Location (USS)', key: 'placentalLocation', placeholder: 'Fundal/Anterior/etc.' },
                                             ].map(({ label, key, placeholder }) => (
                                                 <div key={key}>
-                                                    <label className="block text-xs font-semibold text-gray-600 mb-1">{label}</label>
-                                                    <input className="w-full border rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-green-400" placeholder={placeholder} value={ancNote[key]} onChange={e => setAncNote({ ...ancNote, [key]: e.target.value })} />
+                                                    <label className="block text-xs font-semibold text-gray-600 mb-1">{t(label)}</label>
+                                                    <input className="w-full border rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-green-400" placeholder={t(placeholder)} value={ancNote[key]} onChange={e => setAncNote({ ...ancNote, [key]: e.target.value })} />
                                                 </div>
                                             ))}
                                         </div>
@@ -6814,34 +6822,34 @@ const PatientDetails = () => {
 
                                     {/* Section 4: Assessment, Plan, Counselling */}
                                     <div className="bg-yellow-50 rounded-lg p-4 border border-yellow-100">
-                                        <h4 className="font-bold text-yellow-700 mb-3 text-sm uppercase tracking-wide">📝 D. Assessment, Plan & Counselling</h4>
+                                        <h4 className="font-bold text-yellow-700 mb-3 text-sm uppercase tracking-wide">📝 {t('D. Assessment, Plan & Counselling')}</h4>
                                         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                                             <div>
-                                                <label className="block text-xs font-semibold text-gray-600 mb-1">Clinical Assessment / Impression</label>
-                                                <textarea className="w-full border rounded px-2 py-1.5 text-sm" rows="3" placeholder="Impression and clinical findings..." value={ancNote.assessment} onChange={e => setAncNote({ ...ancNote, assessment: e.target.value })} />
+                                                <label className="block text-xs font-semibold text-gray-600 mb-1">{t('Clinical Assessment / Impression')}</label>
+                                                <textarea className="w-full border rounded px-2 py-1.5 text-sm" rows="3" placeholder={t('Impression and clinical findings...')} value={ancNote.assessment} onChange={e => setAncNote({ ...ancNote, assessment: e.target.value })} />
                                             </div>
                                             <div>
-                                                <label className="block text-xs font-semibold text-gray-600 mb-1">Treatment Plan</label>
-                                                <textarea className="w-full border rounded px-2 py-1.5 text-sm" rows="3" placeholder="Medications, referrals, investigations..." value={ancNote.plan} onChange={e => setAncNote({ ...ancNote, plan: e.target.value })} />
+                                                <label className="block text-xs font-semibold text-gray-600 mb-1">{t('Treatment Plan')}</label>
+                                                <textarea className="w-full border rounded px-2 py-1.5 text-sm" rows="3" placeholder={t('Medications, referrals, investigations...')} value={ancNote.plan} onChange={e => setAncNote({ ...ancNote, plan: e.target.value })} />
                                             </div>
                                             <div>
-                                                <label className="block text-xs font-semibold text-gray-600 mb-1">Counselling Given</label>
-                                                <textarea className="w-full border rounded px-2 py-1.5 text-sm" rows="2" placeholder="Nutrition, danger signs, birth preparedness..." value={ancNote.ancCounselling} onChange={e => setAncNote({ ...ancNote, ancCounselling: e.target.value })} />
+                                                <label className="block text-xs font-semibold text-gray-600 mb-1">{t('Counselling Given')}</label>
+                                                <textarea className="w-full border rounded px-2 py-1.5 text-sm" rows="2" placeholder={t('Nutrition, danger signs, birth preparedness...')} value={ancNote.ancCounselling} onChange={e => setAncNote({ ...ancNote, ancCounselling: e.target.value })} />
                                             </div>
                                             <div>
-                                                <label className="block text-xs font-semibold text-gray-600 mb-1">Referral (if applicable)</label>
-                                                <textarea className="w-full border rounded px-2 py-1.5 text-sm" rows="2" placeholder="Referred to (specialist / facility)..." value={ancNote.ancReferral} onChange={e => setAncNote({ ...ancNote, ancReferral: e.target.value })} />
+                                                <label className="block text-xs font-semibold text-gray-600 mb-1">{t('Referral (if applicable)')}</label>
+                                                <textarea className="w-full border rounded px-2 py-1.5 text-sm" rows="2" placeholder={t('Referred to (specialist / facility)...')} value={ancNote.ancReferral} onChange={e => setAncNote({ ...ancNote, ancReferral: e.target.value })} />
                                             </div>
                                         </div>
                                         <div className="mt-3">
-                                            <label className="block text-xs font-semibold text-gray-600 mb-1">Next ANC Appointment Date</label>
+                                            <label className="block text-xs font-semibold text-gray-600 mb-1">{t('Next ANC Appointment Date')}</label>
                                             <input className="border rounded px-2 py-1.5 text-sm w-48 focus:outline-none focus:ring-1 focus:ring-yellow-400" type="date" value={ancNote.nextAppointment} onChange={e => setAncNote({ ...ancNote, nextAppointment: e.target.value })} />
                                         </div>
                                     </div>
 
                                     {/* Diagnosis (ICD-11 — same as standard note) */}
                                     <div className={`space-y-3 p-4 border rounded-lg ${ancNote.diagnosis.length === 0 ? 'bg-red-50 border-red-300' : 'bg-gray-50'}`}>
-                                        <h4 className="font-bold text-gray-700 text-sm uppercase tracking-wide">🩻 E. Diagnosis (ICD-11) <span className="text-red-500">*</span></h4>
+                                        <h4 className="font-bold text-gray-700 text-sm uppercase tracking-wide">🩻 {t('E. Diagnosis (ICD-11)')} <span className="text-red-500">*</span></h4>
                                         <div className="relative">
                                             <div className="flex gap-2">
                                                 <div className="relative flex-1">
@@ -6849,7 +6857,7 @@ const PatientDetails = () => {
                                                     <input
                                                         type="text"
                                                         className="w-full border p-2 pl-10 rounded text-sm shadow-sm focus:ring-2 focus:ring-pink-500 focus:border-pink-500"
-                                                        placeholder="Search ICD-11 by code or diagnosis name..."
+                                                        placeholder={t('Search ICD-11 by code or diagnosis name...')}
                                                         value={diagSearchTerm}
                                                         onChange={(e) => {
                                                             setDiagSearchTerm(e.target.value);
@@ -6890,7 +6898,7 @@ const PatientDetails = () => {
                                                                         <span className={`font-bold mr-2 ${diag.code.startsWith('CUST-') ? 'text-orange-600' : 'text-pink-700'}`}>{diag.code}</span>
                                                                         <span className="text-gray-700">{diag.description}</span>
                                                                         {diag.code.startsWith('CUST-') && (
-                                                                            <span className="ml-2 text-xs bg-orange-100 text-orange-600 px-1 rounded">Custom</span>
+                                                                            <span className="ml-2 text-xs bg-orange-100 text-orange-600 px-1 rounded">{t('Custom')}</span>
                                                                         )}
                                                                     </div>
                                                                     <FaPlus className="text-pink-500" />
@@ -6900,7 +6908,7 @@ const PatientDetails = () => {
 
                                                         return (
                                                             <div className="p-3">
-                                                                <p className="text-gray-400 text-xs text-center mb-2">No matching ICD-11 codes found for "<strong>{diagSearchTerm}</strong>"</p>
+                                                                <p className="text-gray-400 text-xs text-center mb-2">{t('No matching ICD-11 codes found for')} "<strong>{diagSearchTerm}</strong>"</p>
                                                                 <button
                                                                     className="w-full bg-orange-500 text-white text-sm px-3 py-2 rounded hover:bg-orange-600 flex items-center justify-center gap-2 transition-colors font-semibold"
                                                                     onClick={() => {
@@ -6922,7 +6930,7 @@ const PatientDetails = () => {
                                                                         setShowDiagDropdown(false);
                                                                     }}
                                                                 >
-                                                                    <FaPlus /> Add "{diagSearchTerm}" as custom diagnosis
+                                                                    <FaPlus /> {t('Add')} "{diagSearchTerm}" {t('as custom diagnosis')}
                                                                 </button>
                                                             </div>
                                                         );
@@ -6953,7 +6961,7 @@ const PatientDetails = () => {
 
                                         {ancNote.diagnosis.length === 0 && (
                                             <p className="text-xs text-red-600 mt-1 flex items-center gap-1">
-                                                <span className="font-bold">⚠</span> At least one ICD-11 diagnosis is required before saving.
+                                                <span className="font-bold">⚠</span> {t('At least one ICD-11 diagnosis is required before saving.')}
                                             </p>
                                         )}
                                     </div>
@@ -6965,13 +6973,13 @@ const PatientDetails = () => {
                                             disabled={ancNote.diagnosis.length === 0}
                                             className={`px-6 py-2 rounded font-semibold transition-colors ${ancNote.diagnosis.length === 0 ? 'bg-gray-300 text-gray-500 cursor-not-allowed' : 'bg-pink-600 text-white hover:bg-pink-700'}`}
                                         >
-                                            {editingNoteId ? 'Update ANC Note' : '🤰 Save ANC Note'}
+                                            {editingNoteId ? t('Update ANC Note') : `🤰 ${t('Save ANC Note')}`}
                                         </button>
                                         <button onClick={() => { setShowSoapModal(false); setEditingNoteId(null); }} className="bg-gray-400 text-white px-6 py-2 rounded hover:bg-gray-500">
-                                            Cancel
+                                            {t('Cancel')}
                                         </button>
                                         {ancNote.diagnosis.length === 0 && (
-                                            <span className="text-red-500 text-sm font-medium">⚠ Diagnosis required to save</span>
+                                            <span className="text-red-500 text-sm font-medium">⚠ {t('Diagnosis required to save')}</span>
                                         )}
                                     </div>
                                 </div>
@@ -6981,134 +6989,134 @@ const PatientDetails = () => {
                                 {/* Structured History Fields - 2 columns */}
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                     <div>
-                                        <label className="block text-gray-700 mb-2 font-semibold">01. Presenting Complaints</label>
+                                        <label className="block text-gray-700 mb-2 font-semibold">{t('01. Presenting Complaints')}</label>
                                         <textarea
                                             className="w-full border p-3 rounded"
                                             rows="3"
                                             value={soapNote.presentingComplaints}
                                             onChange={(e) => setSoapNote({ ...soapNote, presentingComplaints: e.target.value })}
-                                            placeholder="Chief complaints..."
+                                            placeholder={t('Chief complaints...')}
                                         ></textarea>
                                     </div>
 
                                     <div>
-                                        <label className="block text-gray-700 mb-2 font-semibold">02. History of Presenting Complaint</label>
+                                        <label className="block text-gray-700 mb-2 font-semibold">{t('02. History of Presenting Complaint')}</label>
                                         <textarea
                                             className="w-full border p-3 rounded"
                                             rows="3"
                                             value={soapNote.historyOfPresentingComplaint}
                                             onChange={(e) => setSoapNote({ ...soapNote, historyOfPresentingComplaint: e.target.value })}
-                                            placeholder="Detailed history of the presenting complaint..."
+                                            placeholder={t('Detailed history of the presenting complaint...')}
                                         ></textarea>
                                     </div>
 
                                     <div>
-                                        <label className="block text-gray-700 mb-2 font-semibold">03. System Review</label>
+                                        <label className="block text-gray-700 mb-2 font-semibold">{t('03. System Review')}</label>
                                         <textarea
                                             className="w-full border p-3 rounded"
                                             rows="3"
                                             value={soapNote.systemReview}
                                             onChange={(e) => setSoapNote({ ...soapNote, systemReview: e.target.value })}
-                                            placeholder="Review of systems..."
+                                            placeholder={t('Review of systems...')}
                                         ></textarea>
                                     </div>
 
                                     <div>
-                                        <label className="block text-gray-700 mb-2 font-semibold">04. Past Medical / Surgical History</label>
+                                        <label className="block text-gray-700 mb-2 font-semibold">{t('04. Past Medical / Surgical History')}</label>
                                         <textarea
                                             className="w-full border p-3 rounded"
                                             rows="3"
                                             value={soapNote.pastMedicalSurgicalHistory}
                                             onChange={(e) => setSoapNote({ ...soapNote, pastMedicalSurgicalHistory: e.target.value })}
-                                            placeholder="Past medical and surgical history..."
+                                            placeholder={t('Past medical and surgical history...')}
                                         ></textarea>
                                     </div>
 
                                     <div>
-                                        <label className="block text-gray-700 mb-2 font-semibold">05. Social and Family History</label>
+                                        <label className="block text-gray-700 mb-2 font-semibold">{t('05. Social and Family History')}</label>
                                         <textarea
                                             className="w-full border p-3 rounded"
                                             rows="3"
                                             value={soapNote.socialFamilyHistory}
                                             onChange={(e) => setSoapNote({ ...soapNote, socialFamilyHistory: e.target.value })}
-                                            placeholder="Social and family history..."
+                                            placeholder={t('Social and family history...')}
                                         ></textarea>
                                     </div>
 
                                     <div>
-                                        <label className="block text-gray-700 mb-2 font-semibold">06. Drugs History</label>
+                                        <label className="block text-gray-700 mb-2 font-semibold">{t('06. Drugs History')}</label>
                                         <textarea
                                             className="w-full border p-3 rounded"
                                             rows="3"
                                             value={soapNote.drugsHistory}
                                             onChange={(e) => setSoapNote({ ...soapNote, drugsHistory: e.target.value })}
-                                            placeholder="Current and past medications..."
+                                            placeholder={t('Current and past medications...')}
                                         ></textarea>
                                     </div>
 
                                     <div>
-                                        <label className="block text-gray-700 mb-2 font-semibold">07. Functional Cognitive Status</label>
+                                        <label className="block text-gray-700 mb-2 font-semibold">{t('07. Functional Cognitive Status')}</label>
                                         <textarea
                                             className="w-full border p-3 rounded"
                                             rows="3"
                                             value={soapNote.functionalCognitiveStatus}
                                             onChange={(e) => setSoapNote({ ...soapNote, functionalCognitiveStatus: e.target.value })}
-                                            placeholder="Functional and cognitive assessment..."
+                                            placeholder={t('Functional and cognitive assessment...')}
                                         ></textarea>
                                     </div>
 
                                     <div>
-                                        <label className="block text-gray-700 mb-2 font-semibold">08. Menstruation / Gynecological / Obstetrics History</label>
+                                        <label className="block text-gray-700 mb-2 font-semibold">{t('08. Menstruation / Gynecological / Obstetrics History')}</label>
                                         <textarea
                                             className="w-full border p-3 rounded"
                                             rows="3"
                                             value={soapNote.menstruationGynecologicalObstetricsHistory}
                                             onChange={(e) => setSoapNote({ ...soapNote, menstruationGynecologicalObstetricsHistory: e.target.value })}
-                                            placeholder="Menstrual, gynecological, and obstetric history..."
+                                            placeholder={t('Menstrual, gynecological, and obstetric history...')}
                                         ></textarea>
                                     </div>
 
                                     <div>
-                                        <label className="block text-gray-700 mb-2 font-semibold">09. Pregnancy History</label>
+                                        <label className="block text-gray-700 mb-2 font-semibold">{t('09. Pregnancy History')}</label>
                                         <textarea
                                             className="w-full border p-3 rounded"
                                             rows="3"
                                             value={soapNote.pregnancyHistory}
                                             onChange={(e) => setSoapNote({ ...soapNote, pregnancyHistory: e.target.value })}
-                                            placeholder="Pregnancy history..."
+                                            placeholder={t('Pregnancy history...')}
                                         ></textarea>
                                     </div>
 
                                     <div>
-                                        <label className="block text-gray-700 mb-2 font-semibold">10. Immunization</label>
+                                        <label className="block text-gray-700 mb-2 font-semibold">{t('10. Immunization')}</label>
                                         <textarea
                                             className="w-full border p-3 rounded"
                                             rows="3"
                                             value={soapNote.immunization}
                                             onChange={(e) => setSoapNote({ ...soapNote, immunization: e.target.value })}
-                                            placeholder="Immunization history..."
+                                            placeholder={t('Immunization history...')}
                                         ></textarea>
                                     </div>
 
                                     <div>
-                                        <label className="block text-gray-700 mb-2 font-semibold">11. Nutritional</label>
+                                        <label className="block text-gray-700 mb-2 font-semibold">{t('11. Nutritional')}</label>
                                         <textarea
                                             className="w-full border p-3 rounded"
                                             rows="3"
                                             value={soapNote.nutritional}
                                             onChange={(e) => setSoapNote({ ...soapNote, nutritional: e.target.value })}
-                                            placeholder="Nutritional assessment..."
+                                            placeholder={t('Nutritional assessment...')}
                                         ></textarea>
                                     </div>
 
                                     <div>
-                                        <label className="block text-gray-700 mb-2 font-semibold">12. Developmental Milestones</label>
+                                        <label className="block text-gray-700 mb-2 font-semibold">{t('12. Developmental Milestones')}</label>
                                         <textarea
                                             className="w-full border p-3 rounded"
                                             rows="3"
                                             value={soapNote.developmentalMilestones}
                                             onChange={(e) => setSoapNote({ ...soapNote, developmentalMilestones: e.target.value })}
-                                            placeholder="Developmental milestones (for pediatric patients)..."
+                                            placeholder={t('Developmental milestones (for pediatric patients)...')}
                                         ></textarea>
                                     </div>
                                 </div>
@@ -7119,26 +7127,26 @@ const PatientDetails = () => {
                                         <div className="bg-gradient-to-r from-teal-700 to-emerald-700 text-white p-3 rounded-lg flex flex-col md:flex-row md:items-center justify-between gap-3 shadow">
                                             <div>
                                                 <h4 className="font-bold text-base flex items-center gap-2">
-                                                    <FaEye className="text-teal-200 text-lg" /> Eye Examination (Nigerian Standard Ophthalmic Assessment)
+                                                    <FaEye className="text-teal-200 text-lg" /> {t('Eye Examination (Nigerian Standard Ophthalmic Assessment)')}
                                                 </h4>
-                                                <p className="text-xs text-teal-100">OSN & WACS Clinical Clerking Standard — Right Eye (OD) & Left Eye (OS)</p>
+                                                <p className="text-xs text-teal-100">{t('OSN & WACS Clinical Clerking Standard — Right Eye (OD) & Left Eye (OS)')}</p>
                                             </div>
                                             <div className="flex items-center gap-2">
                                                 <button
                                                     type="button"
                                                     onClick={() => setSoapNote(prev => ({ ...prev, ...normalEyeExamPreset }))}
                                                     className="bg-white/20 hover:bg-white/30 text-white text-xs font-semibold px-2.5 py-1.5 rounded transition shadow-sm border border-white/30 flex items-center gap-1"
-                                                    title="Pre-fills standard bilateral normal eye examination findings"
+                                                    title={t('Pre-fills standard bilateral normal eye examination findings')}
                                                 >
-                                                    ⚡ Pre-fill Normal Exam
+                                                    ⚡ {t('Pre-fill Normal Exam')}
                                                 </button>
                                                 <button
                                                     type="button"
                                                     onClick={() => setSoapNote(prev => ({ ...prev, ...blankEyeExamFields }))}
                                                     className="bg-red-500/30 hover:bg-red-500/40 text-white text-xs font-semibold px-2.5 py-1.5 rounded transition shadow-sm border border-red-300/40"
-                                                    title="Clear eye examination fields"
+                                                    title={t('Clear eye examination fields')}
                                                 >
-                                                    🧹 Clear Exam
+                                                    🧹 {t('Clear Exam')}
                                                 </button>
                                             </div>
                                         </div>
@@ -7185,58 +7193,58 @@ const PatientDetails = () => {
                                         {/* 1. Visual Acuity & Refraction */}
                                         <div className="border rounded-lg p-3.5 bg-slate-50/70 border-slate-200">
                                             <h5 className="font-bold text-sm text-teal-800 mb-2 flex items-center gap-1.5">
-                                                <FaEye className="text-teal-600" /> 1. Visual Acuity (VA) & Refraction
+                                                <FaEye className="text-teal-600" /> 1. {t('Visual Acuity (VA) & Refraction')}
                                             </h5>
                                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                                 {/* OD */}
                                                 <div className="bg-blue-50/50 border border-blue-200 rounded-lg p-3 space-y-2.5">
                                                     <div className="flex items-center justify-between border-b border-blue-200 pb-1">
-                                                        <span className="font-bold text-xs uppercase tracking-wider text-blue-900">Right Eye (OD / RE)</span>
+                                                        <span className="font-bold text-xs uppercase tracking-wider text-blue-900">{t('Right Eye (OD / RE)')}</span>
                                                         <span className="text-[10px] bg-blue-200/60 text-blue-800 px-1.5 py-0.5 rounded font-semibold">Oculus Dexter</span>
                                                     </div>
                                                     <div className="grid grid-cols-2 gap-2 text-xs">
                                                         <div>
-                                                            <label className="block text-gray-700 font-semibold mb-1">Distance VA (Unaided):</label>
+                                                            <label className="block text-gray-700 font-semibold mb-1">{t('Distance VA (Unaided)')}:</label>
                                                             <input
                                                                 list="eye-va-options"
                                                                 className="w-full border rounded px-2 py-1 bg-white focus:ring-1 focus:ring-blue-400"
-                                                                placeholder="e.g. 6/6, 6/18, CF"
+                                                                placeholder={t('e.g. 6/6, 6/18, CF')}
                                                                 value={soapNote.vaDistanceUnaidedOD}
                                                                 onChange={(e) => setSoapNote({ ...soapNote, vaDistanceUnaidedOD: e.target.value })}
                                                             />
                                                         </div>
                                                         <div>
-                                                            <label className="block text-gray-700 font-semibold mb-1">Pinhole VA (PH):</label>
+                                                            <label className="block text-gray-700 font-semibold mb-1">{t('Pinhole VA (PH)')}:</label>
                                                             <input
                                                                 list="eye-ph-options"
                                                                 className="w-full border rounded px-2 py-1 bg-white focus:ring-1 focus:ring-blue-400"
-                                                                placeholder="e.g. 6/6, NI"
+                                                                placeholder={t('e.g. 6/6, NI')}
                                                                 value={soapNote.vaDistancePinholeOD}
                                                                 onChange={(e) => setSoapNote({ ...soapNote, vaDistancePinholeOD: e.target.value })}
                                                             />
                                                         </div>
                                                         <div>
-                                                            <label className="block text-gray-700 font-semibold mb-1">Aided / BCVA:</label>
+                                                            <label className="block text-gray-700 font-semibold mb-1">{t('Aided / BCVA')}:</label>
                                                             <input
                                                                 className="w-full border rounded px-2 py-1 bg-white focus:ring-1 focus:ring-blue-400"
-                                                                placeholder="e.g. 6/6 with gls"
+                                                                placeholder={t('e.g. 6/6 with gls')}
                                                                 value={soapNote.vaDistanceAidedOD}
                                                                 onChange={(e) => setSoapNote({ ...soapNote, vaDistanceAidedOD: e.target.value })}
                                                             />
                                                         </div>
                                                         <div>
-                                                            <label className="block text-gray-700 font-semibold mb-1">Near Vision:</label>
+                                                            <label className="block text-gray-700 font-semibold mb-1">{t('Near Vision')}:</label>
                                                             <input
                                                                 list="eye-near-options"
                                                                 className="w-full border rounded px-2 py-1 bg-white focus:ring-1 focus:ring-blue-400"
-                                                                placeholder="e.g. N5, N8"
+                                                                placeholder={t('e.g. N5, N8')}
                                                                 value={soapNote.vaNearOD}
                                                                 onChange={(e) => setSoapNote({ ...soapNote, vaNearOD: e.target.value })}
                                                             />
                                                         </div>
                                                     </div>
                                                     <div>
-                                                        <label className="block text-gray-700 font-semibold mb-1 text-xs">Refraction (OD):</label>
+                                                        <label className="block text-gray-700 font-semibold mb-1 text-xs">{t('Refraction (OD)')}:</label>
                                                         <input
                                                             className="w-full border rounded px-2 py-1 bg-white text-xs focus:ring-1 focus:ring-blue-400"
                                                             placeholder="e.g. -1.50DS / -0.50DC x 90 -> 6/6"
@@ -7249,52 +7257,52 @@ const PatientDetails = () => {
                                                 {/* OS */}
                                                 <div className="bg-emerald-50/50 border border-emerald-200 rounded-lg p-3 space-y-2.5">
                                                     <div className="flex items-center justify-between border-b border-emerald-200 pb-1">
-                                                        <span className="font-bold text-xs uppercase tracking-wider text-emerald-900">Left Eye (OS / LE)</span>
+                                                        <span className="font-bold text-xs uppercase tracking-wider text-emerald-900">{t('Left Eye (OS / LE)')}</span>
                                                         <span className="text-[10px] bg-emerald-200/60 text-emerald-800 px-1.5 py-0.5 rounded font-semibold">Oculus Sinister</span>
                                                     </div>
                                                     <div className="grid grid-cols-2 gap-2 text-xs">
                                                         <div>
-                                                            <label className="block text-gray-700 font-semibold mb-1">Distance VA (Unaided):</label>
+                                                            <label className="block text-gray-700 font-semibold mb-1">{t('Distance VA (Unaided)')}:</label>
                                                             <input
                                                                 list="eye-va-options"
                                                                 className="w-full border rounded px-2 py-1 bg-white focus:ring-1 focus:ring-emerald-400"
-                                                                placeholder="e.g. 6/6, 6/18, CF"
+                                                                placeholder={t('e.g. 6/6, 6/18, CF')}
                                                                 value={soapNote.vaDistanceUnaidedOS}
                                                                 onChange={(e) => setSoapNote({ ...soapNote, vaDistanceUnaidedOS: e.target.value })}
                                                             />
                                                         </div>
                                                         <div>
-                                                            <label className="block text-gray-700 font-semibold mb-1">Pinhole VA (PH):</label>
+                                                            <label className="block text-gray-700 font-semibold mb-1">{t('Pinhole VA (PH)')}:</label>
                                                             <input
                                                                 list="eye-ph-options"
                                                                 className="w-full border rounded px-2 py-1 bg-white focus:ring-1 focus:ring-emerald-400"
-                                                                placeholder="e.g. 6/6, NI"
+                                                                placeholder={t('e.g. 6/6, NI')}
                                                                 value={soapNote.vaDistancePinholeOS}
                                                                 onChange={(e) => setSoapNote({ ...soapNote, vaDistancePinholeOS: e.target.value })}
                                                             />
                                                         </div>
                                                         <div>
-                                                            <label className="block text-gray-700 font-semibold mb-1">Aided / BCVA:</label>
+                                                            <label className="block text-gray-700 font-semibold mb-1">{t('Aided / BCVA')}:</label>
                                                             <input
                                                                 className="w-full border rounded px-2 py-1 bg-white focus:ring-1 focus:ring-emerald-400"
-                                                                placeholder="e.g. 6/6 with gls"
+                                                                placeholder={t('e.g. 6/6 with gls')}
                                                                 value={soapNote.vaDistanceAidedOS}
                                                                 onChange={(e) => setSoapNote({ ...soapNote, vaDistanceAidedOS: e.target.value })}
                                                             />
                                                         </div>
                                                         <div>
-                                                            <label className="block text-gray-700 font-semibold mb-1">Near Vision:</label>
+                                                            <label className="block text-gray-700 font-semibold mb-1">{t('Near Vision')}:</label>
                                                             <input
                                                                 list="eye-near-options"
                                                                 className="w-full border rounded px-2 py-1 bg-white focus:ring-1 focus:ring-emerald-400"
-                                                                placeholder="e.g. N5, N8"
+                                                                placeholder={t('e.g. N5, N8')}
                                                                 value={soapNote.vaNearOS}
                                                                 onChange={(e) => setSoapNote({ ...soapNote, vaNearOS: e.target.value })}
                                                             />
                                                         </div>
                                                     </div>
                                                     <div>
-                                                        <label className="block text-gray-700 font-semibold mb-1 text-xs">Refraction (OS):</label>
+                                                        <label className="block text-gray-700 font-semibold mb-1 text-xs">{t('Refraction (OS)')}:</label>
                                                         <input
                                                             className="w-full border rounded px-2 py-1 bg-white text-xs focus:ring-1 focus:ring-emerald-400"
                                                             placeholder="e.g. Plano / -0.25DC x 180 -> 6/6"
@@ -7310,24 +7318,24 @@ const PatientDetails = () => {
                                         <div className="border rounded-lg p-3.5 bg-slate-50/70 border-slate-200">
                                             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
                                                 <h5 className="font-bold text-sm text-teal-800 flex items-center gap-1.5">
-                                                    <span>⏱️ 2. Tonometry / Intraocular Pressure (IOP)</span>
+                                                    <span>⏱️ 2. {t('Tonometry / Intraocular Pressure (IOP)')}</span>
                                                 </h5>
                                                 <div className="flex items-center gap-2 text-xs">
-                                                    <label className="font-semibold text-gray-600">Method:</label>
+                                                    <label className="font-semibold text-gray-600">{t('Method')}:</label>
                                                     <select
                                                         className="border rounded px-2 py-1 text-xs bg-white"
                                                         value={soapNote.iopMethod}
                                                         onChange={(e) => setSoapNote({ ...soapNote, iopMethod: e.target.value })}
                                                     >
-                                                        <option value="">Select Method</option>
+                                                        <option value="">{t('Select Method')}</option>
                                                         <option value="Goldmann Applanation Tonometry (GAT)">Goldmann Applanation (GAT)</option>
                                                         <option value="Non-contact Tonometry (NCT / Air-puff)">Non-contact (NCT / Air-puff)</option>
                                                         <option value="Perkins Tonometer">Perkins Tonometer</option>
                                                         <option value="Icare Rebound Tonometer">Icare Rebound</option>
                                                         <option value="Schiøtz Indentation Tonometer">Schiøtz Tonometer</option>
-                                                        <option value="Digital Palpation (tactile)">Digital Palpation</option>
+                                                        <option value="Digital Palpation (tactile)">{t('Digital Palpation')}</option>
                                                     </select>
-                                                    <label className="font-semibold text-gray-600 ml-2">Time:</label>
+                                                    <label className="font-semibold text-gray-600 ml-2">{t('Time')}:</label>
                                                     <input
                                                         type="text"
                                                         className="border rounded px-1.5 py-1 text-xs w-20 bg-white"
@@ -7339,7 +7347,7 @@ const PatientDetails = () => {
                                             </div>
                                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
                                                 <div className="flex items-center gap-3 bg-blue-50/50 border border-blue-200 rounded p-2.5">
-                                                    <span className="font-bold text-blue-900 w-28">IOP Right (OD):</span>
+                                                    <span className="font-bold text-blue-900 w-28">{t('IOP Right (OD)')}:</span>
                                                     <div className="flex items-center gap-1.5 flex-1">
                                                         <input
                                                             type="text"
@@ -7349,11 +7357,11 @@ const PatientDetails = () => {
                                                             onChange={(e) => setSoapNote({ ...soapNote, iopOD: e.target.value })}
                                                         />
                                                         <span className="text-gray-600 font-medium">mmHg</span>
-                                                        <span className="text-[11px] text-gray-400 ml-2">(Normal: 10 - 21 mmHg)</span>
+                                                        <span className="text-[11px] text-gray-400 ml-2">({t('Normal')}: 10 - 21 mmHg)</span>
                                                     </div>
                                                 </div>
                                                 <div className="flex items-center gap-3 bg-emerald-50/50 border border-emerald-200 rounded p-2.5">
-                                                    <span className="font-bold text-emerald-900 w-28">IOP Left (OS):</span>
+                                                    <span className="font-bold text-emerald-900 w-28">{t('IOP Left (OS)')}:</span>
                                                     <div className="flex items-center gap-1.5 flex-1">
                                                         <input
                                                             type="text"
@@ -7363,7 +7371,7 @@ const PatientDetails = () => {
                                                             onChange={(e) => setSoapNote({ ...soapNote, iopOS: e.target.value })}
                                                         />
                                                         <span className="text-gray-600 font-medium">mmHg</span>
-                                                        <span className="text-[11px] text-gray-400 ml-2">(Normal: 10 - 21 mmHg)</span>
+                                                        <span className="text-[11px] text-gray-400 ml-2">({t('Normal')}: 10 - 21 mmHg)</span>
                                                     </div>
                                                 </div>
                                             </div>
@@ -7372,64 +7380,64 @@ const PatientDetails = () => {
                                         {/* 3. Anterior Segment Examination */}
                                         <div className="border rounded-lg p-3.5 bg-white space-y-3">
                                             <h5 className="font-bold text-sm text-teal-800 flex items-center gap-1.5 border-b pb-1.5">
-                                                <span>🔍 3. Anterior Segment Examination (Slit Lamp Biomicroscopy)</span>
+                                                <span>🔍 3. {t('Anterior Segment Examination (Slit Lamp Biomicroscopy)')}</span>
                                             </h5>
                                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                                 {/* OD Anterior */}
                                                 <div className="bg-blue-50/30 border border-blue-200 rounded-lg p-3 space-y-2.5 text-xs">
-                                                    <p className="font-bold text-blue-900 border-b border-blue-200 pb-1 text-xs uppercase">Right Eye (OD / RE)</p>
+                                                    <p className="font-bold text-blue-900 border-b border-blue-200 pb-1 text-xs uppercase">{t('Right Eye (OD / RE)')}</p>
                                                     <div>
-                                                        <label className="block text-gray-700 font-semibold mb-0.5">Adnexa & Lids:</label>
-                                                        <textarea className="w-full border p-1.5 rounded bg-white" rows="2" placeholder="Eyelids, lashes, trichiasis, ptosis, lid lag, lacrimal apparatus..." value={soapNote.adnexaOD} onChange={(e) => setSoapNote({ ...soapNote, adnexaOD: e.target.value })} />
+                                                        <label className="block text-gray-700 font-semibold mb-0.5">{t('Adnexa & Lids')}:</label>
+                                                        <textarea className="w-full border p-1.5 rounded bg-white" rows="2" placeholder={t('Eyelids, lashes, trichiasis, ptosis, lid lag, lacrimal apparatus...')} value={soapNote.adnexaOD} onChange={(e) => setSoapNote({ ...soapNote, adnexaOD: e.target.value })} />
                                                     </div>
                                                     <div>
-                                                        <label className="block text-gray-700 font-semibold mb-0.5">Conjunctiva & Sclera:</label>
-                                                        <textarea className="w-full border p-1.5 rounded bg-white" rows="2" placeholder="Bulbar, palpebral, injection, follicles, papillae, pterygium, pinguecula..." value={soapNote.conjunctivaScleraOD} onChange={(e) => setSoapNote({ ...soapNote, conjunctivaScleraOD: e.target.value })} />
+                                                        <label className="block text-gray-700 font-semibold mb-0.5">{t('Conjunctiva & Sclera')}:</label>
+                                                        <textarea className="w-full border p-1.5 rounded bg-white" rows="2" placeholder={t('Bulbar, palpebral, injection, follicles, papillae, pterygium, pinguecula...')} value={soapNote.conjunctivaScleraOD} onChange={(e) => setSoapNote({ ...soapNote, conjunctivaScleraOD: e.target.value })} />
                                                     </div>
                                                     <div>
-                                                        <label className="block text-gray-700 font-semibold mb-0.5">Cornea:</label>
-                                                        <textarea className="w-full border p-1.5 rounded bg-white" rows="2" placeholder="Clarity, ulcer, epithelial defect, KP, sensation, arcus..." value={soapNote.corneaOD} onChange={(e) => setSoapNote({ ...soapNote, corneaOD: e.target.value })} />
+                                                        <label className="block text-gray-700 font-semibold mb-0.5">{t('Cornea')}:</label>
+                                                        <textarea className="w-full border p-1.5 rounded bg-white" rows="2" placeholder={t('Clarity, ulcer, epithelial defect, KP, sensation, arcus...')} value={soapNote.corneaOD} onChange={(e) => setSoapNote({ ...soapNote, corneaOD: e.target.value })} />
                                                     </div>
                                                     <div>
-                                                        <label className="block text-gray-700 font-semibold mb-0.5">Anterior Chamber:</label>
-                                                        <textarea className="w-full border p-1.5 rounded bg-white" rows="2" placeholder="Depth (Van Herick), cells, flare, hyphema, hypopyon..." value={soapNote.anteriorChamberOD} onChange={(e) => setSoapNote({ ...soapNote, anteriorChamberOD: e.target.value })} />
+                                                        <label className="block text-gray-700 font-semibold mb-0.5">{t('Anterior Chamber')}:</label>
+                                                        <textarea className="w-full border p-1.5 rounded bg-white" rows="2" placeholder={t('Depth (Van Herick), cells, flare, hyphema, hypopyon...')} value={soapNote.anteriorChamberOD} onChange={(e) => setSoapNote({ ...soapNote, anteriorChamberOD: e.target.value })} />
                                                     </div>
                                                     <div>
-                                                        <label className="block text-gray-700 font-semibold mb-0.5">Iris & Pupil:</label>
-                                                        <textarea className="w-full border p-1.5 rounded bg-white" rows="2" placeholder="Pattern, synechiae; Pupil size, shape, direct/consensual reflex, RAPD..." value={soapNote.irisPupilOD} onChange={(e) => setSoapNote({ ...soapNote, irisPupilOD: e.target.value })} />
+                                                        <label className="block text-gray-700 font-semibold mb-0.5">{t('Iris & Pupil')}:</label>
+                                                        <textarea className="w-full border p-1.5 rounded bg-white" rows="2" placeholder={t('Pattern, synechiae; Pupil size, shape, direct/consensual reflex, RAPD...')} value={soapNote.irisPupilOD} onChange={(e) => setSoapNote({ ...soapNote, irisPupilOD: e.target.value })} />
                                                     </div>
                                                     <div>
-                                                        <label className="block text-gray-700 font-semibold mb-0.5">Lens:</label>
-                                                        <textarea className="w-full border p-1.5 rounded bg-white" rows="2" placeholder="Clear, nuclear sclerosis, cortical, PSC, mature cataract, pseudophakic IOL..." value={soapNote.lensOD} onChange={(e) => setSoapNote({ ...soapNote, lensOD: e.target.value })} />
+                                                        <label className="block text-gray-700 font-semibold mb-0.5">{t('Lens')}:</label>
+                                                        <textarea className="w-full border p-1.5 rounded bg-white" rows="2" placeholder={t('Clear, nuclear sclerosis, cortical, PSC, mature cataract, pseudophakic IOL...')} value={soapNote.lensOD} onChange={(e) => setSoapNote({ ...soapNote, lensOD: e.target.value })} />
                                                     </div>
                                                 </div>
 
                                                 {/* OS Anterior */}
                                                 <div className="bg-emerald-50/30 border border-emerald-200 rounded-lg p-3 space-y-2.5 text-xs">
-                                                    <p className="font-bold text-emerald-900 border-b border-emerald-200 pb-1 text-xs uppercase">Left Eye (OS / LE)</p>
+                                                    <p className="font-bold text-emerald-900 border-b border-emerald-200 pb-1 text-xs uppercase">{t('Left Eye (OS / LE)')}</p>
                                                     <div>
-                                                        <label className="block text-gray-700 font-semibold mb-0.5">Adnexa & Lids:</label>
-                                                        <textarea className="w-full border p-1.5 rounded bg-white" rows="2" placeholder="Eyelids, lashes, trichiasis, ptosis, lid lag, lacrimal apparatus..." value={soapNote.adnexaOS} onChange={(e) => setSoapNote({ ...soapNote, adnexaOS: e.target.value })} />
+                                                        <label className="block text-gray-700 font-semibold mb-0.5">{t('Adnexa & Lids')}:</label>
+                                                        <textarea className="w-full border p-1.5 rounded bg-white" rows="2" placeholder={t('Eyelids, lashes, trichiasis, ptosis, lid lag, lacrimal apparatus...')} value={soapNote.adnexaOS} onChange={(e) => setSoapNote({ ...soapNote, adnexaOS: e.target.value })} />
                                                     </div>
                                                     <div>
-                                                        <label className="block text-gray-700 font-semibold mb-0.5">Conjunctiva & Sclera:</label>
-                                                        <textarea className="w-full border p-1.5 rounded bg-white" rows="2" placeholder="Bulbar, palpebral, injection, follicles, papillae, pterygium, pinguecula..." value={soapNote.conjunctivaScleraOS} onChange={(e) => setSoapNote({ ...soapNote, conjunctivaScleraOS: e.target.value })} />
+                                                        <label className="block text-gray-700 font-semibold mb-0.5">{t('Conjunctiva & Sclera')}:</label>
+                                                        <textarea className="w-full border p-1.5 rounded bg-white" rows="2" placeholder={t('Bulbar, palpebral, injection, follicles, papillae, pterygium, pinguecula...')} value={soapNote.conjunctivaScleraOS} onChange={(e) => setSoapNote({ ...soapNote, conjunctivaScleraOS: e.target.value })} />
                                                     </div>
                                                     <div>
-                                                        <label className="block text-gray-700 font-semibold mb-0.5">Cornea:</label>
-                                                        <textarea className="w-full border p-1.5 rounded bg-white" rows="2" placeholder="Clarity, ulcer, epithelial defect, KP, sensation, arcus..." value={soapNote.corneaOS} onChange={(e) => setSoapNote({ ...soapNote, corneaOS: e.target.value })} />
+                                                        <label className="block text-gray-700 font-semibold mb-0.5">{t('Cornea')}:</label>
+                                                        <textarea className="w-full border p-1.5 rounded bg-white" rows="2" placeholder={t('Clarity, ulcer, epithelial defect, KP, sensation, arcus...')} value={soapNote.corneaOS} onChange={(e) => setSoapNote({ ...soapNote, corneaOS: e.target.value })} />
                                                     </div>
                                                     <div>
-                                                        <label className="block text-gray-700 font-semibold mb-0.5">Anterior Chamber:</label>
-                                                        <textarea className="w-full border p-1.5 rounded bg-white" rows="2" placeholder="Depth (Van Herick), cells, flare, hyphema, hypopyon..." value={soapNote.anteriorChamberOS} onChange={(e) => setSoapNote({ ...soapNote, anteriorChamberOS: e.target.value })} />
+                                                        <label className="block text-gray-700 font-semibold mb-0.5">{t('Anterior Chamber')}:</label>
+                                                        <textarea className="w-full border p-1.5 rounded bg-white" rows="2" placeholder={t('Depth (Van Herick), cells, flare, hyphema, hypopyon...')} value={soapNote.anteriorChamberOS} onChange={(e) => setSoapNote({ ...soapNote, anteriorChamberOS: e.target.value })} />
                                                     </div>
                                                     <div>
-                                                        <label className="block text-gray-700 font-semibold mb-0.5">Iris & Pupil:</label>
-                                                        <textarea className="w-full border p-1.5 rounded bg-white" rows="2" placeholder="Pattern, synechiae; Pupil size, shape, direct/consensual reflex, RAPD..." value={soapNote.irisPupilOS} onChange={(e) => setSoapNote({ ...soapNote, irisPupilOS: e.target.value })} />
+                                                        <label className="block text-gray-700 font-semibold mb-0.5">{t('Iris & Pupil')}:</label>
+                                                        <textarea className="w-full border p-1.5 rounded bg-white" rows="2" placeholder={t('Pattern, synechiae; Pupil size, shape, direct/consensual reflex, RAPD...')} value={soapNote.irisPupilOS} onChange={(e) => setSoapNote({ ...soapNote, irisPupilOS: e.target.value })} />
                                                     </div>
                                                     <div>
-                                                        <label className="block text-gray-700 font-semibold mb-0.5">Lens:</label>
-                                                        <textarea className="w-full border p-1.5 rounded bg-white" rows="2" placeholder="Clear, nuclear sclerosis, cortical, PSC, mature cataract, pseudophakic IOL..." value={soapNote.lensOS} onChange={(e) => setSoapNote({ ...soapNote, lensOS: e.target.value })} />
+                                                        <label className="block text-gray-700 font-semibold mb-0.5">{t('Lens')}:</label>
+                                                        <textarea className="w-full border p-1.5 rounded bg-white" rows="2" placeholder={t('Clear, nuclear sclerosis, cortical, PSC, mature cataract, pseudophakic IOL...')} value={soapNote.lensOS} onChange={(e) => setSoapNote({ ...soapNote, lensOS: e.target.value })} />
                                                     </div>
                                                 </div>
                                             </div>
@@ -7439,10 +7447,10 @@ const PatientDetails = () => {
                                         <div className="border rounded-lg p-3.5 bg-white space-y-3">
                                             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b pb-2">
                                                 <h5 className="font-bold text-sm text-teal-800 flex items-center gap-1.5">
-                                                    <span>👁️ 4. Posterior Segment / Funduscopy</span>
+                                                    <span>👁️ 4. {t('Posterior Segment / Funduscopy')}</span>
                                                 </h5>
                                                 <div className="flex items-center gap-2 text-xs">
-                                                    <label className="font-semibold text-gray-700">Dilating Drops:</label>
+                                                    <label className="font-semibold text-gray-700">{t('Dilating Drops')}:</label>
                                                     <input
                                                         type="text"
                                                         className="border rounded px-2 py-1 text-xs w-60 bg-amber-50/60 border-amber-300"
@@ -7455,51 +7463,51 @@ const PatientDetails = () => {
                                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                                 {/* OD Posterior */}
                                                 <div className="bg-blue-50/30 border border-blue-200 rounded-lg p-3 space-y-2.5 text-xs">
-                                                    <p className="font-bold text-blue-900 border-b border-blue-200 pb-1 text-xs uppercase">Right Eye (OD / RE)</p>
+                                                    <p className="font-bold text-blue-900 border-b border-blue-200 pb-1 text-xs uppercase">{t('Right Eye (OD / RE)')}</p>
                                                     <div>
-                                                        <label className="block text-gray-700 font-semibold mb-0.5">Optic Disc & Cup-to-Disc Ratio (CDR):</label>
-                                                        <textarea className="w-full border p-1.5 rounded bg-white" rows="2" placeholder="CDR (e.g. 0.3), margins sharp/blurred, rim pallor, notch, ISNT rule..." value={soapNote.opticDiscOD} onChange={(e) => setSoapNote({ ...soapNote, opticDiscOD: e.target.value })} />
+                                                        <label className="block text-gray-700 font-semibold mb-0.5">{t('Optic Disc & Cup-to-Disc Ratio (CDR)')}:</label>
+                                                        <textarea className="w-full border p-1.5 rounded bg-white" rows="2" placeholder={t('CDR (e.g. 0.3), margins sharp/blurred, rim pallor, notch, ISNT rule...')} value={soapNote.opticDiscOD} onChange={(e) => setSoapNote({ ...soapNote, opticDiscOD: e.target.value })} />
                                                     </div>
                                                     <div>
-                                                        <label className="block text-gray-700 font-semibold mb-0.5">Macula & Fovea:</label>
-                                                        <textarea className="w-full border p-1.5 rounded bg-white" rows="2" placeholder="Foveal reflex present/dull, macular edema, drusen, scars..." value={soapNote.maculaOD} onChange={(e) => setSoapNote({ ...soapNote, maculaOD: e.target.value })} />
+                                                        <label className="block text-gray-700 font-semibold mb-0.5">{t('Macula & Fovea')}:</label>
+                                                        <textarea className="w-full border p-1.5 rounded bg-white" rows="2" placeholder={t('Foveal reflex present/dull, macular edema, drusen, scars...')} value={soapNote.maculaOD} onChange={(e) => setSoapNote({ ...soapNote, maculaOD: e.target.value })} />
                                                     </div>
                                                     <div>
-                                                        <label className="block text-gray-700 font-semibold mb-0.5">Retinal Blood Vessels:</label>
-                                                        <textarea className="w-full border p-1.5 rounded bg-white" rows="2" placeholder="A:V ratio 2:3, caliber, attenuation, AV nipping, neovascularization..." value={soapNote.retinaVesselsOD} onChange={(e) => setSoapNote({ ...soapNote, retinaVesselsOD: e.target.value })} />
+                                                        <label className="block text-gray-700 font-semibold mb-0.5">{t('Retinal Blood Vessels')}:</label>
+                                                        <textarea className="w-full border p-1.5 rounded bg-white" rows="2" placeholder={t('A:V ratio 2:3, caliber, attenuation, AV nipping, neovascularization...')} value={soapNote.retinaVesselsOD} onChange={(e) => setSoapNote({ ...soapNote, retinaVesselsOD: e.target.value })} />
                                                     </div>
                                                     <div>
-                                                        <label className="block text-gray-700 font-semibold mb-0.5">Peripheral Retina / Background:</label>
-                                                        <textarea className="w-full border p-1.5 rounded bg-white" rows="2" placeholder="Hemorrhages, microaneurysms, hard exudates, cotton wool spots, tears..." value={soapNote.retinaBackgroundOD} onChange={(e) => setSoapNote({ ...soapNote, retinaBackgroundOD: e.target.value })} />
+                                                        <label className="block text-gray-700 font-semibold mb-0.5">{t('Peripheral Retina / Background')}:</label>
+                                                        <textarea className="w-full border p-1.5 rounded bg-white" rows="2" placeholder={t('Hemorrhages, microaneurysms, hard exudates, cotton wool spots, tears...')} value={soapNote.retinaBackgroundOD} onChange={(e) => setSoapNote({ ...soapNote, retinaBackgroundOD: e.target.value })} />
                                                     </div>
                                                     <div>
-                                                        <label className="block text-gray-700 font-semibold mb-0.5">Vitreous:</label>
-                                                        <textarea className="w-full border p-1.5 rounded bg-white" rows="1" placeholder="Clear, floaters, vitreous hemorrhage, PVD..." value={soapNote.vitreousOD} onChange={(e) => setSoapNote({ ...soapNote, vitreousOD: e.target.value })} />
+                                                        <label className="block text-gray-700 font-semibold mb-0.5">{t('Vitreous')}:</label>
+                                                        <textarea className="w-full border p-1.5 rounded bg-white" rows="1" placeholder={t('Clear, floaters, vitreous hemorrhage, PVD...')} value={soapNote.vitreousOD} onChange={(e) => setSoapNote({ ...soapNote, vitreousOD: e.target.value })} />
                                                     </div>
                                                 </div>
 
                                                 {/* OS Posterior */}
                                                 <div className="bg-emerald-50/30 border border-emerald-200 rounded-lg p-3 space-y-2.5 text-xs">
-                                                    <p className="font-bold text-emerald-900 border-b border-emerald-200 pb-1 text-xs uppercase">Left Eye (OS / LE)</p>
+                                                    <p className="font-bold text-emerald-900 border-b border-emerald-200 pb-1 text-xs uppercase">{t('Left Eye (OS / LE)')}</p>
                                                     <div>
-                                                        <label className="block text-gray-700 font-semibold mb-0.5">Optic Disc & Cup-to-Disc Ratio (CDR):</label>
-                                                        <textarea className="w-full border p-1.5 rounded bg-white" rows="2" placeholder="CDR (e.g. 0.3), margins sharp/blurred, rim pallor, notch, ISNT rule..." value={soapNote.opticDiscOS} onChange={(e) => setSoapNote({ ...soapNote, opticDiscOS: e.target.value })} />
+                                                        <label className="block text-gray-700 font-semibold mb-0.5">{t('Optic Disc & Cup-to-Disc Ratio (CDR)')}:</label>
+                                                        <textarea className="w-full border p-1.5 rounded bg-white" rows="2" placeholder={t('CDR (e.g. 0.3), margins sharp/blurred, rim pallor, notch, ISNT rule...')} value={soapNote.opticDiscOS} onChange={(e) => setSoapNote({ ...soapNote, opticDiscOS: e.target.value })} />
                                                     </div>
                                                     <div>
-                                                        <label className="block text-gray-700 font-semibold mb-0.5">Macula & Fovea:</label>
-                                                        <textarea className="w-full border p-1.5 rounded bg-white" rows="2" placeholder="Foveal reflex present/dull, macular edema, drusen, scars..." value={soapNote.maculaOS} onChange={(e) => setSoapNote({ ...soapNote, maculaOS: e.target.value })} />
+                                                        <label className="block text-gray-700 font-semibold mb-0.5">{t('Macula & Fovea')}:</label>
+                                                        <textarea className="w-full border p-1.5 rounded bg-white" rows="2" placeholder={t('Foveal reflex present/dull, macular edema, drusen, scars...')} value={soapNote.maculaOS} onChange={(e) => setSoapNote({ ...soapNote, maculaOS: e.target.value })} />
                                                     </div>
                                                     <div>
-                                                        <label className="block text-gray-700 font-semibold mb-0.5">Retinal Blood Vessels:</label>
-                                                        <textarea className="w-full border p-1.5 rounded bg-white" rows="2" placeholder="A:V ratio 2:3, caliber, attenuation, AV nipping, neovascularization..." value={soapNote.retinaVesselsOS} onChange={(e) => setSoapNote({ ...soapNote, retinaVesselsOS: e.target.value })} />
+                                                        <label className="block text-gray-700 font-semibold mb-0.5">{t('Retinal Blood Vessels')}:</label>
+                                                        <textarea className="w-full border p-1.5 rounded bg-white" rows="2" placeholder={t('A:V ratio 2:3, caliber, attenuation, AV nipping, neovascularization...')} value={soapNote.retinaVesselsOS} onChange={(e) => setSoapNote({ ...soapNote, retinaVesselsOS: e.target.value })} />
                                                     </div>
                                                     <div>
-                                                        <label className="block text-gray-700 font-semibold mb-0.5">Peripheral Retina / Background:</label>
-                                                        <textarea className="w-full border p-1.5 rounded bg-white" rows="2" placeholder="Hemorrhages, microaneurysms, hard exudates, cotton wool spots, tears..." value={soapNote.retinaBackgroundOS} onChange={(e) => setSoapNote({ ...soapNote, retinaBackgroundOS: e.target.value })} />
+                                                        <label className="block text-gray-700 font-semibold mb-0.5">{t('Peripheral Retina / Background')}:</label>
+                                                        <textarea className="w-full border p-1.5 rounded bg-white" rows="2" placeholder={t('Hemorrhages, microaneurysms, hard exudates, cotton wool spots, tears...')} value={soapNote.retinaBackgroundOS} onChange={(e) => setSoapNote({ ...soapNote, retinaBackgroundOS: e.target.value })} />
                                                     </div>
                                                     <div>
-                                                        <label className="block text-gray-700 font-semibold mb-0.5">Vitreous:</label>
-                                                        <textarea className="w-full border p-1.5 rounded bg-white" rows="1" placeholder="Clear, floaters, vitreous hemorrhage, PVD..." value={soapNote.vitreousOS} onChange={(e) => setSoapNote({ ...soapNote, vitreousOS: e.target.value })} />
+                                                        <label className="block text-gray-700 font-semibold mb-0.5">{t('Vitreous')}:</label>
+                                                        <textarea className="w-full border p-1.5 rounded bg-white" rows="1" placeholder={t('Clear, floaters, vitreous hemorrhage, PVD...')} value={soapNote.vitreousOS} onChange={(e) => setSoapNote({ ...soapNote, vitreousOS: e.target.value })} />
                                                     </div>
                                                 </div>
                                             </div>
@@ -7508,25 +7516,25 @@ const PatientDetails = () => {
                                         {/* 5. Motility, Alignment, Special Tests & Systemic */}
                                         <div className="border rounded-lg p-3.5 bg-slate-50/70 space-y-3 text-xs">
                                             <h5 className="font-bold text-sm text-teal-800 flex items-center gap-1.5">
-                                                <span>⚙️ 5. Motility, Special Investigations & Systemic Status</span>
+                                                <span>⚙️ 5. {t('Motility, Special Investigations & Systemic Status')}</span>
                                             </h5>
                                             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                                                 <div>
-                                                    <label className="block text-gray-700 font-semibold mb-1">Ocular Motility & Alignment (9 Gazes):</label>
+                                                    <label className="block text-gray-700 font-semibold mb-1">{t('Ocular Motility & Alignment (9 Gazes)')}:</label>
                                                     <textarea
                                                         className="w-full border p-2 rounded bg-white"
                                                         rows="2"
-                                                        placeholder="Full & free in all 9 cardinal positions of gaze, orthophoric / strabismus / nystagmus..."
+                                                        placeholder={t('Full & free in all 9 cardinal positions of gaze, orthophoric / strabismus / nystagmus...')}
                                                         value={soapNote.ocularMotility}
                                                         onChange={(e) => setSoapNote({ ...soapNote, ocularMotility: e.target.value })}
                                                     />
                                                 </div>
                                                 <div>
-                                                    <label className="block text-gray-700 font-semibold mb-1">Past Ocular History / Traditional Eye Medicine (TEM):</label>
+                                                    <label className="block text-gray-700 font-semibold mb-1">{t('Past Ocular History / Traditional Eye Medicine (TEM)')}:</label>
                                                     <textarea
                                                         className="w-full border p-2 rounded bg-white"
                                                         rows="2"
-                                                        placeholder="Ocular trauma, surgeries, glasses, traditional eye medications used (breast milk, herbal drops, kerosene, battery water)..."
+                                                        placeholder={t('Ocular trauma, surgeries, glasses, traditional eye medications used (breast milk, herbal drops, kerosene, battery water)...')}
                                                         value={soapNote.ocularHistoryNotes}
                                                         onChange={(e) => setSoapNote({ ...soapNote, ocularHistoryNotes: e.target.value })}
                                                     />
@@ -7534,32 +7542,32 @@ const PatientDetails = () => {
                                             </div>
                                             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                                                 <div>
-                                                    <label className="block text-blue-900 font-semibold mb-1">Gonioscopy & Special Tests (OD):</label>
+                                                    <label className="block text-blue-900 font-semibold mb-1">{t('Gonioscopy & Special Tests (OD)')}:</label>
                                                     <textarea
                                                         className="w-full border p-2 rounded bg-white"
                                                         rows="2"
-                                                        placeholder="OD Shaffer angle grade (I-IV), visual field confrontation, pachymetry..."
+                                                        placeholder={t('OD Shaffer angle grade (I-IV), visual field confrontation, pachymetry...')}
                                                         value={soapNote.gonioscopySpecialOD}
                                                         onChange={(e) => setSoapNote({ ...soapNote, gonioscopySpecialOD: e.target.value })}
                                                     />
                                                 </div>
                                                 <div>
-                                                    <label className="block text-emerald-900 font-semibold mb-1">Gonioscopy & Special Tests (OS):</label>
+                                                    <label className="block text-emerald-900 font-semibold mb-1">{t('Gonioscopy & Special Tests (OS)')}:</label>
                                                     <textarea
                                                         className="w-full border p-2 rounded bg-white"
                                                         rows="2"
-                                                        placeholder="OS Shaffer angle grade (I-IV), visual field confrontation, pachymetry..."
+                                                        placeholder={t('OS Shaffer angle grade (I-IV), visual field confrontation, pachymetry...')}
                                                         value={soapNote.gonioscopySpecialOS}
                                                         onChange={(e) => setSoapNote({ ...soapNote, gonioscopySpecialOS: e.target.value })}
                                                     />
                                                 </div>
                                             </div>
                                             <div>
-                                                <label className="block text-gray-700 font-semibold mb-1">General Appearance & Systemic Findings (BP, DM/Sickle cell status):</label>
+                                                <label className="block text-gray-700 font-semibold mb-1">{t('General Appearance & Systemic Findings (BP, DM/Sickle cell status)')}:</label>
                                                 <textarea
                                                     className="w-full border p-2 rounded bg-white"
                                                     rows="2"
-                                                    placeholder="Patient general condition, blood pressure, pulse, systemic comorbidities (hypertension, diabetes mellitus, sickle cell disease)..."
+                                                    placeholder={t('Patient general condition, blood pressure, pulse, systemic comorbidities (hypertension, diabetes mellitus, sickle cell disease)...')}
                                                     value={soapNote.generalPhysicalExam || soapNote.generalAppearance}
                                                     onChange={(e) => setSoapNote({ ...soapNote, generalPhysicalExam: e.target.value, generalAppearance: e.target.value })}
                                                 />
@@ -7569,54 +7577,54 @@ const PatientDetails = () => {
                                 ) : (
                                     /* Physical Examination Section in Modal for Standard Visits */
                                     <div className="border-t pt-4 mt-4">
-                                        <h4 className="font-bold text-lg mb-3 text-teal-700">Physical Examination</h4>
+                                        <h4 className="font-bold text-lg mb-3 text-teal-700">{t('Physical Examination')}</h4>
 
                                         <div className="mb-3">
-                                            <p className="font-semibold text-gray-700 mb-2">A. General Appearance</p>
-                                            <label className="block text-gray-600 text-sm mb-1">General:</label>
+                                            <p className="font-semibold text-gray-700 mb-2">{t('A. General Appearance')}</p>
+                                            <label className="block text-gray-600 text-sm mb-1">{t('General')}:</label>
                                             <textarea
                                                 className="w-full border p-3 rounded"
                                                 rows="2"
                                                 value={soapNote.generalAppearance}
                                                 onChange={(e) => setSoapNote({ ...soapNote, generalAppearance: e.target.value })}
-                                                placeholder="General appearance of patient..."
+                                                placeholder={t('General appearance of patient...')}
                                             ></textarea>
                                         </div>
 
                                         <div>
-                                            <p className="font-semibold text-gray-700 mb-2">B. Systemic Examination</p>
+                                            <p className="font-semibold text-gray-700 mb-2">{t('B. Systemic Examination')}</p>
                                             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                                                 <div>
-                                                    <label className="block text-gray-600 text-sm mb-1">HEENT:</label>
-                                                    <textarea className="w-full border p-2 rounded text-sm" rows="2" placeholder="No pallor, no jaundice. Pupils PERRLA." value={soapNote.heent} onChange={(e) => setSoapNote({ ...soapNote, heent: e.target.value })} />
+                                                    <label className="block text-gray-600 text-sm mb-1">{t('HEENT')}:</label>
+                                                    <textarea className="w-full border p-2 rounded text-sm" rows="2" placeholder={t('No pallor, no jaundice. Pupils PERRLA.')} value={soapNote.heent} onChange={(e) => setSoapNote({ ...soapNote, heent: e.target.value })} />
                                                 </div>
                                                 <div>
-                                                    <label className="block text-gray-600 text-sm mb-1">Neck:</label>
-                                                    <textarea className="w-full border p-2 rounded text-sm" rows="2" placeholder="No lymphadenopathy, no JVD." value={soapNote.neck} onChange={(e) => setSoapNote({ ...soapNote, neck: e.target.value })} />
+                                                    <label className="block text-gray-600 text-sm mb-1">{t('Neck')}:</label>
+                                                    <textarea className="w-full border p-2 rounded text-sm" rows="2" placeholder={t('No lymphadenopathy, no JVD.')} value={soapNote.neck} onChange={(e) => setSoapNote({ ...soapNote, neck: e.target.value })} />
                                                 </div>
                                                 <div>
-                                                    <label className="block text-gray-600 text-sm mb-1">CVS:</label>
-                                                    <textarea className="w-full border p-2 rounded text-sm" rows="2" placeholder="S1, S2 normal, no murmurs." value={soapNote.cvs} onChange={(e) => setSoapNote({ ...soapNote, cvs: e.target.value })} />
+                                                    <label className="block text-gray-600 text-sm mb-1">{t('CVS')}:</label>
+                                                    <textarea className="w-full border p-2 rounded text-sm" rows="2" placeholder={t('S1, S2 normal, no murmurs.')} value={soapNote.cvs} onChange={(e) => setSoapNote({ ...soapNote, cvs: e.target.value })} />
                                                 </div>
                                                 <div>
-                                                    <label className="block text-gray-600 text-sm mb-1">Resp:</label>
-                                                    <textarea className="w-full border p-2 rounded text-sm" rows="2" placeholder="Clear breath sounds bilaterally." value={soapNote.resp} onChange={(e) => setSoapNote({ ...soapNote, resp: e.target.value })} />
+                                                    <label className="block text-gray-600 text-sm mb-1">{t('Resp')}:</label>
+                                                    <textarea className="w-full border p-2 rounded text-sm" rows="2" placeholder={t('Clear breath sounds bilaterally.')} value={soapNote.resp} onChange={(e) => setSoapNote({ ...soapNote, resp: e.target.value })} />
                                                 </div>
                                                 <div>
-                                                    <label className="block text-gray-600 text-sm mb-1">Abd:</label>
-                                                    <textarea className="w-full border p-2 rounded text-sm" rows="2" placeholder="Soft, non-tender, no organomegaly." value={soapNote.abd} onChange={(e) => setSoapNote({ ...soapNote, abd: e.target.value })} />
+                                                    <label className="block text-gray-600 text-sm mb-1">{t('Abd')}:</label>
+                                                    <textarea className="w-full border p-2 rounded text-sm" rows="2" placeholder={t('Soft, non-tender, no organomegaly.')} value={soapNote.abd} onChange={(e) => setSoapNote({ ...soapNote, abd: e.target.value })} />
                                                 </div>
                                                 <div>
-                                                    <label className="block text-gray-600 text-sm mb-1">Neuro:</label>
-                                                    <textarea className="w-full border p-2 rounded text-sm" rows="2" placeholder="Grossly intact." value={soapNote.neuro} onChange={(e) => setSoapNote({ ...soapNote, neuro: e.target.value })} />
+                                                    <label className="block text-gray-600 text-sm mb-1">{t('Neuro')}:</label>
+                                                    <textarea className="w-full border p-2 rounded text-sm" rows="2" placeholder={t('Grossly intact.')} value={soapNote.neuro} onChange={(e) => setSoapNote({ ...soapNote, neuro: e.target.value })} />
                                                 </div>
                                                 <div>
-                                                    <label className="block text-gray-600 text-sm mb-1">MSK:</label>
-                                                    <textarea className="w-full border p-2 rounded text-sm" rows="2" placeholder="Full ROM, no deformities." value={soapNote.msk} onChange={(e) => setSoapNote({ ...soapNote, msk: e.target.value })} />
+                                                    <label className="block text-gray-600 text-sm mb-1">{t('MSK')}:</label>
+                                                    <textarea className="w-full border p-2 rounded text-sm" rows="2" placeholder={t('Full ROM, no deformities.')} value={soapNote.msk} onChange={(e) => setSoapNote({ ...soapNote, msk: e.target.value })} />
                                                 </div>
                                                 <div>
-                                                    <label className="block text-gray-600 text-sm mb-1">Skin:</label>
-                                                    <textarea className="w-full border p-2 rounded text-sm" rows="2" placeholder="Intact, no rashes." value={soapNote.skin} onChange={(e) => setSoapNote({ ...soapNote, skin: e.target.value })} />
+                                                    <label className="block text-gray-600 text-sm mb-1">{t('Skin')}:</label>
+                                                    <textarea className="w-full border p-2 rounded text-sm" rows="2" placeholder={t('Intact, no rashes.')} value={soapNote.skin} onChange={(e) => setSoapNote({ ...soapNote, skin: e.target.value })} />
                                                 </div>
                                             </div>
                                         </div>
@@ -7624,11 +7632,11 @@ const PatientDetails = () => {
                                 )}
 
                                 <div className="border-t pt-4 mt-4">
-                                    <h4 className="font-bold text-lg mb-3 text-gray-800">Assessment & Plan</h4>
+                                    <h4 className="font-bold text-lg mb-3 text-gray-800">{t('Assessment & Plan')}</h4>
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                         <div>
                                             <label className="block text-gray-700 mb-2 font-semibold">
-                                                A - Assessment (Diagnosis) <span className="text-red-500">*</span>
+                                                {t('A - Assessment (Diagnosis)')} <span className="text-red-500">*</span>
                                             </label>
 
                                             {/* ICD11 Search and Add */}
@@ -7640,7 +7648,7 @@ const PatientDetails = () => {
                                                             <input
                                                                 type="text"
                                                                 className="w-full border p-2 pl-10 rounded text-sm shadow-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                                                                placeholder="Search ICD-11 by code or diagnosis name..."
+                                                                placeholder={t('Search ICD-11 by code or diagnosis name...')}
                                                                 value={diagSearchTerm}
                                                                 onChange={(e) => {
                                                                     setDiagSearchTerm(e.target.value);
@@ -7681,7 +7689,7 @@ const PatientDetails = () => {
                                                                                 <span className={`font-bold mr-2 ${diag.code.startsWith('CUST-') ? 'text-orange-600' : 'text-blue-700'}`}>{diag.code}</span>
                                                                                 <span className="text-gray-700">{diag.description}</span>
                                                                                 {diag.code.startsWith('CUST-') && (
-                                                                                    <span className="ml-2 text-xs bg-orange-100 text-orange-600 px-1 rounded">Custom</span>
+                                                                                    <span className="ml-2 text-xs bg-orange-100 text-orange-600 px-1 rounded">{t('Custom')}</span>
                                                                                 )}
                                                                             </div>
                                                                             <FaPlus className="text-blue-500" />
@@ -7691,7 +7699,7 @@ const PatientDetails = () => {
 
                                                                 return (
                                                                     <div className="p-3">
-                                                                        <p className="text-gray-400 text-xs text-center mb-2">No matching ICD-11 codes found for "<strong>{diagSearchTerm}</strong>"</p>
+                                                                        <p className="text-gray-400 text-xs text-center mb-2">{t('No matching ICD-11 codes found for')} "<strong>{diagSearchTerm}</strong>"</p>
                                                                         <button
                                                                             className="w-full bg-orange-500 text-white text-sm px-3 py-2 rounded hover:bg-orange-600 flex items-center justify-center gap-2 transition-colors font-semibold"
                                                                             onClick={() => {
@@ -7714,7 +7722,7 @@ const PatientDetails = () => {
                                                                                 setShowDiagDropdown(false);
                                                                             }}
                                                                         >
-                                                                            <FaPlus /> Add "{diagSearchTerm}" as custom diagnosis
+                                                                            <FaPlus /> {t('Add')} "{diagSearchTerm}" {t('as custom diagnosis')}
                                                                         </button>
                                                                     </div>
                                                                 );
@@ -7745,18 +7753,18 @@ const PatientDetails = () => {
                                             </div>
                                             {soapNote.diagnosis.length === 0 && (
                                                 <p className="text-xs text-red-600 mt-1 flex items-center gap-1">
-                                                    <span className="font-bold">âš </span> At least one ICD-11 diagnosis is required before saving.
+                                                    <span className="font-bold">âš </span> {t('At least one ICD-11 diagnosis is required before saving.')}
                                                 </p>
                                             )}
                                         </div>
                                         <div>
-                                            <label className="block text-gray-700 mb-2 font-semibold">P - Plan (Treatment Plan)</label>
+                                            <label className="block text-gray-700 mb-2 font-semibold">{t('P - Plan (Treatment Plan)')}</label>
                                             <textarea
                                                 className="w-full border p-3 rounded"
                                                 rows="4"
                                                 value={soapNote.plan}
                                                 onChange={(e) => setSoapNote({ ...soapNote, plan: e.target.value })}
-                                                placeholder="Treatment plan, follow-up instructions..."
+                                                placeholder={t('Treatment plan, follow-up instructions...')}
                                             ></textarea>
                                         </div>
                                     </div>
@@ -7769,16 +7777,16 @@ const PatientDetails = () => {
                                         disabled={soapNote.diagnosis.length === 0}
                                         className={`px-6 py-2 rounded font-semibold transition-colors ${soapNote.diagnosis.length === 0 ? 'bg-gray-300 text-gray-500 cursor-not-allowed' : 'bg-green-600 text-white hover:bg-green-700'}`}
                                     >
-                                        {editingNoteId ? 'Update Clinical Note' : 'Save Clinical Note'}
+                                        {editingNoteId ? t('Update Clinical Note') : t('Save Clinical Note')}
                                     </button>
                                     <button
                                         onClick={() => { setShowSoapModal(false); setEditingNoteId(null); }}
                                         className="bg-gray-400 text-white px-6 py-2 rounded hover:bg-gray-500"
                                     >
-                                        Cancel
+                                        {t('Cancel')}
                                     </button>
                                     {soapNote.diagnosis.length === 0 && (
-                                        <span className="text-red-500 text-sm font-medium">⚠ Diagnosis required to save</span>
+                                        <span className="text-red-500 text-sm font-medium">⚠ {t('Diagnosis required to save')}</span>
                                     )}
                                 </div>
                                 </div>
@@ -7795,7 +7803,7 @@ const PatientDetails = () => {
                     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
                         <div className="bg-white rounded-lg p-6 w-full max-w-md">
                             <div className="flex justify-between items-center mb-4">
-                                <h3 className="text-xl font-bold">Add Lab Order</h3>
+                                <h3 className="text-xl font-bold">{t('Add Lab Order')}</h3>
                                 <button onClick={() => setShowLabModal(false)} className="text-gray-500 hover:text-gray-700">
                                     <FaTimes size={24} />
                                 </button>
@@ -7804,11 +7812,11 @@ const PatientDetails = () => {
 
                                 <div className="flex gap-2 items-end">
                                     <div className="flex-1 relative">
-                                        <label className="block text-gray-700 mb-2 font-semibold">Search Test</label>
+                                        <label className="block text-gray-700 mb-2 font-semibold">{t('Search Test')}</label>
                                         <input
                                             type="text"
                                             className="w-full border p-2 rounded"
-                                            placeholder="Type to search test..."
+                                            placeholder={t('Type to search test...')}
                                             value={labSearchTerm}
                                             onChange={(e) => {
                                                 setLabSearchTerm(e.target.value);
@@ -7835,7 +7843,7 @@ const PatientDetails = () => {
                                                         </div>
                                                     ))
                                                 ) : (
-                                                    <div className="p-2 text-gray-500 text-sm">No matches found</div>
+                                                    <div className="p-2 text-gray-500 text-sm">{t('No matches found')}</div>
                                                 )}
                                             </div>
                                         )}
@@ -7845,7 +7853,7 @@ const PatientDetails = () => {
                                         disabled={!selectedLabTest}
                                         className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 disabled:bg-gray-300 h-[42px]"
                                     >
-                                        Add
+                                        {t('Add')}
                                     </button>
                                 </div>
 
@@ -7855,9 +7863,9 @@ const PatientDetails = () => {
                                         <table className="w-full text-sm text-left">
                                             <thead className="bg-gray-100">
                                                 <tr>
-                                                    <th className="p-2">Test Name</th>
-                                                    <th className="p-2">Price</th>
-                                                    <th className="p-2">Action</th>
+                                                    <th className="p-2">{t('Test Name')}</th>
+                                                    <th className="p-2">{t('Price')}</th>
+                                                    <th className="p-2">{t('Action')}</th>
                                                 </tr>
                                             </thead>
                                             <tbody>
@@ -7881,11 +7889,11 @@ const PatientDetails = () => {
                                 )}
 
                                 <div>
-                                    <label className="block text-gray-700 mb-2 font-semibold">Clinical Detail</label>
+                                    <label className="block text-gray-700 mb-2 font-semibold">{t('Clinical Detail')}</label>
                                     <textarea
                                         className="w-full border p-2 rounded"
                                         rows="3"
-                                        placeholder="Add clinical details for the lab scientist..."
+                                        placeholder={t('Add clinical details for the lab scientist...')}
                                         value={labClinicalDetails}
                                         onChange={(e) => setLabClinicalDetails(e.target.value)}
                                     ></textarea>
@@ -7896,14 +7904,14 @@ const PatientDetails = () => {
                                         onClick={() => setShowLabModal(false)}
                                         className="bg-gray-400 text-white px-6 py-2 rounded hover:bg-gray-500"
                                     >
-                                        Cancel
+                                        {t('Cancel')}
                                     </button>
                                     <button
                                         onClick={handlePlaceLabOrder}
                                         disabled={tempLabOrders.length === 0 && !selectedLabTest}
                                         className="bg-purple-600 text-white px-6 py-2 rounded hover:bg-purple-700 disabled:bg-gray-400 font-semibold"
                                     >
-                                        Place Order(s)
+                                        {t('Place Order(s)')}
                                     </button>
                                 </div>
                             </div>
@@ -7918,7 +7926,7 @@ const PatientDetails = () => {
                     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
                         <div className="bg-white rounded-lg p-6 w-full max-w-md">
                             <div className="flex justify-between items-center mb-4">
-                                <h3 className="text-xl font-bold">Add Radiology Order</h3>
+                                <h3 className="text-xl font-bold">{t('Add Radiology Order')}</h3>
                                 <button onClick={() => setShowRadModal(false)} className="text-gray-500 hover:text-gray-700">
                                     <FaTimes size={24} />
                                 </button>
@@ -7927,11 +7935,11 @@ const PatientDetails = () => {
 
                                 <div className="flex gap-2 items-end">
                                     <div className="flex-1 relative">
-                                        <label className="block text-gray-700 mb-2 font-semibold">Search Study</label>
+                                        <label className="block text-gray-700 mb-2 font-semibold">{t('Search Study')}</label>
                                         <input
                                             type="text"
                                             className="w-full border p-2 rounded"
-                                            placeholder="Type to search study..."
+                                            placeholder={t('Type to search study...')}
                                             value={radSearchTerm}
                                             onChange={(e) => {
                                                 setRadSearchTerm(e.target.value);
@@ -7958,7 +7966,7 @@ const PatientDetails = () => {
                                                         </div>
                                                     ))
                                                 ) : (
-                                                    <div className="p-2 text-gray-500 text-sm">No matches found</div>
+                                                    <div className="p-2 text-gray-500 text-sm">{t('No matches found')}</div>
                                                 )}
                                             </div>
                                         )}
@@ -7968,7 +7976,7 @@ const PatientDetails = () => {
                                         disabled={!selectedRadTest}
                                         className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 disabled:bg-gray-300 h-[42px]"
                                     >
-                                        Add
+                                        {t('Add')}
                                     </button>
                                 </div>
 
@@ -7978,9 +7986,9 @@ const PatientDetails = () => {
                                         <table className="w-full text-sm text-left">
                                             <thead className="bg-gray-100">
                                                 <tr>
-                                                    <th className="p-2">Scan Name</th>
-                                                    <th className="p-2">Price</th>
-                                                    <th className="p-2">Action</th>
+                                                    <th className="p-2">{t('Scan Name')}</th>
+                                                    <th className="p-2">{t('Price')}</th>
+                                                    <th className="p-2">{t('Action')}</th>
                                                 </tr>
                                             </thead>
                                             <tbody>
@@ -8008,14 +8016,14 @@ const PatientDetails = () => {
                                         onClick={() => setShowRadModal(false)}
                                         className="bg-gray-400 text-white px-6 py-2 rounded hover:bg-gray-500"
                                     >
-                                        Cancel
+                                        {t('Cancel')}
                                     </button>
                                     <button
                                         onClick={handlePlaceRadiologyOrder}
                                         disabled={tempRadOrders.length === 0 && !selectedRadTest}
                                         className="bg-indigo-600 text-white px-6 py-2 rounded hover:bg-indigo-700 disabled:bg-gray-400 font-semibold"
                                     >
-                                        Place Order(s)
+                                        {t('Place Order(s)')}
                                     </button>
                                 </div>
                             </div>
@@ -8034,7 +8042,7 @@ const PatientDetails = () => {
                     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
                         <div className="bg-white rounded-lg p-6 w-full max-w-5xl">
                             <div className="flex justify-between items-center mb-4">
-                                <h3 className="text-xl font-bold">Add Prescription</h3>
+                                <h3 className="text-xl font-bold">{t('Add Prescription')}</h3>
                                 <button onClick={() => setShowRxModal(false)} className="text-gray-500 hover:text-gray-700">
                                     <FaTimes size={24} />
                                 </button>
@@ -8043,13 +8051,13 @@ const PatientDetails = () => {
                                 <div className="space-y-4">
                                     {/* Drug Search & Add Form */}
                                     <div className="bg-gray-50 p-4 rounded border">
-                                        <h4 className="font-semibold text-sm text-gray-700 mb-3">Add Drug to List</h4>
+                                        <h4 className="font-semibold text-sm text-gray-700 mb-3">{t('Add Drug to List')}</h4>
                                         <div className="mb-3 relative">
-                                            <label className="block text-xs text-gray-600 mb-1">Search Drug</label>
+                                            <label className="block text-xs text-gray-600 mb-1">{t('Search Drug')}</label>
                                             <input
                                                 type="text"
                                                 className="w-full border p-2 rounded"
-                                                placeholder="Type to search..."
+                                                placeholder={t('Type to search...')}
                                                 value={drugSearchTerm}
                                                 onChange={(e) => setDrugSearchTerm(e.target.value)}
                                             />
@@ -8064,14 +8072,14 @@ const PatientDetails = () => {
                                                             <div className="font-semibold flex justify-between">
                                                                 <span>{drug.name}</span>
                                                                 {drug.expiryDate && new Date(drug.expiryDate) < new Date() && (
-                                                                    <span className="text-[10px] bg-red-600 text-white px-1 rounded">EXPIRED</span>
+                                                                    <span className="text-[10px] bg-red-600 text-white px-1 rounded">{t('EXPIRED')}</span>
                                                                 )}
                                                                 {drug.quantity <= 0 && (
-                                                                    <span className="text-[10px] bg-gray-600 text-white px-1 rounded">OUT OF STOCK</span>
+                                                                    <span className="text-[10px] bg-gray-600 text-white px-1 rounded">{t('OUT OF STOCK')}</span>
                                                                 )}
                                                             </div>
                                                             <div className="text-xs text-gray-500">
-                                                                Total Stock: {drug.quantity} {drug.batches.length > 1 && `(${drug.batches.length} batches)`} | ₦{drug.price}
+                                                                {t('Total Stock')}: {drug.quantity} {drug.batches.length > 1 && `(${drug.batches.length} ${t('batches')})`} | ₦{drug.price}
                                                             </div>
                                                         </div>
                                                     ))}
@@ -8083,13 +8091,13 @@ const PatientDetails = () => {
                                             <div className="space-y-3 pt-1">
                                                 <div className="grid grid-cols-1 md:grid-cols-5 gap-2 items-end">
                                                     <div>
-                                                        <label className="block text-xs text-gray-600 mb-1 font-semibold">Route</label>
+                                                        <label className="block text-xs text-gray-600 mb-1 font-semibold">{t('Route')}</label>
                                                         <select
                                                             className="w-full border p-2 rounded text-sm"
                                                             value={drugRoute}
                                                             onChange={(e) => setDrugRoute(e.target.value)}
                                                         >
-                                                            <option value="">-- Route --</option>
+                                                            <option value="">{t('-- Route --')}</option>
                                                             {metadataOptions.route.map(m => (
                                                                 <option key={m._id} value={m.value}>{m.value}</option>
                                                             ))}
@@ -8099,13 +8107,13 @@ const PatientDetails = () => {
                                                         </select>
                                                     </div>
                                                     <div>
-                                                        <label className="block text-xs text-gray-600 mb-1 font-semibold">Strength</label>
+                                                        <label className="block text-xs text-gray-600 mb-1 font-semibold">{t('Strength')}</label>
                                                         <select
                                                             className="w-full border p-2 rounded text-sm"
                                                             value={drugStrength}
                                                             onChange={(e) => setDrugStrength(e.target.value)}
                                                         >
-                                                            <option value="">-- Strength --</option>
+                                                            <option value="">{t('-- Strength --')}</option>
                                                             {metadataOptions.dosage.map(m => (
                                                                 <option key={m._id} value={m.value}>{m.value}</option>
                                                             ))}
@@ -8115,13 +8123,13 @@ const PatientDetails = () => {
                                                         </select>
                                                     </div>
                                                     <div>
-                                                        <label className="block text-xs text-gray-600 mb-1 font-semibold">Formulation</label>
+                                                        <label className="block text-xs text-gray-600 mb-1 font-semibold">{t('Formulation')}</label>
                                                         <select
                                                             className="w-full border p-2 rounded text-sm"
                                                             value={drugFormulation}
                                                             onChange={(e) => setDrugFormulation(e.target.value)}
                                                         >
-                                                            <option value="">-- Formulation --</option>
+                                                            <option value="">{t('-- Formulation --')}</option>
                                                             {metadataOptions.form.map(m => (
                                                                 <option key={m._id} value={m.value}>{m.value}</option>
                                                             ))}
@@ -8131,23 +8139,23 @@ const PatientDetails = () => {
                                                         </select>
                                                     </div>
                                                     <div>
-                                                        <label className="block text-xs text-gray-600 mb-1 font-semibold">Dosage</label>
+                                                        <label className="block text-xs text-gray-600 mb-1 font-semibold">{t('Dosage')}</label>
                                                         <input
                                                             type="text"
                                                             className="w-full border p-2 rounded text-sm"
                                                             value={drugDosageText}
                                                             onChange={(e) => setDrugDosageText(e.target.value)}
-                                                            placeholder="e.g. 1 Tablet"
+                                                            placeholder={t('e.g. 1 Tablet')}
                                                         />
                                                     </div>
                                                     <div>
-                                                        <label className="block text-xs text-gray-600 mb-1 font-semibold">Frequency</label>
+                                                        <label className="block text-xs text-gray-600 mb-1 font-semibold">{t('Frequency')}</label>
                                                         <select
                                                             className="w-full border p-2 rounded text-sm"
                                                             value={drugFrequency}
                                                             onChange={(e) => setDrugFrequency(e.target.value)}
                                                         >
-                                                            <option value="">-- Freq --</option>
+                                                            <option value="">{t('-- Freq --')}</option>
                                                             {metadataOptions.frequency.map(m => (
                                                                 <option key={m._id} value={m.value}>{m.value}</option>
                                                             ))}
@@ -8160,17 +8168,17 @@ const PatientDetails = () => {
 
                                                 <div className="grid grid-cols-1 md:grid-cols-5 gap-2 items-end">
                                                     <div>
-                                                        <label className="block text-xs text-gray-600 mb-1 font-semibold">Duration</label>
+                                                        <label className="block text-xs text-gray-600 mb-1 font-semibold">{t('Duration')}</label>
                                                         <input
                                                             type="text"
                                                             className="w-full border p-2 rounded text-sm"
                                                             value={drugDuration}
                                                             onChange={(e) => setDrugDuration(e.target.value)}
-                                                            placeholder="5 days"
+                                                            placeholder={t('5 days')}
                                                         />
                                                     </div>
                                                     <div>
-                                                        <label className="block text-xs text-gray-600 mb-1 font-semibold">Quantity</label>
+                                                        <label className="block text-xs text-gray-600 mb-1 font-semibold">{t('Quantity')}</label>
                                                         <input
                                                             type="number"
                                                             className="w-full border p-2 rounded text-sm"
@@ -8180,17 +8188,17 @@ const PatientDetails = () => {
                                                         />
                                                     </div>
                                                     <div>
-                                                        <label className="block text-xs text-gray-600 mb-1 font-semibold">Note</label>
+                                                        <label className="block text-xs text-gray-600 mb-1 font-semibold">{t('Note')}</label>
                                                         <input
                                                             type="text"
                                                             className="w-full border p-2 rounded text-sm"
                                                             value={drugNote}
                                                             onChange={(e) => setDrugNote(e.target.value)}
-                                                            placeholder="e.g. After meals"
+                                                            placeholder={t('e.g. After meals')}
                                                         />
                                                     </div>
                                                     <div className="flex flex-col items-center justify-center h-full mb-1">
-                                                        <label className="text-[10px] text-gray-600 mb-1 font-bold">Buy Outside</label>
+                                                        <label className="text-[10px] text-gray-600 mb-1 font-bold">{t('Buy Outside')}</label>
                                                         <input
                                                             type="checkbox"
                                                             className="w-5 h-5 cursor-pointer accent-red-600"
@@ -8203,7 +8211,7 @@ const PatientDetails = () => {
                                                             onClick={handleAddDrugToQueue}
                                                             className="w-full bg-blue-600 text-white p-2 rounded hover:bg-blue-700 text-sm font-semibold h-[38px]"
                                                         >
-                                                            Add
+                                                            {t('Add')}
                                                         </button>
                                                     </div>
                                                 </div>
@@ -8216,23 +8224,23 @@ const PatientDetails = () => {
                                         <table className="w-full text-sm text-left">
                                             <thead className="bg-gray-100 sticky top-0 z-10">
                                                 <tr>
-                                                    <th className="p-2">Drug</th>
-                                                    <th className="p-2">Route</th>
-                                                    <th className="p-2">Strength</th>
-                                                    <th className="p-2">Formulation</th>
-                                                    <th className="p-2">Dosage</th>
-                                                    <th className="p-2">Freq</th>
-                                                    <th className="p-2">Dur</th>
-                                                    <th className="p-2">Qty</th>
-                                                    <th className="p-2">Note</th>
-                                                    <th className="p-2">Action</th>
+                                                    <th className="p-2">{t('Drug')}</th>
+                                                    <th className="p-2">{t('Route')}</th>
+                                                    <th className="p-2">{t('Strength')}</th>
+                                                    <th className="p-2">{t('Formulation')}</th>
+                                                    <th className="p-2">{t('Dosage')}</th>
+                                                    <th className="p-2">{t('Freq')}</th>
+                                                    <th className="p-2">{t('Dur')}</th>
+                                                    <th className="p-2">{t('Qty')}</th>
+                                                    <th className="p-2">{t('Note')}</th>
+                                                    <th className="p-2">{t('Action')}</th>
                                                 </tr>
                                             </thead>
                                             <tbody>
                                                 {tempDrugs.length === 0 ? (
                                                     <tr>
                                                         <td colSpan="10" className="p-4 text-center text-gray-500">
-                                                            No drugs added yet. Search and add drugs above.
+                                                            {t('No drugs added yet. Search and add drugs above.')}
                                                         </td>
                                                     </tr>
                                                 ) : (
@@ -8242,9 +8250,7 @@ const PatientDetails = () => {
                                                                 <div className="flex items-center gap-1">
                                                                     {drug.name}
                                                                     {drug.buyOutside && (
-                                                                        <span className="text-[10px] bg-orange-200 text-orange-800 px-1 rounded border border-orange-300">
-                                                                            BUY OUTSIDE
-                                                                        </span>
+                                                                        <span className="text-[10px] bg-orange-200 text-orange-800 px-1 rounded border border-orange-300">{t('BUY OUTSIDE')}</span>
                                                                     )}
                                                                 </div>
                                                             </td>
@@ -8253,7 +8259,7 @@ const PatientDetails = () => {
                                                             <td className="p-2">{drug.formulation || '-'}</td>
                                                             <td className="p-2">{drug.dosage || '-'}</td>
                                                             <td className="p-2">{drug.frequency || '-'}</td>
-                                                            <td className="p-2">{(drug.duration && !isNaN(drug.duration)) ? `${drug.duration} days` : (drug.duration || '-')}</td>
+                                                            <td className="p-2">{formatDurationText(drug.duration)}</td>
                                                             <td className="p-2">{drug.quantity}</td>
                                                             <td className="p-2 text-xs text-gray-600 max-w-[120px] truncate" title={drug.note}>{drug.note || '-'}</td>
                                                             <td className="p-2">
@@ -8276,14 +8282,14 @@ const PatientDetails = () => {
                                             onClick={() => setShowRxModal(false)}
                                             className="bg-gray-400 text-white px-6 py-2 rounded hover:bg-gray-500"
                                         >
-                                            Cancel
+                                            {t('Cancel')}
                                         </button>
                                         <button
                                             onClick={handlePrescribeAll}
                                             disabled={tempDrugs.length === 0}
                                             className="bg-pink-600 text-white px-6 py-2 rounded hover:bg-pink-700 disabled:bg-gray-400 font-semibold flex items-center gap-2"
                                         >
-                                            <FaPills /> Prescribe All ({tempDrugs.length})
+                                            <FaPills /> {t('Prescribe All')} ({tempDrugs.length})
                                         </button>
                                     </div>
                                 </div>
@@ -8309,7 +8315,7 @@ const PatientDetails = () => {
                     <div className="bg-white rounded-lg shadow-xl w-96 overflow-hidden border border-gray-100 font-sans">
                         <div className="bg-purple-700 text-white px-6 py-4 flex justify-between items-center">
                             <h3 className="text-lg font-bold flex items-center gap-2">
-                                <FaProcedures /> Admit Patient (Inpatient)
+                                <FaProcedures /> {t('Admit Patient (Inpatient)')}
                             </h3>
                             <button
                                 onClick={() => setShowConvertModal(false)}
@@ -8322,20 +8328,20 @@ const PatientDetails = () => {
                         <div className="p-6">
                             <div className="mb-4 bg-purple-50 p-3 rounded border border-purple-100 text-sm">
                                 <p className="font-bold text-purple-900">{patient?.name}</p>
-                                <p className="text-gray-600">Converting outpatient encounter to Inpatient admission.</p>
+                                <p className="text-gray-600">{t('Converting outpatient encounter to Inpatient admission.')}</p>
                             </div>
 
                             {/* Deposit Balance status */}
                             <div className="mb-4">
-                                <label className="block text-gray-700 font-bold text-sm mb-1">Financial Deposit Balance</label>
+                                <label className="block text-gray-700 font-bold text-sm mb-1">{t('Financial Deposit Balance')}</label>
                                 {isRetainership ? (
                                     <div className="p-3 rounded border text-sm font-semibold flex flex-col gap-1 bg-blue-50 text-blue-800 border-blue-200">
                                         <div className="flex justify-between items-center">
-                                            <span>Retainership Account:</span>
+                                            <span>{t('Retainership Account')}:</span>
                                             <span className="font-bold">{patient?.hmo || 'N/A'}</span>
                                         </div>
                                         <div className="flex justify-between items-center border-t border-dashed border-blue-300 pt-1 mt-1">
-                                            <span>Retainership Wallet Balance:</span>
+                                            <span>{t('Retainership Wallet Balance')}:</span>
                                             <span className={`font-bold ${(patient?.depositBalance || 0) >= 0 ? 'text-green-700' : 'text-orange-600'}`}>
                                                 &#8358;{(patient?.depositBalance || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
                                             </span>
@@ -8347,32 +8353,32 @@ const PatientDetails = () => {
                                         : 'bg-green-50 text-green-800 border-green-200'
                                         }`}>
                                         <div className="flex justify-between items-center">
-                                            <span>Patient Deposit:</span>
+                                            <span>{t('Patient Deposit')}:</span>
                                             <span className="font-bold">&#8358;{patient?.depositBalance?.toLocaleString() || '0'}</span>
                                         </div>
                                     </div>
                                 )}
                                 {isRetainership && (
                                     <p className="text-xs text-blue-600 mt-1 font-semibold">
-                                        &#x2139;&#xfe0f; Retainership patient &mdash; charges will be billed to the Retainership account. Overdraft allowed.
+                                        &#x2139;&#xfe0f; {t('Retainership patient — charges will be billed to the Retainership account. Overdraft allowed.')}
                                     </p>
                                 )}
                                 {isBlocked && (
                                     <p className="text-xs text-red-600 mt-1 font-semibold">
-                                        &#9888;&#65039; Patient has no deposit balance. Admission is blocked until a deposit is paid.
+                                        &#9888;&#65039; {t('Patient has no deposit balance. Admission is blocked until a deposit is paid.')}
                                     </p>
                                 )}
                             </div>
 
                             <div className="mb-4">
-                                <label className="block text-gray-700 font-bold text-sm mb-2">Select Ward</label>
+                                <label className="block text-gray-700 font-bold text-sm mb-2">{t('Select Ward')}</label>
                                 <select
                                     className="w-full border p-2 rounded focus:outline-none focus:ring-2 focus:ring-purple-500 text-sm"
                                     value={selectedWard}
                                     onChange={(e) => setSelectedWard(e.target.value)}
                                     disabled={isBlocked}
                                 >
-                                    <option value="">-- Select Ward --</option>
+                                    <option value="">{t('-- Select Ward --')}</option>
                                     {wards.map(ward => (
                                         <option key={ward._id} value={ward._id}>
                                             {ward.name} ({ward.type})
@@ -8382,14 +8388,14 @@ const PatientDetails = () => {
                             </div>
 
                             <div className="mb-4">
-                                <label className="block text-gray-700 font-bold text-sm mb-2">Select Bed</label>
+                                <label className="block text-gray-700 font-bold text-sm mb-2">{t('Select Bed')}</label>
                                 <select
                                     className="w-full border p-2 rounded focus:outline-none focus:ring-2 focus:ring-purple-500 text-sm"
                                     value={selectedBed}
                                     onChange={(e) => setSelectedBed(e.target.value)}
                                     disabled={!selectedWard || isBlocked}
                                 >
-                                    <option value="">-- Select Bed --</option>
+                                    <option value="">{t('-- Select Bed --')}</option>
                                     {availableBeds.map(bed => (
                                         <option key={bed._id} value={bed.number}>
                                             {bed.number}
@@ -8397,15 +8403,15 @@ const PatientDetails = () => {
                                     ))}
                                 </select>
                                 {selectedWard && availableBeds.length === 0 && (
-                                    <p className="text-red-500 text-sm mt-1">No beds available in this ward.</p>
+                                    <p className="text-red-500 text-sm mt-1">{t('No beds available in this ward.')}</p>
                                 )}
                             </div>
 
                             {selectedWard && patient?.provider && (
                                 <div className="mb-4 p-3 bg-blue-50 rounded text-xs text-blue-800 border border-blue-100">
-                                    <p className="font-bold">Provider: {patient.provider}</p>
+                                    <p className="font-bold">{t('Provider')}: {patient.provider}</p>
                                     <p>
-                                        Rate: â‚¦{wards.find(w => w._id === selectedWard)?.rates?.[patient.provider] ||
+                                        {t('Rate')}: ₦{wards.find(w => w._id === selectedWard)?.rates?.[patient.provider] ||
                                             wards.find(w => w._id === selectedWard)?.rates?.Standard ||
                                             wards.find(w => w._id === selectedWard)?.dailyRate || 0}
                                     </p>
@@ -8417,7 +8423,7 @@ const PatientDetails = () => {
                                     onClick={() => setShowConvertModal(false)}
                                     className="bg-gray-300 px-4 py-2 rounded hover:bg-gray-400 text-sm font-semibold transition"
                                 >
-                                    Cancel
+                                    {t('Cancel')}
                                 </button>
                                 <button
                                     onClick={handleConvertToInpatient}
@@ -8427,7 +8433,7 @@ const PatientDetails = () => {
                                         : 'bg-purple-600 hover:bg-purple-700 shadow-sm'
                                         }`}
                                 >
-                                    Confirm Admission
+                                    {t('Confirm Admission')}
                                 </button>
                             </div>
                         </div>
@@ -8442,7 +8448,7 @@ const PatientDetails = () => {
                             <div className="sticky top-0 bg-white border-b px-6 py-4">
                                 <div className="flex justify-between items-center">
                                     <h3 className="text-lg font-bold">
-                                        {editingReferral ? 'Edit Referral' : 'Create Referral'}
+                                        {editingReferral ? t('Edit Referral') : t('Create Referral')}
                                     </h3>
                                     <button
                                         onClick={handleCancelEdit}
@@ -8457,63 +8463,63 @@ const PatientDetails = () => {
                                 <div className="grid grid-cols-1 gap-4">
                                     <div>
                                         <label className="block text-sm font-medium text-gray-700 mb-1">
-                                            Referred To
+                                            {t('Referred To')}
                                         </label>
                                         <input
                                             type="text"
                                             className="w-full border p-2 rounded text-sm"
                                             value={referralData.referredTo}
                                             onChange={(e) => setReferralData({ ...referralData, referredTo: e.target.value })}
-                                            placeholder="Specialist/Facility"
+                                            placeholder={t('Specialist/Facility')}
                                         />
                                     </div>
 
                                     <div>
                                         <label className="block text-sm font-medium text-gray-700 mb-1">
-                                            Diagnosis
+                                            {t('Diagnosis')}
                                         </label>
                                         <input
                                             type="text"
                                             className="w-full border p-2 rounded text-sm"
                                             value={referralData.diagnosis}
                                             onChange={(e) => setReferralData({ ...referralData, diagnosis: e.target.value })}
-                                            placeholder="Current diagnosis"
+                                            placeholder={t('Current diagnosis')}
                                         />
                                     </div>
 
                                     <div>
                                         <label className="block text-sm font-medium text-gray-700 mb-1">
-                                            Reason for Referral
+                                            {t('Reason for Referral')}
                                         </label>
                                         <textarea
                                             className="w-full border p-2 rounded text-sm h-20"
                                             value={referralData.reason}
                                             onChange={(e) => setReferralData({ ...referralData, reason: e.target.value })}
-                                            placeholder="Detailed reason..."
+                                            placeholder={t('Detailed reason...')}
                                         />
                                     </div>
 
                                     <div>
                                         <label className="block text-sm font-medium text-gray-700 mb-1">
-                                            Medical History
+                                            {t('Medical History')}
                                         </label>
                                         <textarea
                                             className="w-full border p-2 rounded text-sm h-20"
                                             value={referralData.medicalHistory}
                                             onChange={(e) => setReferralData({ ...referralData, medicalHistory: e.target.value })}
-                                            placeholder="Patient medical history..."
+                                            placeholder={t('Patient medical history...')}
                                         />
                                     </div>
 
                                     <div>
                                         <label className="block text-sm font-medium text-gray-700 mb-1">
-                                            Additional Notes
+                                            {t('Additional Notes')}
                                         </label>
                                         <textarea
                                             className="w-full border p-2 rounded text-sm h-20"
                                             value={referralData.notes}
                                             onChange={(e) => setReferralData({ ...referralData, notes: e.target.value })}
-                                            placeholder="Other relevant information..."
+                                            placeholder={t('Other relevant information...')}
                                         />
                                     </div>
                                 </div>
@@ -8523,13 +8529,13 @@ const PatientDetails = () => {
                                         onClick={handleCancelEdit}
                                         className="px-4 py-2 text-sm bg-gray-300 rounded hover:bg-gray-400 text-gray-800"
                                     >
-                                        Cancel
+                                        {t('Cancel')}
                                     </button>
                                     <button
                                         onClick={handleCreateReferral}
                                         className="px-4 py-2 text-sm bg-purple-600 text-white rounded hover:bg-purple-700 font-medium"
                                     >
-                                        {editingReferral ? 'Update' : 'Create'}
+                                        {editingReferral ? t('Update') : t('Create')}
                                     </button>
                                 </div>
                             </div>
@@ -8544,7 +8550,7 @@ const PatientDetails = () => {
                     <div className="bg-white rounded-xl shadow-2xl max-w-md w-full overflow-hidden border-t-4 border-red-600">
                         <div className="bg-red-50 p-4 border-b border-red-100 flex justify-between items-center">
                             <h3 className="font-bold text-lg text-red-800 flex items-center gap-2">
-                                🛑 Reason for Stopping Medication
+                                🛑 {t('Reason for Stopping Medication')}
                             </h3>
                             <button
                                 onClick={() => { setShowStopDrugModal(false); setStopDrugTarget(null); setStopDrugReason(''); }}
@@ -8555,17 +8561,17 @@ const PatientDetails = () => {
                         </div>
                         <div className="p-5 space-y-4">
                             <div className="bg-gray-50 border p-3 rounded-lg">
-                                <p className="text-xs text-gray-500 font-semibold uppercase">Target Medication</p>
+                                <p className="text-xs text-gray-500 font-semibold uppercase">{t('Target Medication')}</p>
                                 <p className="font-bold text-gray-800 text-base">{stopDrugTarget?.medName}</p>
                             </div>
                             <div>
                                 <label className="block text-sm font-bold text-gray-700 mb-1">
-                                    Discontinue Reason <span className="text-red-500">*</span>
+                                    {t('Discontinue Reason')} <span className="text-red-500">*</span>
                                 </label>
                                 <textarea
                                     className="w-full border border-gray-300 p-3 rounded-lg focus:ring-2 focus:ring-red-400 outline-none text-sm"
                                     rows="3"
-                                    placeholder="e.g. Patient experienced allergic rash, Adverse reaction, Treatment complete, etc."
+                                    placeholder={t('e.g. Patient experienced allergic rash, Adverse reaction, Treatment complete, etc.')}
                                     value={stopDrugReason}
                                     onChange={(e) => setStopDrugReason(e.target.value)}
                                     autoFocus
@@ -8577,13 +8583,13 @@ const PatientDetails = () => {
                                 onClick={() => { setShowStopDrugModal(false); setStopDrugTarget(null); setStopDrugReason(''); }}
                                 className="px-4 py-2 text-gray-600 hover:bg-gray-200 rounded-lg font-semibold text-sm transition"
                             >
-                                Cancel
+                                {t('Cancel')}
                             </button>
                             <button
                                 onClick={handleConfirmStopDrug}
                                 className="px-5 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg font-bold text-sm shadow transition flex items-center gap-2"
                             >
-                                🛑 Confirm & Stop Medication
+                                🛑 {t('Confirm & Stop Medication')}
                             </button>
                         </div>
                     </div>
@@ -8596,20 +8602,20 @@ const PatientDetails = () => {
                     <div className="bg-white rounded-lg shadow-2xl max-w-md w-full border-t-4 border-green-600">
                         <div className="p-4 border-b flex justify-between items-center bg-green-50">
                             <h3 className="font-bold text-xl text-green-800 flex items-center gap-2">
-                                <FaNotesMedical /> Record Administration
+                                <FaNotesMedical /> {t('Record Administration')}
                             </h3>
                             <button onClick={() => setShowDrugAdminModal(false)} className="text-2xl text-gray-400 hover:text-gray-600">&times;</button>
                         </div>
                         <div className="p-6 space-y-4">
                             <div className="bg-blue-50 p-3 rounded border border-blue-100">
-                                <p className="text-xs text-blue-600 font-semibold uppercase tracking-wider">Medication</p>
+                                <p className="text-xs text-blue-600 font-semibold uppercase tracking-wider">{t('Medication')}</p>
                                 <p className="font-bold text-lg text-blue-900">{adminForm.medicineName}</p>
-                                <p className="text-sm text-blue-700">Dosage: {adminForm.dosage}</p>
+                                <p className="text-sm text-blue-700">{t('Dosage')}: {adminForm.dosage}</p>
                             </div>
 
                             <div className="grid grid-cols-2 gap-4">
                                 <div>
-                                    <label className="block text-sm font-bold text-gray-700 mb-1">Date Given</label>
+                                    <label className="block text-sm font-bold text-gray-700 mb-1">{t('Date Given')}</label>
                                     <input
                                         type="date"
                                         className="w-full border p-2 rounded focus:ring-2 focus:ring-green-300 outline-none"
@@ -8618,7 +8624,7 @@ const PatientDetails = () => {
                                     />
                                 </div>
                                 <div>
-                                    <label className="block text-sm font-bold text-gray-700 mb-1">Time Given</label>
+                                    <label className="block text-sm font-bold text-gray-700 mb-1">{t('Time Given')}</label>
                                     <input
                                         type="time"
                                         className="w-full border p-2 rounded focus:ring-2 focus:ring-green-300 outline-none"
@@ -8629,11 +8635,11 @@ const PatientDetails = () => {
                             </div>
 
                             <div>
-                                <label className="block text-sm font-bold text-gray-700 mb-1">Observation Notes</label>
+                                <label className="block text-sm font-bold text-gray-700 mb-1">{t('Observation Notes')}</label>
                                 <textarea
                                     className="w-full border p-2 rounded focus:ring-2 focus:ring-green-300 outline-none"
                                     rows="3"
-                                    placeholder="e.g. Patient took medicine without difficulty..."
+                                    placeholder={t('e.g. Patient took medicine without difficulty...')}
                                     value={adminForm.remarks}
                                     onChange={(e) => setAdminForm({ ...adminForm, remarks: e.target.value })}
                                 ></textarea>
@@ -8644,13 +8650,13 @@ const PatientDetails = () => {
                                 onClick={() => setShowDrugAdminModal(false)}
                                 className="px-5 py-2 text-gray-600 hover:bg-gray-200 rounded font-semibold transition"
                             >
-                                Cancel
+                                {t('Cancel')}
                             </button>
                             <button
                                 onClick={handleRecordDrugAdmin}
                                 className="px-5 py-2 bg-green-600 hover:bg-green-700 text-white rounded font-bold transition shadow"
                             >
-                                Record Administration
+                                {t('Record Administration')}
                             </button>
                         </div>
                     </div>
@@ -8663,27 +8669,27 @@ const PatientDetails = () => {
                     <div className="bg-white rounded-lg shadow-2xl max-w-md w-full border-t-4 border-green-600">
                         <div className="p-4 border-b flex justify-between items-center bg-green-50">
                             <h3 className="font-bold text-lg text-green-800 flex items-center gap-2">
-                                <FaCheckCircle /> Complete Order Task
+                                <FaCheckCircle /> {t('Complete Order Task')}
                             </h3>
                             <button onClick={() => { setShowCompleteTaskModal(false); setTaskToComplete(null); }} className="text-2xl text-gray-400 hover:text-gray-600">&times;</button>
                         </div>
                         <div className="p-5 space-y-4">
                             <div className="bg-gray-50 p-3 rounded border border-gray-200 text-xs space-y-1">
                                 <div className="flex items-center gap-2">
-                                    <span className="font-bold text-indigo-900">{taskToComplete.orderType}</span>
-                                    <span className="text-gray-500">• Doctor: Dr. {taskToComplete.doctorName || taskToComplete.doctor?.name || 'Doctor'}</span>
+                                    <span className="font-bold text-indigo-900">{translateOrderType(taskToComplete.orderType)}</span>
+                                    <span className="text-gray-500">• {t('Doctor')}: Dr. {taskToComplete.doctorName || taskToComplete.doctor?.name || t('Doctor')}</span>
                                 </div>
                                 <p className="text-gray-700 italic font-medium whitespace-pre-line mt-1">{taskToComplete.instructions}</p>
                             </div>
 
                             <div>
                                 <label className="block text-sm font-bold text-gray-700 mb-1">
-                                    Nurse Comments / Execution Notes
+                                    {t('Nurse Comments / Execution Notes')}
                                 </label>
                                 <textarea
                                     className="w-full border p-2.5 rounded focus:ring-2 focus:ring-green-400 outline-none text-xs"
                                     rows="3"
-                                    placeholder="Enter comments or execution notes before marking completed..."
+                                    placeholder={t('Enter comments or execution notes before marking completed...')}
                                     value={nurseTaskComment}
                                     onChange={(e) => setNurseTaskComment(e.target.value)}
                                     autoFocus
@@ -8695,13 +8701,13 @@ const PatientDetails = () => {
                                 onClick={() => { setShowCompleteTaskModal(false); setTaskToComplete(null); }}
                                 className="px-4 py-2 text-gray-600 hover:bg-gray-200 rounded font-semibold text-xs transition"
                             >
-                                Cancel
+                                {t('Cancel')}
                             </button>
                             <button
                                 onClick={() => handleUpdateOrderTaskStatus(taskToComplete._id, 'Completed', nurseTaskComment)}
                                 className="px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded font-bold text-xs transition shadow flex items-center gap-1.5"
                             >
-                                <FaCheckCircle size={12} /> Confirm & Mark Completed
+                                <FaCheckCircle size={12} /> {t('Confirm & Mark Completed')}
                             </button>
                         </div>
                     </div>

@@ -2,6 +2,7 @@ import { useState, useContext, useEffect } from 'react';
 import axios from 'axios';
 import { AppContext } from '../context/AppContext';
 import AuthContext from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import Layout from '../components/Layout';
 import { FaSearch, FaPills, FaPlus, FaTimes, FaTrash, FaArrowRight } from 'react-icons/fa';
 import { toast } from 'react-toastify';
@@ -9,6 +10,7 @@ import { useNavigate } from 'react-router-dom';
 
 const ExternalPharmacy = () => {
     const { backendUrl } = useContext(AppContext);
+    const { language, t } = useLanguage();
     const [searchTerm, setSearchTerm] = useState('');
     const { user } = useContext(AuthContext);
     const navigate = useNavigate();
@@ -209,7 +211,7 @@ const ExternalPharmacy = () => {
             setEncounters(sorted);
         } catch (error) {
             console.error(error);
-            toast.error('Error fetching encounters');
+            toast.error(t('Error fetching encounters'));
         } finally {
             setLoading(false);
         }
@@ -239,7 +241,7 @@ const ExternalPharmacy = () => {
             );
 
             if (patients.length === 0) {
-                toast.info('No patients found');
+                toast.info(t('No patients found'));
                 setEncounters([]);
                 return;
             }
@@ -269,13 +271,21 @@ const ExternalPharmacy = () => {
 
             if (allExternalEncounters.length === 0) {
                 const names = patients.map(p => p.name).join(', ');
-                toast.info(`No External Pharmacy encounters found for: ${names}`);
+                toast.info(
+                    language === 'fr'
+                        ? `Aucune consultation de pharmacie externe trouvée pour : ${names}`
+                        : `No External Pharmacy encounters found for: ${names}`
+                );
             } else {
-                toast.success(`Found ${allExternalEncounters.length} External Pharmacy encounter(s)`);
+                toast.success(
+                    language === 'fr'
+                        ? `${allExternalEncounters.length} consultation(s) de pharmacie externe trouvée(s)`
+                        : `Found ${allExternalEncounters.length} External Pharmacy encounter(s)`
+                );
             }
         } catch (error) {
             console.error(error);
-            toast.error('Error searching encounters');
+            toast.error(t('Error searching encounters'));
         } finally {
             setLoading(false);
         }
@@ -304,12 +314,16 @@ const ExternalPharmacy = () => {
 
         if (!buyOutside) {
             if (drugData.expiryDate && new Date(drugData.expiryDate) < new Date()) {
-                toast.error('Cannot prescribe: This drug is expired.');
+                toast.error(t('Cannot prescribe: This drug is expired.'));
                 return;
             }
 
             if (drugData.quantity < drugQuantity) {
-                toast.error(`Cannot prescribe: Insufficient inventory. Only ${drugData.quantity} available.`);
+                toast.error(
+                    language === 'fr'
+                        ? `Impossible de prescrire : stock insuffisant. Seulement ${drugData.quantity} disponible(s).`
+                        : `Cannot prescribe: Insufficient inventory. Only ${drugData.quantity} available.`
+                );
                 return;
             }
         }
@@ -343,7 +357,7 @@ const ExternalPharmacy = () => {
         setDrugNote('');
         setDrugFrequency('');
         setDrugDuration('');
-        toast.success('Drug added to list');
+        toast.success(t('Drug added to list'));
     };
 
     const handleRemoveDrugFromQueue = (id) => {
@@ -352,7 +366,7 @@ const ExternalPharmacy = () => {
 
     const handlePrescribeAll = async () => {
         if (tempDrugs.length === 0) {
-            toast.error('No drugs in the list to prescribe');
+            toast.error(t('No drugs in the list to prescribe'));
             return;
         }
 
@@ -404,7 +418,7 @@ const ExternalPharmacy = () => {
                 config
             );
 
-            toast.success(`Prescriptions created and charges generated! Status updated to Pharmacy.`);
+            toast.success(t('Prescriptions created and charges generated! Status updated to Pharmacy.'));
 
             // Reset and close
             setTempDrugs([]);
@@ -415,7 +429,7 @@ const ExternalPharmacy = () => {
             fetchAllEncounters();
         } catch (error) {
             console.error(error);
-            toast.error(error.response?.data?.message || 'Error processing prescriptions');
+            toast.error(error.response?.data?.message || t('Error processing prescriptions'));
         } finally {
             setLoading(false);
         }
@@ -432,26 +446,41 @@ const ExternalPharmacy = () => {
         });
     };
 
+    const getEncounterStatusLabel = (status) => {
+        switch (status) {
+            case 'awaiting_services':
+                return t('AWAITING SERVICES');
+            case 'in_pharmacy':
+                return t('IN PHARMACY');
+            case 'in_progress':
+                return t('IN PROGRESS');
+            case 'completed':
+                return t('COMPLETED');
+            default:
+                return status?.replace(/_/g, ' ').toUpperCase();
+        }
+    };
+
     return (
         <Layout>
             <div className="mb-6">
                 <h2 className="text-2xl font-bold text-gray-800 flex items-center gap-2">
-                    <FaPills className="text-pink-600" /> External Pharmacy
+                    <FaPills className="text-pink-600" /> {t('External Pharmacy')}
                 </h2>
                 <p className="text-gray-600 text-sm mt-1">
-                    Search for patients with External Pharmacy encounters to prescribe medications
+                    {t('Search for patients with External Pharmacy encounters to prescribe medications')}
                 </p>
             </div>
 
             {/* Search Section */}
             <div className="bg-white p-6 rounded shadow mb-6">
                 <h3 className="text-xl font-bold mb-4 flex items-center gap-2">
-                    <FaSearch /> Search Patient
+                    <FaSearch /> {t('Search Patient')}
                 </h3>
                 <div className="flex gap-2">
                     <input
                         type="text"
-                        placeholder="Enter Patient Name or MRN..."
+                        placeholder={t('Enter Patient Name or MRN...')}
                         className="flex-1 border p-3 rounded"
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
@@ -462,7 +491,7 @@ const ExternalPharmacy = () => {
                         disabled={loading}
                         className="bg-blue-600 text-white px-8 py-3 rounded hover:bg-blue-700 disabled:bg-gray-400 font-semibold"
                     >
-                        {loading ? 'Searching...' : 'Search'}
+                        {loading ? t('Searching...') : t('Search')}
                     </button>
                 </div>
             </div>
@@ -471,7 +500,9 @@ const ExternalPharmacy = () => {
             {encounters.length > 0 && (
                 <div className="bg-white p-6 rounded shadow">
                     <h3 className="text-xl font-bold mb-4">
-                        {isSearching ? `Search Results (${encounters.length})` : `All Pending External Pharmacy Encounters (${encounters.length})`}
+                        {isSearching
+                            ? (language === 'fr' ? `Résultats de recherche (${encounters.length})` : `Search Results (${encounters.length})`)
+                            : (language === 'fr' ? `Toutes les consultations de pharmacie externe en attente (${encounters.length})` : `All Pending External Pharmacy Encounters (${encounters.length})`)}
                     </h3>
                     <div className="space-y-3">
                         {encounters.map(encounter => (
@@ -486,28 +517,28 @@ const ExternalPharmacy = () => {
                                                 {encounter.patientInfo.name}
                                             </h4>
                                             <span className="text-sm text-gray-600">
-                                                MRN: {encounter.patientInfo.mrn}
+                                                {t('MRN')}: {encounter.patientInfo.mrn}
                                             </span>
                                         </div>
 
                                         <div className="grid grid-cols-2 gap-4 text-sm text-gray-600">
                                             <div>
-                                                <p><strong>Encounter Type:</strong> {encounter.type}</p>
-                                                <p><strong>Date:</strong> {new Date(encounter.createdAt).toLocaleDateString()}</p>
+                                                <p><strong>{t('Encounter Type')}:</strong> {encounter.type === 'External Pharmacy' ? t('External Pharmacy') : encounter.type}</p>
+                                                <p><strong>{t('Date')}:</strong> {new Date(encounter.createdAt).toLocaleDateString(language === 'fr' ? 'fr-FR' : 'en-GB')}</p>
                                             </div>
                                             <div>
-                                                <p><strong>Status:</strong>
+                                                <p><strong>{t('Status')}:</strong>
                                                     <span className={`ml-2 px-2 py-1 rounded text-xs ${encounter.encounterStatus === 'completed' ? 'bg-green-100 text-green-800' :
                                                         encounter.encounterStatus === 'in_progress' ? 'bg-blue-100 text-blue-800' :
                                                             'bg-yellow-100 text-yellow-800'
                                                         }`}>
-                                                        {encounter.encounterStatus?.replace('_', ' ').toUpperCase()}
+                                                        {getEncounterStatusLabel(encounter.encounterStatus)}
                                                     </span>
                                                 </p>
-                                                <p><strong>Payment:</strong>
+                                                <p><strong>{t('Payment')}:</strong>
                                                     <span className={`ml-2 px-2 py-1 rounded text-xs ${encounter.paymentValidated ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
                                                         }`}>
-                                                        {encounter.paymentValidated ? 'Validated' : 'Pending'}
+                                                        {encounter.paymentValidated ? t('Validated') : t('Pending')}
                                                     </span>
                                                 </p>
                                             </div>
@@ -515,7 +546,7 @@ const ExternalPharmacy = () => {
 
                                         {encounter.chiefComplaint && (
                                             <p className="text-sm text-gray-600 mt-2">
-                                                <strong>Chief Complaint:</strong> {encounter.chiefComplaint}
+                                                <strong>{t('Chief Complaint')}:</strong> {encounter.chiefComplaint}
                                             </p>
                                         )}
                                     </div>
@@ -525,14 +556,14 @@ const ExternalPharmacy = () => {
                                             onClick={() => handleOpenPrescribeModal(encounter)}
                                             className="bg-pink-600 text-white px-4 py-2 rounded hover:bg-pink-700 flex items-center gap-2 ml-4"
                                         >
-                                            <FaPlus /> Prescribe Medication
+                                            <FaPlus /> {t('Prescribe Medication')}
                                         </button>
                                     ) : (
                                         <button
                                             onClick={() => handleGoToDispensing(encounter)}
                                             className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 flex items-center gap-2 ml-4"
                                         >
-                                            <FaArrowRight /> Go to Dispensing
+                                            <FaArrowRight /> {t('Go to Dispensing')}
                                         </button>
                                     )}
                                 </div>
@@ -546,9 +577,9 @@ const ExternalPharmacy = () => {
             {!loading && encounters.length === 0 && searchTerm && (
                 <div className="bg-white p-12 rounded shadow text-center">
                     <FaSearch className="text-gray-400 text-5xl mx-auto mb-4" />
-                    <p className="text-gray-600 text-lg">No External Pharmacy encounters found</p>
+                    <p className="text-gray-600 text-lg">{t('No External Pharmacy encounters found')}</p>
                     <p className="text-gray-500 text-sm mt-2">
-                        Try searching with a different patient name or MRN
+                        {t('Try searching with a different patient name or MRN')}
                     </p>
                 </div>
             )}
@@ -558,8 +589,8 @@ const ExternalPharmacy = () => {
                     <div className="bg-white rounded-lg p-6 w-full max-w-5xl max-h-[90vh] overflow-y-auto">
                         <div className="flex justify-between items-center mb-4">
                             <div>
-                                <h3 className="text-xl font-bold">Add Prescription</h3>
-                                <p className="text-sm text-gray-600">Patient: {selectedEncounter.patientInfo.name}</p>
+                                <h3 className="text-xl font-bold">{t('Add Prescription')}</h3>
+                                <p className="text-sm text-gray-600">{t('Patient')}: {selectedEncounter.patientInfo.name}</p>
                             </div>
                             <button onClick={() => setShowRxModal(false)} className="text-gray-500 hover:text-gray-700">
                                 <FaTimes size={24} />
@@ -569,13 +600,13 @@ const ExternalPharmacy = () => {
                         <div className="space-y-4">
                             {/* Drug Search & Add Form */}
                             <div className="bg-gray-50 p-4 rounded border">
-                                <h4 className="font-semibold text-sm text-gray-700 mb-3">Add Drug to List</h4>
+                                <h4 className="font-semibold text-sm text-gray-700 mb-3">{t('Add Drug to List')}</h4>
                                 <div className="mb-3 relative">
-                                    <label className="block text-xs text-gray-600 mb-1">Search Drug (Inventory)</label>
+                                    <label className="block text-xs text-gray-600 mb-1">{t('Search Drug (Inventory)')}</label>
                                     <input
                                         type="text"
                                         className="w-full border p-2 rounded"
-                                        placeholder="Type to search..."
+                                        placeholder={t('Type to search...')}
                                         value={drugSearchTerm}
                                         onChange={(e) => setDrugSearchTerm(e.target.value)}
                                     />
@@ -590,14 +621,14 @@ const ExternalPharmacy = () => {
                                                     <div className="font-semibold flex justify-between">
                                                         <span>{drug.name}</span>
                                                         {drug.expiryDate && new Date(drug.expiryDate) < new Date() && (
-                                                            <span className="text-[10px] bg-red-600 text-white px-1 rounded">EXPIRED</span>
+                                                            <span className="text-[10px] bg-red-600 text-white px-1 rounded">{t('EXPIRED')}</span>
                                                         )}
                                                         {drug.quantity <= 0 && (
-                                                            <span className="text-[10px] bg-gray-600 text-white px-1 rounded">OUT OF STOCK</span>
+                                                            <span className="text-[10px] bg-gray-600 text-white px-1 rounded">{t('OUT OF STOCK')}</span>
                                                         )}
                                                     </div>
                                                     <div className="text-xs text-gray-500">
-                                                        Total Stock: {drug.quantity} {drug.batches.length > 1 && `(${drug.batches.length} batches)`} | ₦{drug.price}
+                                                        {t('Total Stock')}: {drug.quantity} {drug.batches.length > 1 && (language === 'fr' ? `(${drug.batches.length} lots)` : `(${drug.batches.length} batches)`)} | ₦{drug.price}
                                                     </div>
                                                 </div>
                                             ))}
@@ -609,62 +640,62 @@ const ExternalPharmacy = () => {
                                     <div className="space-y-3 pt-1">
                                         <div className="grid grid-cols-1 md:grid-cols-5 gap-2 items-end">
                                             <div>
-                                                <label className="block text-xs text-gray-600 mb-1 font-semibold">Route</label>
+                                                <label className="block text-xs text-gray-600 mb-1 font-semibold">{t('Route')}</label>
                                                 <select
                                                     className="w-full border p-2 rounded text-sm"
                                                     value={drugRoute}
                                                     onChange={(e) => setDrugRoute(e.target.value)}
                                                 >
-                                                    <option value="">-- Route --</option>
+                                                    <option value="">{t('-- Route --')}</option>
                                                     {metadataOptions.route.map(m => (
                                                         <option key={m._id} value={m.value}>{m.value}</option>
                                                     ))}
                                                 </select>
                                             </div>
                                             <div>
-                                                <label className="block text-xs text-gray-600 mb-1 font-semibold">Strength</label>
+                                                <label className="block text-xs text-gray-600 mb-1 font-semibold">{t('Strength')}</label>
                                                 <select
                                                     className="w-full border p-2 rounded text-sm"
                                                     value={drugStrength}
                                                     onChange={(e) => setDrugStrength(e.target.value)}
                                                 >
-                                                    <option value="">-- Strength --</option>
+                                                    <option value="">{t('-- Strength --')}</option>
                                                     {metadataOptions.dosage.map(m => (
                                                         <option key={m._id} value={m.value}>{m.value}</option>
                                                     ))}
                                                 </select>
                                             </div>
                                             <div>
-                                                <label className="block text-xs text-gray-600 mb-1 font-semibold">Formulation</label>
+                                                <label className="block text-xs text-gray-600 mb-1 font-semibold">{t('Formulation')}</label>
                                                 <select
                                                     className="w-full border p-2 rounded text-sm"
                                                     value={drugFormulation}
                                                     onChange={(e) => setDrugFormulation(e.target.value)}
                                                 >
-                                                    <option value="">-- Formulation --</option>
+                                                    <option value="">{t('-- Formulation --')}</option>
                                                     {metadataOptions.form.map(m => (
                                                         <option key={m._id} value={m.value}>{m.value}</option>
                                                     ))}
                                                 </select>
                                             </div>
                                             <div>
-                                                <label className="block text-xs text-gray-600 mb-1 font-semibold">Dosage</label>
+                                                <label className="block text-xs text-gray-600 mb-1 font-semibold">{t('Dosage')}</label>
                                                 <input
                                                     type="text"
                                                     className="w-full border p-2 rounded text-sm"
                                                     value={drugDosageText}
                                                     onChange={(e) => setDrugDosageText(e.target.value)}
-                                                    placeholder="e.g. 1 Tablet"
+                                                    placeholder={t('e.g. 1 Tablet')}
                                                 />
                                             </div>
                                             <div>
-                                                <label className="block text-xs text-gray-600 mb-1 font-semibold">Frequency</label>
+                                                <label className="block text-xs text-gray-600 mb-1 font-semibold">{t('Frequency')}</label>
                                                 <select
                                                     className="w-full border p-2 rounded text-sm"
                                                     value={drugFrequency}
                                                     onChange={(e) => setDrugFrequency(e.target.value)}
                                                 >
-                                                    <option value="">-- Freq --</option>
+                                                    <option value="">{t('-- Freq --')}</option>
                                                     {metadataOptions.frequency.map(m => (
                                                         <option key={m._id} value={m.value}>{m.value}</option>
                                                     ))}
@@ -674,17 +705,17 @@ const ExternalPharmacy = () => {
 
                                         <div className="grid grid-cols-1 md:grid-cols-5 gap-2 items-end">
                                             <div>
-                                                <label className="block text-xs text-gray-600 mb-1 font-semibold">Duration</label>
+                                                <label className="block text-xs text-gray-600 mb-1 font-semibold">{t('Duration')}</label>
                                                 <input
                                                     type="text"
                                                     className="w-full border p-2 rounded text-sm"
                                                     value={drugDuration}
                                                     onChange={(e) => setDrugDuration(e.target.value)}
-                                                    placeholder="5 days"
+                                                    placeholder={t('5 days')}
                                                 />
                                             </div>
                                             <div>
-                                                <label className="block text-xs text-gray-600 mb-1 font-semibold">Quantity</label>
+                                                <label className="block text-xs text-gray-600 mb-1 font-semibold">{t('Quantity')}</label>
                                                 <input
                                                     type="number"
                                                     className="w-full border p-2 rounded text-sm"
@@ -694,17 +725,17 @@ const ExternalPharmacy = () => {
                                                 />
                                             </div>
                                             <div>
-                                                <label className="block text-xs text-gray-600 mb-1 font-semibold">Note</label>
+                                                <label className="block text-xs text-gray-600 mb-1 font-semibold">{t('Note')}</label>
                                                 <input
                                                     type="text"
                                                     className="w-full border p-2 rounded text-sm"
                                                     value={drugNote}
                                                     onChange={(e) => setDrugNote(e.target.value)}
-                                                    placeholder="e.g. After meals"
+                                                    placeholder={t('e.g. After meals')}
                                                 />
                                             </div>
                                             <div className="flex flex-col items-center justify-center h-full mb-1">
-                                                <label className="text-[10px] text-gray-600 mb-1 font-bold">Buy Outside</label>
+                                                <label className="text-[10px] text-gray-600 mb-1 font-bold">{t('Buy Outside')}</label>
                                                 <input
                                                     type="checkbox"
                                                     className="w-5 h-5 cursor-pointer accent-pink-600 mb-1"
@@ -717,7 +748,7 @@ const ExternalPharmacy = () => {
                                                     onClick={handleAddDrugToQueue}
                                                     className="w-full bg-pink-600 text-white p-2 rounded hover:bg-pink-700 text-sm font-semibold h-[38px]"
                                                 >
-                                                    Add
+                                                    {t('Add')}
                                                 </button>
                                             </div>
                                         </div>
@@ -730,23 +761,23 @@ const ExternalPharmacy = () => {
                                 <table className="w-full text-sm text-left">
                                     <thead className="bg-gray-100 sticky top-0 z-10">
                                         <tr>
-                                            <th className="p-2">Drug</th>
-                                            <th className="p-2">Route</th>
-                                            <th className="p-2">Strength</th>
-                                            <th className="p-2">Formulation</th>
-                                            <th className="p-2">Dosage</th>
-                                            <th className="p-2">Freq</th>
-                                            <th className="p-2">Dur</th>
-                                            <th className="p-2">Qty</th>
-                                            <th className="p-2">Note</th>
-                                            <th className="p-2">Action</th>
+                                            <th className="p-2">{t('Drug')}</th>
+                                            <th className="p-2">{t('Route')}</th>
+                                            <th className="p-2">{t('Strength')}</th>
+                                            <th className="p-2">{t('Formulation')}</th>
+                                            <th className="p-2">{t('Dosage')}</th>
+                                            <th className="p-2">{t('Freq')}</th>
+                                            <th className="p-2">{t('Dur')}</th>
+                                            <th className="p-2">{t('Qty')}</th>
+                                            <th className="p-2">{t('Note')}</th>
+                                            <th className="p-2">{t('Action')}</th>
                                         </tr>
                                     </thead>
                                     <tbody>
                                         {tempDrugs.length === 0 ? (
                                             <tr>
                                                 <td colSpan="10" className="p-4 text-center text-gray-500">
-                                                    No drugs added yet. Search and add drugs above.
+                                                    {t('No drugs added yet. Search and add drugs above.')}
                                                 </td>
                                             </tr>
                                         ) : (
@@ -757,17 +788,17 @@ const ExternalPharmacy = () => {
                                                             {drug.name}
                                                             {drug.buyOutside && (
                                                                 <span className="text-[10px] bg-orange-200 text-orange-800 px-1 rounded border border-orange-300 uppercase">
-                                                                    Buy Outside
+                                                                    {t('Buy Outside')}
                                                                 </span>
                                                             )}
                                                         </div>
                                                     </td>
-                                                    <td className="p-2">{drug.route || '-'}</td>
+                                                    <td className="p-2">{drug.route === 'As directed' ? t('As directed') : (drug.route || '-')}</td>
                                                     <td className="p-2">{drug.strength || '-'}</td>
                                                     <td className="p-2">{drug.formulation || '-'}</td>
                                                     <td className="p-2">{drug.dosage || '-'}</td>
-                                                    <td className="p-2">{drug.frequency || '-'}</td>
-                                                    <td className="p-2">{drug.duration || '-'}</td>
+                                                    <td className="p-2">{drug.frequency === 'As directed' ? t('As directed') : (drug.frequency || '-')}</td>
+                                                    <td className="p-2">{drug.duration === 'As directed' ? t('As directed') : (drug.duration || '-')}</td>
                                                     <td className="p-2">{drug.quantity}</td>
                                                     <td className="p-2 text-xs text-gray-600 max-w-[120px] truncate" title={drug.note}>{drug.note || '-'}</td>
                                                     <td className="p-2">
@@ -790,14 +821,16 @@ const ExternalPharmacy = () => {
                                     onClick={() => setShowRxModal(false)}
                                     className="bg-gray-400 text-white px-6 py-2 rounded hover:bg-gray-500"
                                 >
-                                    Cancel
+                                    {t('Cancel')}
                                 </button>
                                 <button
                                     onClick={handlePrescribeAll}
                                     disabled={tempDrugs.length === 0 || loading}
                                     className="bg-pink-600 text-white px-6 py-2 rounded hover:bg-pink-700 disabled:bg-gray-400 font-semibold flex items-center gap-2"
                                 >
-                                    {loading ? 'Processing...' : `Confirm Prescription (${tempDrugs.length})`}
+                                    {loading
+                                        ? t('Processing...')
+                                        : (language === 'fr' ? `Confirmer la prescription (${tempDrugs.length})` : `Confirm Prescription (${tempDrugs.length})`)}
                                 </button>
                             </div>
                         </div>

@@ -2,6 +2,7 @@ import { useState, useEffect, useContext } from 'react';
 import axios from 'axios';
 import { AppContext } from '../context/AppContext';
 import AuthContext from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import Layout from '../components/Layout';
 import { FaPlus, FaEdit, FaTrash, FaPills, FaSyringe, FaClock, FaWeight } from 'react-icons/fa';
 import { toast } from 'react-toastify';
@@ -9,6 +10,7 @@ import { toast } from 'react-toastify';
 const DrugMetadataManagement = () => {
     const { backendUrl } = useContext(AppContext);
     const { user } = useContext(AuthContext);
+    const { language, t } = useLanguage();
     const [activeTab, setActiveTab] = useState('route'); // route, form, dosage, frequency
     const [metadataList, setMetadataList] = useState([]);
     const [loading, setLoading] = useState(false);
@@ -33,7 +35,7 @@ const DrugMetadataManagement = () => {
             setMetadataList(data);
         } catch (error) {
             console.error(error);
-            toast.error('Error fetching data');
+            toast.error(t('Error fetching data'));
         } finally {
             setLoading(false);
         }
@@ -46,13 +48,13 @@ const DrugMetadataManagement = () => {
 
             if (editItem) {
                 await axios.put(`${backendUrl}/api/drug-metadata/${editItem._id}`, formData, config);
-                toast.success('Updated successfully');
+                toast.success(t('Updated successfully'));
             } else {
                 await axios.post(`${backendUrl}/api/drug-metadata`, {
                     ...formData,
                     type: activeTab
                 }, config);
-                toast.success('Created successfully');
+                toast.success(t('Created successfully'));
             }
 
             setShowModal(false);
@@ -61,20 +63,20 @@ const DrugMetadataManagement = () => {
             fetchMetadata();
         } catch (error) {
             console.error(error);
-            toast.error(error.response?.data?.message || 'Error saving data');
+            toast.error(error.response?.data?.message || t('Error saving data'));
         }
     };
 
     const handleDelete = async (id) => {
-        if (window.confirm('Are you sure you want to delete this item?')) {
+        if (window.confirm(t('Are you sure you want to delete this item?'))) {
             try {
                 const config = { headers: { Authorization: `Bearer ${user.token}` } };
                 await axios.delete(`${backendUrl}/api/drug-metadata/${id}`, config);
-                toast.success('Deleted successfully');
+                toast.success(t('Deleted successfully'));
                 fetchMetadata();
             } catch (error) {
                 console.error(error);
-                toast.error('Error deleting item');
+                toast.error(t('Error deleting item'));
             }
         }
     };
@@ -95,18 +97,25 @@ const DrugMetadataManagement = () => {
     };
 
     const tabs = [
-        { id: 'route', label: 'Routes', icon: <FaSyringe /> },
-        { id: 'form', label: 'Forms', icon: <FaPills /> },
-        { id: 'dosage', label: 'Dosages', icon: <FaWeight /> },
-        { id: 'frequency', label: 'Frequencies', icon: <FaClock /> },
+        { id: 'route', label: t('Routes'), icon: <FaSyringe /> },
+        { id: 'form', label: t('Forms'), icon: <FaPills /> },
+        { id: 'dosage', label: t('Dosages'), icon: <FaWeight /> },
+        { id: 'frequency', label: t('Frequencies'), icon: <FaClock /> },
     ];
+
+    const addNewLabels = {
+        route: t('Add New Route'),
+        form: t('Add New Form'),
+        dosage: t('Add New Dosage'),
+        frequency: t('Add New Frequency')
+    };
 
     if (user?.role !== 'admin' && user?.role !== 'super_admin' && user?.role !== 'pharmacist' && user?.role !== 'readonly_admin') {
         return (
             <Layout>
                 <div className="bg-red-50 border border-red-200 p-6 rounded">
-                    <h2 className="text-xl font-bold text-red-800">Access Denied</h2>
-                    <p className="text-red-600">You do not have permission to access drug metadata management.</p>
+                    <h2 className="text-xl font-bold text-red-800">{t('Access Denied')}</h2>
+                    <p className="text-red-600">{t('You do not have permission to access drug metadata management.')}</p>
                 </div>
             </Layout>
         );
@@ -118,16 +127,16 @@ const DrugMetadataManagement = () => {
                 <div>
                     <h1 className="text-3xl font-bold text-gray-800 flex items-center gap-3">
                         <FaPills className="text-green-600" />
-                        Drug Metadata Management
+                        {t('Drug Metadata Management')}
                     </h1>
-                    <p className="text-gray-600 mt-2">Manage drug routes, forms, dosages, and frequencies</p>
+                    <p className="text-gray-600 mt-2">{t('Manage drug routes, forms, dosages, and frequencies')}</p>
                 </div>
                 {user?.role !== 'readonly_admin' && (
                     <button
                         onClick={openAddModal}
                         className="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700 flex items-center gap-2"
                     >
-                        <FaPlus /> Add New {activeTab.charAt(0).toUpperCase() + activeTab.slice(1)}
+                        <FaPlus /> {addNewLabels[activeTab]}
                     </button>
                 )}
             </div>
@@ -155,20 +164,20 @@ const DrugMetadataManagement = () => {
                 <table className="w-full text-left border-collapse">
                     <thead className="bg-gray-100">
                         <tr>
-                            <th className="p-4 border-b">Value</th>
-                            <th className="p-4 border-b">Description</th>
-                            <th className="p-4 border-b">Status</th>
-                            <th className="p-4 border-b text-right">Actions</th>
+                            <th className="p-4 border-b">{t('Value')}</th>
+                            <th className="p-4 border-b">{t('Description')}</th>
+                            <th className="p-4 border-b">{t('Status')}</th>
+                            <th className="p-4 border-b text-right">{t('Actions')}</th>
                         </tr>
                     </thead>
                     <tbody>
                         {loading ? (
                             <tr>
-                                <td colSpan="4" className="p-8 text-center text-gray-500">Loading...</td>
+                                <td colSpan="4" className="p-8 text-center text-gray-500">{t('Loading...')}</td>
                             </tr>
                         ) : metadataList.length === 0 ? (
                             <tr>
-                                <td colSpan="4" className="p-8 text-center text-gray-500">No items found. Add one to get started.</td>
+                                <td colSpan="4" className="p-8 text-center text-gray-500">{t('No items found. Add one to get started.')}</td>
                             </tr>
                         ) : (
                             metadataList.map(item => (
@@ -177,7 +186,7 @@ const DrugMetadataManagement = () => {
                                     <td className="p-4 text-gray-600">{item.description || '-'}</td>
                                     <td className="p-4">
                                         <span className={`px-2 py-1 rounded text-xs ${item.isActive ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
-                                            {item.isActive ? 'Active' : 'Inactive'}
+                                            {item.isActive ? t('Active') : t('Inactive')}
                                         </span>
                                     </td>
                                     <td className="p-4 text-right space-x-2">
@@ -186,18 +195,20 @@ const DrugMetadataManagement = () => {
                                                 <button
                                                     onClick={() => openEditModal(item)}
                                                     className="text-blue-600 hover:text-blue-800"
+                                                    title={t('Edit')}
                                                 >
                                                     <FaEdit />
                                                 </button>
                                                 <button
                                                     onClick={() => handleDelete(item._id)}
                                                     className="text-red-600 hover:text-red-800"
+                                                    title={t('Delete')}
                                                 >
                                                     <FaTrash />
                                                 </button>
                                             </>
                                         ) : (
-                                            <span className="text-gray-400 text-xs font-semibold">Read Only</span>
+                                            <span className="text-gray-400 text-xs font-semibold">{t('Read Only')}</span>
                                         )}
                                     </td>
                                 </tr>
@@ -212,22 +223,28 @@ const DrugMetadataManagement = () => {
                 <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
                     <div className="bg-white p-6 rounded-lg w-96 shadow-xl">
                         <h3 className="text-xl font-bold mb-4">
-                            {editItem ? 'Edit Item' : `Add New ${activeTab}`}
+                            {editItem ? t('Edit Item') : addNewLabels[activeTab]}
                         </h3>
                         <form onSubmit={handleSubmit}>
                             <div className="mb-4">
-                                <label className="block text-gray-700 mb-2 font-semibold">Value</label>
+                                <label className="block text-gray-700 mb-2 font-semibold">{t('Value')}</label>
                                 <input
                                     type="text"
                                     className="w-full border p-2 rounded focus:ring-2 focus:ring-green-500 outline-none"
                                     value={formData.value}
                                     onChange={(e) => setFormData({ ...formData, value: e.target.value })}
-                                    placeholder={`e.g., ${activeTab === 'dosage' ? '500mg' : activeTab === 'frequency' ? 'Twice Daily' : 'Oral'}`}
+                                    placeholder={
+                                        activeTab === 'dosage'
+                                            ? t('e.g., 500mg')
+                                            : activeTab === 'frequency'
+                                                ? t('e.g., Twice Daily')
+                                                : t('e.g., Oral')
+                                    }
                                     required
                                 />
                             </div>
                             <div className="mb-4">
-                                <label className="block text-gray-700 mb-2 font-semibold">Description (Optional)</label>
+                                <label className="block text-gray-700 mb-2 font-semibold">{t('Description (Optional)')}</label>
                                 <textarea
                                     className="w-full border p-2 rounded focus:ring-2 focus:ring-green-500 outline-none"
                                     value={formData.description}
@@ -241,13 +258,13 @@ const DrugMetadataManagement = () => {
                                     onClick={() => setShowModal(false)}
                                     className="px-4 py-2 bg-gray-300 rounded hover:bg-gray-400 text-gray-800"
                                 >
-                                    Cancel
+                                    {t('Cancel')}
                                 </button>
                                 <button
                                     type="submit"
                                     className="px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700 font-semibold"
                                 >
-                                    Save
+                                    {t('Save')}
                                 </button>
                             </div>
                         </form>

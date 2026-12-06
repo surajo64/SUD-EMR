@@ -7,10 +7,44 @@ import { FaFileInvoiceDollar, FaFilter, FaDownload, FaEye, FaCheck, FaTimes, FaM
 import { toast } from 'react-toastify';
 import * as XLSX from 'xlsx';
 import LoadingOverlay from '../components/loadingOverlay';
+import { useLanguage } from '../context/LanguageContext';
 
 const ClaimsManagement = () => {
+    const { language, t } = useLanguage();
+    const dateLocale = language === 'fr' ? 'fr-FR' : 'en-GB';
     const { user } = useContext(AuthContext);
     const { backendUrl } = useContext(AppContext);
+
+    const getStatusLabel = (status) => {
+        const normalized = String(status || '').toLowerCase();
+        const map = {
+            draft: t('Draft'),
+            pending: t('Pending'),
+            submitted: t('Submitted'),
+            approved: t('Approved'),
+            rejected: t('Rejected'),
+            paid: t('Paid'),
+        };
+        return map[normalized] || status;
+    };
+
+    const getChargeTypeLabel = (chargeType) => {
+        const normalized = String(chargeType || '').toLowerCase();
+        const map = {
+            consultation: t('Consultation'),
+            drug: t('Drug'),
+            pharmacy: t('Pharmacy'),
+            lab: t('Lab'),
+            laboratory: t('Laboratory'),
+            radiology: t('Radiology'),
+            nursing: t('Nursing'),
+            procedure: t('Procedure'),
+            admission: t('Admission'),
+            service: t('Service'),
+            other: t('Other'),
+        };
+        return map[normalized] || chargeType;
+    };
     const [claims, setClaims] = useState([]);
     const [hmos, setHMOs] = useState([]);
     const [loading, setLoading] = useState(false);
@@ -87,7 +121,7 @@ const ClaimsManagement = () => {
             setClaims(data);
         } catch (error) {
             console.error(error);
-            toast.error('Error fetching claims');
+            toast.error(t('Error fetching claims'));
         } finally {
             setLoading(false);
         }
@@ -118,18 +152,18 @@ const ClaimsManagement = () => {
             setShowDetailModal(true);
         } catch (error) {
             console.error(error);
-            toast.error('Error fetching claim details');
+            toast.error(t('Error fetching claim details'));
         }
     };
 
     const handleUpdateStatus = async () => {
         if (!newStatus) {
-            toast.error('Please select a status');
+            toast.error(t('Please select a status'));
             return;
         }
 
         if (newStatus === 'rejected' && !rejectionReason) {
-            toast.error('Please provide a rejection reason');
+            toast.error(t('Please provide a rejection reason'));
             return;
         }
 
@@ -140,7 +174,7 @@ const ClaimsManagement = () => {
                 { status: newStatus, rejectionReason, notes },
                 config
             );
-            toast.success('Claim status updated successfully');
+            toast.success(t('Claim status updated successfully'));
             setShowStatusModal(false);
             setShowDetailModal(false);
             setNewStatus('');
@@ -150,7 +184,7 @@ const ClaimsManagement = () => {
             fetchSummary();
         } catch (error) {
             console.error(error);
-            toast.error('Error updating claim status');
+            toast.error(t('Error updating claim status'));
         }
     };
 
@@ -176,10 +210,10 @@ const ClaimsManagement = () => {
             link.click();
             link.remove();
 
-            toast.success('Claims exported successfully');
+            toast.success(t('Claims exported successfully'));
         } catch (error) {
             console.error(error);
-            toast.error('Error exporting claims');
+            toast.error(t('Error exporting claims'));
         }
     };
 
@@ -204,10 +238,16 @@ const ClaimsManagement = () => {
             const hmoPayable = data.claimItems.reduce((sum, item) => sum + (item.hmoPortion || 0), 0);
 
             const printWindow = window.open('', '', 'width=800,height=600');
+            if (!printWindow) {
+                toast.error(t('Browser blocked the popup. Please allow popups for this site.'));
+                return;
+            }
+            const notRecorded = t('Not Recorded');
+            const notAvailable = t('N/A');
             printWindow.document.write(`
                 <html>
                 <head>
-                    <title>Claim Statement - ${data.claimNumber}</title>
+                    <title>${language === 'fr' ? `Relevé de réclamation - ${data.claimNumber}` : `Claim Statement - ${data.claimNumber}`}</title>
                     <style>
                         body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; padding: 40px; color: #333; }
                         .header { text-align: center; margin-bottom: 20px; }
@@ -220,7 +260,7 @@ const ClaimsManagement = () => {
                         
                         .info-section { margin-bottom: 30px; }
                         .info-row { margin-bottom: 8px; font-size: 15px; }
-                        .label { font-weight: bold; width: 120px; display: inline-block; }
+                        .label { font-weight: bold; min-width: 140px; display: inline-block; }
                         
                         .summary-box { 
                             background-color: #f9f9f9; 
@@ -247,56 +287,56 @@ const ClaimsManagement = () => {
                 <body>
                     <div class="header">
                        ${systemSettings?.hospitalLogo ? `<img src="${systemSettings.hospitalLogo}" style="height: 150px; max-width: 250px; object-fit: contain; margin-bottom: 0;" />` : ''}
-                        <h1 class="hospital-name">${systemSettings?.reportHeader || systemSettings?.hospitalName || 'Not Recorded'}</h1>
-                        <p class="hospital-details">${systemSettings?.address || 'Not Recorded'}</p>
-                        <p class="hospital-details">Phone: ${systemSettings?.phone || 'Not Recorded'} | Email: ${systemSettings?.email || 'Not Recorded'}</p>
+                        <h1 class="hospital-name">${systemSettings?.reportHeader || systemSettings?.hospitalName || notRecorded}</h1>
+                        <p class="hospital-details">${systemSettings?.address || notRecorded}</p>
+                        <p class="hospital-details">${t('Phone')}: ${systemSettings?.phone || notRecorded} | ${t('Email')}: ${systemSettings?.email || notRecorded}</p>
                     </div>
 
-                    <h2 class="document-title">HMO Claim Statement</h2>
+                    <h2 class="document-title">${t('HMO Claim Statement')}</h2>
                     <div class="separator"></div>
 
                     <div class="info-section">
-                        <div class="info-row"><span class="label">Patient:</span> ${data.patient?.name || 'N/A'}</div>
-                        <div class="info-row"><span class="label">MRN:</span> ${data.patient?.mrn || 'N/A'}</div>
-                        <div class="info-row"><span class="label">Insurance No:</span> ${data.patient?.insuranceNumber || 'N/A'}</div>
-                        <div class="info-row"><span class="label">HMO:</span> ${data.hmo?.name || 'N/A'}</div>
-                        <div class="info-row"><span class="label">Claim No:</span> ${data.claimNumber}</div>
-                        <div class="info-row"><span class="label">Date:</span> ${new Date().toLocaleDateString()}</div>
+                        <div class="info-row"><span class="label">${t('Patient')}:</span> ${data.patient?.name || notAvailable}</div>
+                        <div class="info-row"><span class="label">${t('MRN')}:</span> ${data.patient?.mrn || notAvailable}</div>
+                        <div class="info-row"><span class="label">${t('Insurance No')}:</span> ${data.patient?.insuranceNumber || notAvailable}</div>
+                        <div class="info-row"><span class="label">${t('HMO')}:</span> ${data.hmo?.name || notAvailable}</div>
+                        <div class="info-row"><span class="label">${t('Claim No')}:</span> ${data.claimNumber}</div>
+                        <div class="info-row"><span class="label">${t('Date')}:</span> ${new Date().toLocaleDateString(dateLocale)}</div>
                     </div>
 
                     <div class="summary-box">
                         <div class="summary-item">
-                            <span class="summary-label">Total Billed</span>
+                            <span class="summary-label">${t('Total Billed')}</span>
                             <span class="summary-value">₦${totalBilled.toLocaleString()}</span>
                         </div>
                         <div class="summary-item">
-                            <span class="summary-label">Patient Payable</span>
+                            <span class="summary-label">${t('Patient Payable')}</span>
                             <span class="summary-value">₦${patientPayable.toLocaleString()}</span>
                         </div>
                         <div class="summary-item">
-                            <span class="summary-label">HMO Payable</span>
+                            <span class="summary-label">${t('HMO Payable')}</span>
                             <span class="summary-value">₦${hmoPayable.toLocaleString()}</span>
                         </div>
                     </div>
 
-                    <h3>Service Details</h3>
+                    <h3>${t('Service Details')}</h3>
                     <table>
                         <thead>
                             <tr>
-                                <th>Service</th>
-                                <th>Type</th>
-                                <th class="amount-col">Qty</th>
-                                <th class="amount-col">Unit Price</th>
-                                <th class="amount-col">Total</th>
-                                <th class="amount-col">Patient (10%)</th>
-                                <th class="amount-col">HMO Claim</th>
+                                <th>${t('Service')}</th>
+                                <th>${t('Type')}</th>
+                                <th class="amount-col">${t('Qty')}</th>
+                                <th class="amount-col">${t('Unit Price')}</th>
+                                <th class="amount-col">${t('Total')}</th>
+                                <th class="amount-col">${t('Patient (10%)')}</th>
+                                <th class="amount-col">${t('HMO Claim')}</th>
                             </tr>
                         </thead>
                         <tbody>
                             ${data.claimItems.map(item => `
                                 <tr>
                                     <td>${item.description}</td>
-                                    <td><span style="background-color: #dbeafe; color: #1e40af; padding: 2px 6px; border-radius: 4px; font-size: 11px;">${item.chargeType}</span></td>
+                                    <td><span style="background-color: #dbeafe; color: #1e40af; padding: 2px 6px; border-radius: 4px; font-size: 11px;">${getChargeTypeLabel(item.chargeType)}</span></td>
                                     <td class="amount-col">${item.quantity}</td>
                                     <td class="amount-col">₦${(item.unitPrice || 0).toLocaleString()}</td>
                                     <td class="amount-col" style="font-weight: 500;">₦${(item.totalAmount || 0).toLocaleString()}</td>
@@ -305,7 +345,7 @@ const ClaimsManagement = () => {
                                 </tr>
                             `).join('')}
                             <tr class="total-row" style="font-weight: bold;">
-                                <td colspan="6" class="amount-col">Total Claimable:</td>
+                                <td colspan="6" class="amount-col">${t('Total Claimable:')}</td>
                                 <td class="amount-col" style="color: #15803d; font-weight: bold;">₦${hmoPayable.toLocaleString()}</td>
                             </tr>
                         </tbody>
@@ -313,21 +353,21 @@ const ClaimsManagement = () => {
 
                     ${defaultBank ? `
                     <div style="margin-top: 30px; background: #f0f8ff; padding: 15px; border-radius: 5px;">
-                        <h4 style="margin-top: 0; margin-bottom: 10px;">Payment Details</h4>
-                        <p style="margin: 5px 0;"><strong>Bank:</strong> ${defaultBank.bankName}</p>
-                        <p style="margin: 5px 0;"><strong>Account Name:</strong> ${defaultBank.accountName}</p>
-                        <p style="margin: 5px 0;"><strong>Account Number:</strong> ${defaultBank.accountNumber}</p>
+                        <h4 style="margin-top: 0; margin-bottom: 10px;">${t('Payment Details')}</h4>
+                        <p style="margin: 5px 0;"><strong>${t('Bank')}:</strong> ${defaultBank.bankName}</p>
+                        <p style="margin: 5px 0;"><strong>${t('Account Name')}:</strong> ${defaultBank.accountName}</p>
+                        <p style="margin: 5px 0;"><strong>${t('Account Number')}:</strong> ${defaultBank.accountNumber}</p>
                     </div>
                     ` : ''}
 
                     <div class="footer">
-                        <p>Generated on ${new Date().toLocaleString()}</p>
-                        <p>This document is computer generated and valid without signature.</p>
+                        <p>${language === 'fr' ? `Généré le ${new Date().toLocaleString(dateLocale)}` : `Generated on ${new Date().toLocaleString(dateLocale)}`}</p>
+                        <p>${t('This document is computer generated and valid without signature.')}</p>
                     </div>
 
                     <div style="text-align: center; margin: 30px;">
-                        <button onclick="window.print()" style="padding: 12px 30px; background: #2d5016; color: white; border: none; border-radius: 5px; cursor: pointer;">Print</button>
-                        <button onclick="window.close()" style="padding: 12px 30px; background: #666; color: white; border: none; border-radius: 5px; cursor: pointer; margin-left: 10px;">Close</button>
+                        <button onclick="window.print()" style="padding: 12px 30px; background: #2d5016; color: white; border: none; border-radius: 5px; cursor: pointer;">${t('Print')}</button>
+                        <button onclick="window.close()" style="padding: 12px 30px; background: #666; color: white; border: none; border-radius: 5px; cursor: pointer; margin-left: 10px;">${t('Close')}</button>
                     </div>
                 </body>
                 </html>
@@ -335,14 +375,14 @@ const ClaimsManagement = () => {
             printWindow.document.close();
         } catch (error) {
             console.error(error);
-            toast.error('Error generating claim statement');
+            toast.error(t('Error generating claim statement'));
         }
     };
 
     const handlePrintBatchClaims = async () => {
         try {
             if (!selectedHMO) {
-                toast.error('Please select an HMO to print batch claims');
+                toast.error(t('Please select an HMO to print batch claims'));
                 return;
             }
 
@@ -354,18 +394,24 @@ const ClaimsManagement = () => {
             const { data } = await axios.get(`${backendUrl}/api/claims`, { ...config, params });
 
             if (data.length === 0) {
-                toast.error('No claims found for the selected HMO');
+                toast.error(t('No claims found for the selected HMO'));
                 return;
             }
 
-            const hmoName = hmos.find(h => h._id === selectedHMO)?.name || 'HMO';
+            const hmoName = hmos.find(h => h._id === selectedHMO)?.name || t('HMO');
             const grandTotal = data.reduce((sum, claim) => sum + claim.totalClaimAmount, 0);
 
             const printWindow = window.open('', '', 'width=1000,height=800');
+            if (!printWindow) {
+                toast.error(t('Browser blocked the popup. Please allow popups for this site.'));
+                return;
+            }
+            const notRecorded = t('Not Recorded');
+            const notAvailable = t('N/A');
             printWindow.document.write(`
                 <html>
                 <head>
-                    <title>Batch Claim Statement - ${hmoName}</title>
+                    <title>${language === 'fr' ? `Relevé groupé de réclamations - ${hmoName}` : `Batch Claim Statement - ${hmoName}`}</title>
                     <style>
                         body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; padding: 40px; color: #333; }
                         .header { text-align: center; margin-bottom: 20px; }
@@ -407,52 +453,52 @@ const ClaimsManagement = () => {
                 <body>
                     <div class="header">
                        ${systemSettings?.hospitalLogo ? `<img src="${systemSettings.hospitalLogo}" style="height: 150px; max-width: 250px; object-fit: contain; margin-bottom: 0;" />` : ''}
-                        <h1 class="hospital-name">${systemSettings?.reportHeader || systemSettings?.hospitalName || 'Not Recorded'}</h1>
-                        <p class="hospital-details">${systemSettings?.address || 'Not Recorded'}</p>
-                        <p class="hospital-details">Phone: ${systemSettings?.phone || 'Not Recorded'} | Email: ${systemSettings?.email || 'Not Recorded'}</p>
+                        <h1 class="hospital-name">${systemSettings?.reportHeader || systemSettings?.hospitalName || notRecorded}</h1>
+                        <p class="hospital-details">${systemSettings?.address || notRecorded}</p>
+                        <p class="hospital-details">${t('Phone')}: ${systemSettings?.phone || notRecorded} | ${t('Email')}: ${systemSettings?.email || notRecorded}</p>
                     </div>
 
-                    <h2 class="document-title">Consolidated HMO Claim Statement</h2>
+                    <h2 class="document-title">${t('Consolidated HMO Claim Statement')}</h2>
                     <div class="separator"></div>
 
                     <div style="margin-bottom: 20px;">
-                        <p><strong>HMO:</strong> ${hmoName}</p>
-                        <p><strong>Period:</strong> ${startDate || 'Any'} to ${endDate || 'Any'}</p>
+                        <p><strong>${t('HMO')}:</strong> ${hmoName}</p>
+                        <p><strong>${t('Period')}:</strong> ${language === 'fr' ? `${startDate || 'Toutes dates'} au ${endDate || 'Toutes dates'}` : `${startDate || 'Any'} to ${endDate || 'Any'}`}</p>
                     </div>
 
                     <div class="summary-box">
                         <div class="summary-item">
-                            <span class="summary-label">Total Claims</span>
+                            <span class="summary-label">${t('Total Claims')}</span>
                             <span class="summary-value">${data.length}</span>
                         </div>
                         <div class="summary-item">
-                            <span class="summary-label">Grand Total Payable</span>
+                            <span class="summary-label">${t('Grand Total Payable')}</span>
                             <span class="summary-value">₦${grandTotal.toLocaleString()}</span>
                         </div>
                     </div>
 
                     ${data.map((claim, index) => `
                         <div class="patient-section">
-                            <div class="patient-header">${index + 1}. ${claim.patient?.name || 'N/A'}</div>
-                            <div class="patient-sub">MRN: ${claim.patient?.mrn || 'N/A'} | Insurance No: ${claim.patient?.insuranceNumber || 'N/A'} | Claim #: ${claim.claimNumber}</div>
+                            <div class="patient-header">${index + 1}. ${claim.patient?.name || notAvailable}</div>
+                            <div class="patient-sub">${t('MRN')}: ${claim.patient?.mrn || notAvailable} | ${t('Insurance No')}: ${claim.patient?.insuranceNumber || notAvailable} | ${t('Claim #')}: ${claim.claimNumber}</div>
                             
                             <table>
                                 <thead>
                                     <tr>
-                                        <th>Service</th>
-                                        <th>Type</th>
-                                        <th class="amount-col">Qty</th>
-                                        <th class="amount-col">Unit Price</th>
-                                        <th class="amount-col">Total</th>
-                                        <th class="amount-col">Patient (10%)</th>
-                                        <th class="amount-col">HMO Claim</th>
+                                        <th>${t('Service')}</th>
+                                        <th>${t('Type')}</th>
+                                        <th class="amount-col">${t('Qty')}</th>
+                                        <th class="amount-col">${t('Unit Price')}</th>
+                                        <th class="amount-col">${t('Total')}</th>
+                                        <th class="amount-col">${t('Patient (10%)')}</th>
+                                        <th class="amount-col">${t('HMO Claim')}</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     ${claim.claimItems.map(item => `
                                         <tr>
                                             <td>${item.description}</td>
-                                            <td><span style="background-color: #dbeafe; color: #1e40af; padding: 2px 6px; border-radius: 4px; font-size: 11px;">${item.chargeType}</span></td>
+                                            <td><span style="background-color: #dbeafe; color: #1e40af; padding: 2px 6px; border-radius: 4px; font-size: 11px;">${getChargeTypeLabel(item.chargeType)}</span></td>
                                             <td class="amount-col">${item.quantity}</td>
                                             <td class="amount-col">₦${(item.unitPrice || 0).toLocaleString()}</td>
                                             <td class="amount-col" style="font-weight: 500;">₦${(item.totalAmount || 0).toLocaleString()}</td>
@@ -461,7 +507,7 @@ const ClaimsManagement = () => {
                                         </tr>
                                     `).join('')}
                                     <tr class="total-row">
-                                        <td colspan="6" class="amount-col">Subtotal:</td>
+                                        <td colspan="6" class="amount-col">${t('Subtotal:')}</td>
                                         <td class="amount-col" style="color: #15803d; font-weight: bold;">₦${claim.totalClaimAmount.toLocaleString()}</td>
                                     </tr>
                                 </tbody>
@@ -471,21 +517,21 @@ const ClaimsManagement = () => {
 
                     ${defaultBank ? `
                     <div style="margin-top: 30px; background: #f0f8ff; padding: 15px; border-radius: 5px;">
-                        <h4 style="margin-top: 0; margin-bottom: 10px;">Payment Details</h4>
-                        <p style="margin: 5px 0;"><strong>Bank:</strong> ${defaultBank.bankName}</p>
-                        <p style="margin: 5px 0;"><strong>Account Name:</strong> ${defaultBank.accountName}</p>
-                        <p style="margin: 5px 0;"><strong>Account Number:</strong> ${defaultBank.accountNumber}</p>
+                        <h4 style="margin-top: 0; margin-bottom: 10px;">${t('Payment Details')}</h4>
+                        <p style="margin: 5px 0;"><strong>${t('Bank')}:</strong> ${defaultBank.bankName}</p>
+                        <p style="margin: 5px 0;"><strong>${t('Account Name')}:</strong> ${defaultBank.accountName}</p>
+                        <p style="margin: 5px 0;"><strong>${t('Account Number')}:</strong> ${defaultBank.accountNumber}</p>
                     </div>
                     ` : ''}
 
                     <div class="footer">
-                        <p>Generated on ${new Date().toLocaleString()}</p>
-                        <p>This document is computer generated and valid without signature.</p>
+                        <p>${language === 'fr' ? `Généré le ${new Date().toLocaleString(dateLocale)}` : `Generated on ${new Date().toLocaleString(dateLocale)}`}</p>
+                        <p>${t('This document is computer generated and valid without signature.')}</p>
                     </div>
 
                     <div style="text-align: center; margin: 30px;">
-                        <button onclick="window.print()" style="padding: 12px 30px; background: #2d5016; color: white; border: none; border-radius: 5px; cursor: pointer;">Print</button>
-                        <button onclick="window.close()" style="padding: 12px 30px; background: #666; color: white; border: none; border-radius: 5px; cursor: pointer; margin-left: 10px;">Close</button>
+                        <button onclick="window.print()" style="padding: 12px 30px; background: #2d5016; color: white; border: none; border-radius: 5px; cursor: pointer;">${t('Print')}</button>
+                        <button onclick="window.close()" style="padding: 12px 30px; background: #666; color: white; border: none; border-radius: 5px; cursor: pointer; margin-left: 10px;">${t('Close')}</button>
                     </div>
                 </body>
                 </html>
@@ -493,7 +539,7 @@ const ClaimsManagement = () => {
             printWindow.document.close();
         } catch (error) {
             console.error(error);
-            toast.error('Error generating batch claim statement');
+            toast.error(t('Error generating batch claim statement'));
         }
     };
 
@@ -512,8 +558,8 @@ const ClaimsManagement = () => {
         return (
             <Layout>
                 <div className="bg-red-50 border border-red-200 p-6 rounded">
-                    <h2 className="text-xl font-bold text-red-800">Access Denied</h2>
-                    <p className="text-red-600">You do not have permission to access claims management.</p>
+                    <h2 className="text-xl font-bold text-red-800">{t('Access Denied')}</h2>
+                    <p className="text-red-600">{t('You do not have permission to access claims management.')}</p>
                 </div>
             </Layout>
         );
@@ -524,28 +570,28 @@ const ClaimsManagement = () => {
             {loading && <LoadingOverlay />}
             <div className="mb-6">
                 <h2 className="text-2xl font-bold text-gray-800 flex items-center gap-2">
-                    <FaFileInvoiceDollar className="text-green-600" /> HMO Claims Management
+                    <FaFileInvoiceDollar className="text-green-600" /> {t('HMO Claims Management')}
                 </h2>
-                <p className="text-gray-600 text-sm">Manage and track HMO claims for NHIA and KSCHMA patients</p>
+                <p className="text-gray-600 text-sm">{t('Manage and track HMO claims for NHIA and KSCHMA patients')}</p>
             </div>
 
             {/* Summary Cards */}
             {summary && (
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
                     <div className="bg-white p-4 rounded shadow">
-                        <p className="text-gray-600 text-sm">Total Claims</p>
+                        <p className="text-gray-600 text-sm">{t('Total Claims')}</p>
                         <p className="text-2xl font-bold text-gray-800">{summary.totalClaims}</p>
                     </div>
                     <div className="bg-white p-4 rounded shadow">
-                        <p className="text-gray-600 text-sm">Total Amount</p>
+                        <p className="text-gray-600 text-sm">{t('Total Amount')}</p>
                         <p className="text-2xl font-bold text-green-600">₦{summary.totalClaimAmount.toLocaleString()}</p>
                     </div>
                     <div className="bg-white p-4 rounded shadow">
-                        <p className="text-gray-600 text-sm">Pending</p>
+                        <p className="text-gray-600 text-sm">{t('Pending')}</p>
                         <p className="text-2xl font-bold text-yellow-600">{summary.byStatus.pending}</p>
                     </div>
                     <div className="bg-white p-4 rounded shadow">
-                        <p className="text-gray-600 text-sm">Approved</p>
+                        <p className="text-gray-600 text-sm">{t('Approved')}</p>
                         <p className="text-2xl font-bold text-green-600">{summary.byStatus.approved}</p>
                     </div>
                 </div>
@@ -555,39 +601,39 @@ const ClaimsManagement = () => {
             <div className="bg-white p-4 rounded shadow mb-6">
                 <div className="flex items-center gap-2 mb-4">
                     <FaFilter className="text-gray-600" />
-                    <h3 className="font-semibold text-gray-800">Filters</h3>
+                    <h3 className="font-semibold text-gray-800">{t('Filters')}</h3>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-6 gap-4">
                     <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">HMO</label>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">{t('HMO')}</label>
                         <select
                             value={selectedHMO}
                             onChange={(e) => setSelectedHMO(e.target.value)}
                             className="w-full border p-2 rounded"
                         >
-                            <option value="">All HMOs</option>
+                            <option value="">{t('All HMOs')}</option>
                             {hmos.map(hmo => (
                                 <option key={hmo._id} value={hmo._id}>{hmo.name}</option>
                             ))}
                         </select>
                     </div>
                     <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Status</label>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">{t('Status')}</label>
                         <select
                             value={selectedStatus}
                             onChange={(e) => setSelectedStatus(e.target.value)}
                             className="w-full border p-2 rounded"
                         >
-                            <option value="">All Status</option>
-                            <option value="pending">Pending</option>
-                            <option value="submitted">Submitted</option>
-                            <option value="approved">Approved</option>
-                            <option value="rejected">Rejected</option>
-                            <option value="paid">Paid</option>
+                            <option value="">{t('All Status')}</option>
+                            <option value="pending">{t('Pending')}</option>
+                            <option value="submitted">{t('Submitted')}</option>
+                            <option value="approved">{t('Approved')}</option>
+                            <option value="rejected">{t('Rejected')}</option>
+                            <option value="paid">{t('Paid')}</option>
                         </select>
                     </div>
                     <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Start Date</label>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">{t('Start Date')}</label>
                         <input
                             type="date"
                             value={startDate}
@@ -596,7 +642,7 @@ const ClaimsManagement = () => {
                         />
                     </div>
                     <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">End Date</label>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">{t('End Date')}</label>
                         <input
                             type="date"
                             value={endDate}
@@ -612,9 +658,9 @@ const ClaimsManagement = () => {
                                 ? 'bg-blue-600 text-white hover:bg-blue-700'
                                 : 'bg-gray-300 text-gray-500 cursor-not-allowed'
                                 }`}
-                            title={!selectedHMO ? 'Select an HMO to print batch claims' : 'Print all claims for selected HMO'}
+                            title={!selectedHMO ? t('Select an HMO to print batch claims') : t('Print all claims for selected HMO')}
                         >
-                            <FaPrint /> Print Batch
+                            <FaPrint /> {t('Print Batch')}
                         </button>
                     </div>
                     <div className="flex items-end">
@@ -622,7 +668,7 @@ const ClaimsManagement = () => {
                             onClick={handleExportToExcel}
                             className="w-full bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700 flex items-center justify-center gap-2"
                         >
-                            <FaDownload /> Export
+                            <FaDownload /> {t('Export')}
                         </button>
                     </div>
                 </div>
@@ -634,41 +680,41 @@ const ClaimsManagement = () => {
                     <table className="w-full">
                         <thead className="bg-gray-50">
                             <tr>
-                                <th className="text-left p-3 font-semibold">Claim #</th>
-                                <th className="text-left p-3 font-semibold">Patient</th>
-                                <th className="text-left p-3 font-semibold">HMO</th>
-                                <th className="text-left p-3 font-semibold">Encounter Date</th>
-                                <th className="text-left p-3 font-semibold">Amount</th>
-                                <th className="text-left p-3 font-semibold">Status</th>
-                                <th className="text-left p-3 font-semibold">Actions</th>
+                                <th className="text-left p-3 font-semibold">{t('Claim #')}</th>
+                                <th className="text-left p-3 font-semibold">{t('Patient')}</th>
+                                <th className="text-left p-3 font-semibold">{t('HMO')}</th>
+                                <th className="text-left p-3 font-semibold">{t('Encounter Date')}</th>
+                                <th className="text-left p-3 font-semibold">{t('Amount')}</th>
+                                <th className="text-left p-3 font-semibold">{t('Status')}</th>
+                                <th className="text-left p-3 font-semibold">{t('Actions')}</th>
                             </tr>
                         </thead>
                         <tbody>
                             {loading ? (
                                 <tr>
-                                    <td colSpan="7" className="p-8 text-center text-gray-500">Loading...</td>
+                                    <td colSpan="7" className="p-8 text-center text-gray-500">{t('Loading...')}</td>
                                 </tr>
                             ) : claims.length === 0 ? (
                                 <tr>
-                                    <td colSpan="7" className="p-8 text-center text-gray-500">No claims found</td>
+                                    <td colSpan="7" className="p-8 text-center text-gray-500">{t('No claims found')}</td>
                                 </tr>
                             ) : (
                                 claims.map(claim => (
                                     <tr key={claim._id} className="border-b hover:bg-gray-50">
                                         <td className="p-3 font-semibold text-blue-600">{claim.claimNumber}</td>
                                         <td className="p-3">
-                                            <p className="font-semibold">{claim.patient?.name || 'N/A'}</p>
+                                            <p className="font-semibold">{claim.patient?.name || t('N/A')}</p>
                                             <p className="text-xs text-gray-600">
-                                                {claim.patient?.mrn || 'N/A'}
-                                                {claim.patient?.insuranceNumber ? ` | Insurance No: ${claim.patient.insuranceNumber}` : ''}
+                                                {claim.patient?.mrn || t('N/A')}
+                                                {claim.patient?.insuranceNumber ? ` | ${t('Insurance No')}: ${claim.patient.insuranceNumber}` : ''}
                                             </p>
                                         </td>
                                         <td className="p-3">{claim.hmo.name}</td>
-                                        <td className="p-3">{new Date(claim.encounter.createdAt).toLocaleDateString()}</td>
+                                        <td className="p-3">{new Date(claim.encounter.createdAt).toLocaleDateString(dateLocale)}</td>
                                         <td className="p-3 font-semibold text-green-600">₦{claim.totalClaimAmount.toLocaleString()}</td>
                                         <td className="p-3">
                                             <span className={`px-2 py-1 rounded text-xs font-semibold ${getStatusBadgeClass(claim.status)}`}>
-                                                {claim.status.toUpperCase()}
+                                                {getStatusLabel(claim.status).toUpperCase()}
                                             </span>
                                         </td>
                                         <td className="p-3">
@@ -677,14 +723,14 @@ const ClaimsManagement = () => {
                                                     onClick={() => handleViewDetails(claim._id)}
                                                     className="text-blue-600 hover:text-blue-800 flex items-center gap-1 text-sm"
                                                 >
-                                                    <FaEye /> View
+                                                    <FaEye /> {t('View')}
                                                 </button>
                                                 <button
                                                     onClick={() => handlePrintClaim(claim._id)}
                                                     className="text-green-600 hover:text-green-800 flex items-center gap-1 text-sm"
-                                                    title="Print Claim Statement"
+                                                    title={t('Print Claim Statement')}
                                                 >
-                                                    <FaPrint /> Print
+                                                    <FaPrint /> {t('Print')}
                                                 </button>
                                             </div>
                                         </td>
@@ -701,7 +747,7 @@ const ClaimsManagement = () => {
                 <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 overflow-y-auto">
                     <div className="bg-white rounded-lg p-6 w-full max-w-4xl my-8 max-h-[90vh] overflow-y-auto">
                         <div className="flex justify-between items-center mb-4">
-                            <h3 className="text-xl font-bold">Claim Details - {selectedClaim.claimNumber}</h3>
+                            <h3 className="text-xl font-bold">{t('Claim Details')} - {selectedClaim.claimNumber}</h3>
                             <button onClick={() => setShowDetailModal(false)} className="text-gray-500 hover:text-gray-700">
                                 <FaTimes size={24} />
                             </button>
@@ -710,13 +756,13 @@ const ClaimsManagement = () => {
                         {/* Patient & HMO Info */}
                         <div className="grid grid-cols-2 gap-4 mb-6 bg-gray-50 p-4 rounded">
                             <div>
-                                <p className="text-sm text-gray-600">Patient</p>
-                                <p className="font-semibold">{selectedClaim.patient?.name || 'N/A'}</p>
-                                <p className="text-sm text-gray-600">MRN: {selectedClaim.patient?.mrn || 'N/A'}</p>
-                                <p className="text-sm text-gray-600">Insurance No: {selectedClaim.patient?.insuranceNumber || 'N/A'}</p>
+                                <p className="text-sm text-gray-600">{t('Patient')}</p>
+                                <p className="font-semibold">{selectedClaim.patient?.name || t('N/A')}</p>
+                                <p className="text-sm text-gray-600">{t('MRN')}: {selectedClaim.patient?.mrn || t('N/A')}</p>
+                                <p className="text-sm text-gray-600">{t('Insurance No')}: {selectedClaim.patient?.insuranceNumber || t('N/A')}</p>
                             </div>
                             <div>
-                                <p className="text-sm text-gray-600">HMO</p>
+                                <p className="text-sm text-gray-600">{t('HMO')}</p>
                                 <p className="font-semibold">{selectedClaim.hmo.name}</p>
                                 <p className="text-sm text-gray-600">{selectedClaim.hmo.code}</p>
                             </div>
@@ -724,18 +770,18 @@ const ClaimsManagement = () => {
 
                         {/* Claim Items */}
                         <div className="mb-6">
-                            <h4 className="font-semibold mb-2">Claim Items</h4>
+                            <h4 className="font-semibold mb-2">{t('Claim Items')}</h4>
                             <div className="overflow-x-auto">
                                 <table className="w-full text-sm">
                                     <thead className="bg-gray-100">
                                         <tr>
-                                            <th className="text-left p-2">Service</th>
-                                            <th className="text-left p-2">Type</th>
-                                            <th className="text-right p-2">Qty</th>
-                                            <th className="text-right p-2">Unit Price</th>
-                                            <th className="text-right p-2">Total</th>
-                                            <th className="text-right p-2">Patient (10%)</th>
-                                            <th className="text-right p-2">HMO Claim</th>
+                                            <th className="text-left p-2">{t('Service')}</th>
+                                            <th className="text-left p-2">{t('Type')}</th>
+                                            <th className="text-right p-2">{t('Qty')}</th>
+                                            <th className="text-right p-2">{t('Unit Price')}</th>
+                                            <th className="text-right p-2">{t('Total')}</th>
+                                            <th className="text-right p-2">{t('Patient (10%)')}</th>
+                                            <th className="text-right p-2">{t('HMO Claim')}</th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -744,7 +790,7 @@ const ClaimsManagement = () => {
                                                 <td className="p-2">{item.description}</td>
                                                 <td className="p-2">
                                                     <span className="px-2 py-1 bg-blue-100 text-blue-800 rounded text-xs">
-                                                        {item.chargeType}
+                                                        {getChargeTypeLabel(item.chargeType)}
                                                     </span>
                                                 </td>
                                                 <td className="p-2 text-right">{item.quantity}</td>
@@ -757,7 +803,7 @@ const ClaimsManagement = () => {
                                     </tbody>
                                     <tfoot className="bg-gray-50 font-semibold">
                                         <tr>
-                                            <td colSpan="6" className="p-2 text-right">Total Claimable:</td>
+                                            <td colSpan="6" className="p-2 text-right">{t('Total Claimable:')}</td>
                                             <td className="p-2 text-right text-green-600 text-lg">₦{selectedClaim.totalClaimAmount.toLocaleString()}</td>
                                         </tr>
                                     </tfoot>
@@ -768,25 +814,25 @@ const ClaimsManagement = () => {
                         {/* Status & Dates */}
                         <div className="grid grid-cols-2 gap-4 mb-6 bg-gray-50 p-4 rounded">
                             <div>
-                                <p className="text-sm text-gray-600">Status</p>
+                                <p className="text-sm text-gray-600">{t('Status')}</p>
                                 <span className={`px-3 py-1 rounded text-sm font-semibold ${getStatusBadgeClass(selectedClaim.status)}`}>
-                                    {selectedClaim.status.toUpperCase()}
+                                    {getStatusLabel(selectedClaim.status).toUpperCase()}
                                 </span>
                             </div>
                             <div>
-                                <p className="text-sm text-gray-600">Created</p>
-                                <p className="font-semibold">{new Date(selectedClaim.createdAt).toLocaleDateString()}</p>
+                                <p className="text-sm text-gray-600">{t('Created')}</p>
+                                <p className="font-semibold">{new Date(selectedClaim.createdAt).toLocaleDateString(dateLocale)}</p>
                             </div>
                             {selectedClaim.submittedDate && (
                                 <div>
-                                    <p className="text-sm text-gray-600">Submitted</p>
-                                    <p className="font-semibold">{new Date(selectedClaim.submittedDate).toLocaleDateString()}</p>
+                                    <p className="text-sm text-gray-600">{t('Submitted')}</p>
+                                    <p className="font-semibold">{new Date(selectedClaim.submittedDate).toLocaleDateString(dateLocale)}</p>
                                 </div>
                             )}
                             {selectedClaim.approvedDate && (
                                 <div>
-                                    <p className="text-sm text-gray-600">Approved</p>
-                                    <p className="font-semibold">{new Date(selectedClaim.approvedDate).toLocaleDateString()}</p>
+                                    <p className="text-sm text-gray-600">{t('Approved')}</p>
+                                    <p className="font-semibold">{new Date(selectedClaim.approvedDate).toLocaleDateString(dateLocale)}</p>
                                 </div>
                             )}
                         </div>
@@ -797,7 +843,7 @@ const ClaimsManagement = () => {
                                     onClick={() => setShowStatusModal(true)}
                                     className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 flex items-center gap-2"
                                 >
-                                    <FaCheck /> Update Status
+                                    <FaCheck /> {t('Update Status')}
                                 </button>
                             </div>
                         )}
@@ -809,41 +855,41 @@ const ClaimsManagement = () => {
             {showStatusModal && (
                 <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
                     <div className="bg-white rounded-lg p-6 w-full max-w-md">
-                        <h3 className="text-xl font-bold mb-4">Update Claim Status</h3>
+                        <h3 className="text-xl font-bold mb-4">{t('Update Claim Status')}</h3>
                         <div className="mb-4">
-                            <label className="block text-sm font-medium text-gray-700 mb-1">New Status</label>
+                            <label className="block text-sm font-medium text-gray-700 mb-1">{t('New Status')}</label>
                             <select
                                 value={newStatus}
                                 onChange={(e) => setNewStatus(e.target.value)}
                                 className="w-full border p-2 rounded"
                             >
-                                <option value="">Select Status</option>
-                                <option value="submitted">Submitted</option>
-                                <option value="approved">Approved</option>
-                                <option value="rejected">Rejected</option>
-                                <option value="paid">Paid</option>
+                                <option value="">{t('Select Status')}</option>
+                                <option value="submitted">{t('Submitted')}</option>
+                                <option value="approved">{t('Approved')}</option>
+                                <option value="rejected">{t('Rejected')}</option>
+                                <option value="paid">{t('Paid')}</option>
                             </select>
                         </div>
                         {newStatus === 'rejected' && (
                             <div className="mb-4">
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Rejection Reason</label>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">{t('Rejection Reason')}</label>
                                 <textarea
                                     value={rejectionReason}
                                     onChange={(e) => setRejectionReason(e.target.value)}
                                     className="w-full border p-2 rounded"
                                     rows="3"
-                                    placeholder="Enter reason for rejection"
+                                    placeholder={t('Enter reason for rejection')}
                                 />
                             </div>
                         )}
                         <div className="mb-4">
-                            <label className="block text-sm font-medium text-gray-700 mb-1">Notes (Optional)</label>
+                            <label className="block text-sm font-medium text-gray-700 mb-1">{t('Notes (Optional)')}</label>
                             <textarea
                                 value={notes}
                                 onChange={(e) => setNotes(e.target.value)}
                                 className="w-full border p-2 rounded"
                                 rows="2"
-                                placeholder="Additional notes"
+                                placeholder={t('Additional notes')}
                             />
                         </div>
                         <div className="flex gap-2">
@@ -851,7 +897,7 @@ const ClaimsManagement = () => {
                                 onClick={handleUpdateStatus}
                                 className="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700"
                             >
-                                Update
+                                {t('Update')}
                             </button>
                             <button
                                 onClick={() => {
@@ -862,7 +908,7 @@ const ClaimsManagement = () => {
                                 }}
                                 className="bg-gray-400 text-white px-4 py-2 rounded hover:bg-gray-500"
                             >
-                                Cancel
+                                {t('Cancel')}
                             </button>
                         </div>
                     </div>

@@ -14,8 +14,10 @@ import { formatAge } from '../utils/patientUtils';
 import { FaIdCard } from 'react-icons/fa';
 import PatientIDCard from '../components/PatientIDCard';
 import useHospitalSettings from '../hooks/useHospitalSettings';
+import { useLanguage } from '../context/LanguageContext';
 
 const PatientManagement = () => {
+    const { language, t } = useLanguage();
     const [loading, setLoading] = useState(false);
     const [patients, setPatients] = useState([]);
     const [filteredPatients, setFilteredPatients] = useState([]);
@@ -71,6 +73,47 @@ const PatientManagement = () => {
     const [cardPatient, setCardPatient] = useState(null);
     const { settings: hospitalSettings } = useHospitalSettings();
 
+    const formatGender = (gender) => {
+        if (!gender) return t('N/A');
+        const g = String(gender).toLowerCase();
+        if (g === 'male') return t('Male');
+        if (g === 'female') return t('Female');
+        if (g === 'other') return t('Other');
+        return gender;
+    };
+
+    const formatProvider = (provider) => {
+        if (!provider) return t('Standard');
+        const map = {
+            'Standard': t('Standard'),
+            'Retainership': t('Retainership'),
+            'Corporate Retainership': t('Corporate Retainership'),
+            'Family Retainership': t('Family Retainership'),
+            'Joud Alkhair Retainership': t('Joud Alkhair Retainership'),
+            'NHIA': t('NHIA'),
+            'KSCHMA': t('KSCHMA'),
+            'State Insurance': t('State Insurance'),
+        };
+        return map[provider] || provider;
+    };
+
+    const formatEncounterStatus = (status) => {
+        if (!status) return t('N/A');
+        const map = {
+            'registered': t('Registered'),
+            'admitted': t('Admitted'),
+            'in_nursing': t('In Nursing'),
+            'with_doctor': t('With Doctor'),
+            'in_ward': t('In Ward'),
+            'discharged': t('Discharged'),
+            'completed': t('Completed'),
+            'cancelled': t('Cancelled'),
+            'payment_pending': t('Payment Pending'),
+            'active': t('Active'),
+        };
+        return map[status] || status;
+    };
+
     const handlePrintCard = () => {
         const frontContent = document.getElementById(`patient-card-front-${cardPatient._id}`);
         const backContent = document.getElementById(`patient-card-back-${cardPatient._id}`);
@@ -78,7 +121,7 @@ const PatientManagement = () => {
         printWindow.document.write(`
             <html>
                 <head>
-                    <title>Patient ID Card - ${cardPatient.name}</title>
+                    <title>${language === 'fr' ? `Carte d’identité du patient - ${cardPatient.name}` : `Patient ID Card - ${cardPatient.name}`}</title>
                     <link rel="preconnect" href="https://fonts.googleapis.com">
                     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
                     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
@@ -248,7 +291,7 @@ const PatientManagement = () => {
             setFemaleCount(data.femaleCount || 0);
         } catch (error) {
             console.error(error);
-            toast.error('Error fetching patients');
+            toast.error(t('Error fetching patients'));
         } finally {
             setLoading(false);
         }
@@ -352,11 +395,11 @@ const PatientManagement = () => {
     const handleCreateEncounter = async () => {
         if (!encounterPatient) return;
         if (encounterPatient.isWalkIn || encounterPatient.contact === 'Walk-in' || (encounterPatient.mrn && /^WI-|^LAB-|^RAD-/.test(encounterPatient.mrn))) {
-            toast.error('Cannot create a clinical encounter for a walk-in customer.');
+            toast.error(t('Cannot create a clinical encounter for a walk-in customer.'));
             return;
         }
         if (!isANC && !waiveConsultationFee && !['External Investigation', 'External Pharmacy', 'External Lab/Radiology', 'Inpatient', 'ANC Visit'].includes(encounterType) && selectedCharges.length === 0) {
-            toast.error('Please select at least one charge, or check ANC to skip charges');
+            toast.error(t('Please select at least one charge, or check ANC to skip charges'));
             return;
         }
         try {
@@ -398,11 +441,11 @@ const PatientManagement = () => {
                 await axios.put(`${backendUrl}/api/visits/${visitResponse.data._id}`,
                     { encounterStatus: isANC || waiveConsultationFee ? 'in_nursing' : (total > 0 ? 'payment_pending' : 'in_nursing'), isANC: isANC || undefined }, config);
             }
-            toast.success('Encounter created successfully!');
+            toast.success(t('Encounter created successfully!'));
             closeEncounterModal();
         } catch (error) {
             console.error(error);
-            toast.error(error.response?.data?.message || 'Error creating encounter');
+            toast.error(error.response?.data?.message || t('Error creating encounter'));
         } finally {
             setLoading(false);
         }
@@ -418,24 +461,24 @@ const PatientManagement = () => {
             setShowEncountersModal(true);
         } catch (error) {
             console.error(error);
-            toast.error('Error fetching encounters');
+            toast.error(t('Error fetching encounters'));
         }
     };
 
     const handleDeleteEncounter = async (encounterId) => {
-        if (!window.confirm('Are you sure you want to delete this encounter? This will permanently remove all associated data (orders, charges, vitals).')) {
+        if (!window.confirm(t('Are you sure you want to delete this encounter? This will permanently remove all associated data (orders, charges, vitals).'))) {
             return;
         }
 
         try {
             const config = { headers: { Authorization: `Bearer ${user.token}` } };
             await axios.delete(`${backendUrl}/api/visits/${encounterId}`, config);
-            toast.success('Encounter deleted successfully!');
+            toast.success(t('Encounter deleted successfully!'));
             // Refresh encounters
             fetchPatientEncounters(selectedPatient._id);
         } catch (error) {
             console.error(error);
-            toast.error(error.response?.data?.message || 'Error deleting encounter');
+            toast.error(error.response?.data?.message || t('Error deleting encounter'));
         }
     };
 
@@ -446,11 +489,11 @@ const PatientManagement = () => {
                 { encounterStatus: newStatus },
                 config
             );
-            toast.success('Encounter status updated!');
+            toast.success(t('Encounter status updated!'));
             fetchPatientEncounters(selectedPatient._id);
         } catch (error) {
             console.error(error);
-            toast.error('Error updating encounter status');
+            toast.error(t('Error updating encounter status'));
         }
     };
 
@@ -459,29 +502,29 @@ const PatientManagement = () => {
         try {
             const config = { headers: { Authorization: `Bearer ${user.token}` } };
             await axios.put(`${backendUrl}/api/patients/${editPatient._id}`, editPatient, config);
-            toast.success('Patient updated successfully!');
+            toast.success(t('Patient updated successfully!'));
             setShowEditPatientModal(false);
             setEditPatient(null);
             fetchPatients();
         } catch (error) {
             console.error(error);
-            toast.error(error.response?.data?.message || 'Error updating patient');
+            toast.error(error.response?.data?.message || t('Error updating patient'));
         }
     };
 
     const handleDeletePatient = async (patientId) => {
-        if (!window.confirm('Are you sure you want to delete this patient? This will permanently remove all patient data including encounters, orders, and charges.')) {
+        if (!window.confirm(t('Are you sure you want to delete this patient? This will permanently remove all patient data including encounters, orders, and charges.'))) {
             return;
         }
 
         try {
             const config = { headers: { Authorization: `Bearer ${user.token}` } };
             await axios.delete(`${backendUrl}/api/patients/${patientId}`, config);
-            toast.success('Patient deleted successfully!');
+            toast.success(t('Patient deleted successfully!'));
             fetchPatients();
         } catch (error) {
             console.error(error);
-            toast.error(error.response?.data?.message || 'Error deleting patient');
+            toast.error(error.response?.data?.message || t('Error deleting patient'));
         }
     };
 
@@ -498,19 +541,20 @@ const PatientManagement = () => {
 
             const { data } = await axios.get(`${backendUrl}/api/patients?${params.toString()}`, config);
 
+            const dateLocale = language === 'fr' ? 'fr-FR' : 'en-GB';
             const worksheetData = data.map(patient => ({
-                'MRN': patient.mrn || 'N/A',
-                'Name': patient.name,
-                'Age': patient.age || 'N/A',
-                'Gender': patient.gender || 'N/A',
-                'Phone': patient.contact || 'N/A',
-                'Address': patient.address || 'N/A',
-                'Registration Date': new Date(patient.createdAt).toLocaleDateString()
+                [t('MRN')]: patient.mrn || t('N/A'),
+                [t('Name')]: patient.name,
+                [t('Age')]: patient.age || t('N/A'),
+                [t('Gender')]: formatGender(patient.gender),
+                [t('Phone')]: patient.contact || t('N/A'),
+                [t('Address')]: patient.address || t('N/A'),
+                [t('Registration Date')]: new Date(patient.createdAt).toLocaleDateString(dateLocale)
             }));
 
             const worksheet = XLSX.utils.json_to_sheet(worksheetData);
             const workbook = XLSX.utils.book_new();
-            XLSX.utils.book_append_sheet(workbook, worksheet, 'Patients');
+            XLSX.utils.book_append_sheet(workbook, worksheet, t('Patients'));
 
             const excelBuffer = XLSX.write(workbook, { bookType: 'xlsx', type: 'array' });
             const blob = new Blob([excelBuffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
@@ -520,10 +564,10 @@ const PatientManagement = () => {
                 : `All_Patients_${new Date().toISOString().split('T')[0]}.xlsx`;
 
             saveAs(blob, filename);
-            toast.success('Patient list exported successfully!');
+            toast.success(t('Patient list exported successfully!'));
         } catch (error) {
             console.error(error);
-            toast.error('Error exporting to Excel');
+            toast.error(t('Error exporting to Excel'));
         } finally {
             setLoading(false);
         }
@@ -533,8 +577,8 @@ const PatientManagement = () => {
         return (
             <Layout>
                 <div className="bg-red-50 border border-red-200 p-6 rounded">
-                    <h2 className="text-xl font-bold text-red-800">Access Denied</h2>
-                    <p className="text-red-600">You do not have permission to access patient management.</p>
+                    <h2 className="text-xl font-bold text-red-800">{t('Access Denied')}</h2>
+                    <p className="text-red-600">{t('You do not have permission to access patient management.')}</p>
                 </div>
             </Layout>
         );
@@ -547,21 +591,21 @@ const PatientManagement = () => {
                 {/* Header */}
                 <div className="bg-gradient-to-r from-blue-600 to-purple-600 text-white p-6 rounded-lg shadow-lg">
                     <h1 className="text-3xl font-bold mb-2 flex items-center gap-3">
-                        <FaUserInjured /> Patient Management
+                        <FaUserInjured /> {t('Patient Management')}
                     </h1>
-                    <p className="text-blue-100">Manage patients, encounters, and view patient history</p>
+                    <p className="text-blue-100">{t('Manage patients, encounters, and view patient history')}</p>
                 </div>
 
                 {/* Search and Filters */}
                 <div className="bg-white p-6 rounded-lg shadow">
-                    <h3 className="text-xl font-bold mb-4">Search & Filter Patients</h3>
+                    <h3 className="text-xl font-bold mb-4">{t('Search & Filter Patients')}</h3>
                     <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                         <div className="md:col-span-2">
                             <div className="relative">
                                 <FaSearch className="absolute left-3 top-3 text-gray-400" />
                                 <input
                                     type="text"
-                                    placeholder="Search by name, MRN, or phone..."
+                                    placeholder={t('Search by name, MRN, or phone...')}
                                     className="w-full pl-10 pr-4 py-2 border rounded-lg"
                                     value={searchTerm}
                                     onChange={(e) => setSearchTerm(e.target.value)}
@@ -569,7 +613,7 @@ const PatientManagement = () => {
                             </div>
                         </div>
                         <div>
-                            <label className="block text-sm font-semibold mb-1">From Date</label>
+                            <label className="block text-sm font-semibold mb-1">{t('From Date')}</label>
                             <input
                                 type="date"
                                 className="w-full border p-2 rounded"
@@ -578,7 +622,7 @@ const PatientManagement = () => {
                             />
                         </div>
                         <div>
-                            <label className="block text-sm font-semibold mb-1">To Date</label>
+                            <label className="block text-sm font-semibold mb-1">{t('To Date')}</label>
                             <input
                                 type="date"
                                 className="w-full border p-2 rounded"
@@ -589,7 +633,7 @@ const PatientManagement = () => {
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mt-4">
                         <div>
-                            <label className="block text-sm font-semibold mb-1">Provider Type</label>
+                            <label className="block text-sm font-semibold mb-1">{t('Provider Type')}</label>
                             <select
                                 className="w-full border p-2 rounded"
                                 value={filterProvider}
@@ -598,22 +642,22 @@ const PatientManagement = () => {
                                     setFilterHMO('');
                                 }}
                             >
-                                <option value="">All Providers</option>
-                                <option value="Standard">Standard Patient</option>
-                                <option value="Retainership">Retainership</option>
-                                <option value="NHIA">NHIA</option>
-                                <option value="KSCHMA">State Insurance</option>
+                                <option value="">{t('All Providers')}</option>
+                                <option value="Standard">{t('Standard Patient')}</option>
+                                <option value="Retainership">{t('Retainership')}</option>
+                                <option value="NHIA">{t('NHIA')}</option>
+                                <option value="KSCHMA">{t('State Insurance')}</option>
                             </select>
                         </div>
                         {(filterProvider === 'Retainership' || filterProvider === 'NHIA') && (
                             <div className="md:col-span-2">
-                                <label className="block text-sm font-semibold mb-1">HMO</label>
+                                <label className="block text-sm font-semibold mb-1">{t('HMO')}</label>
                                 <select
                                     className="w-full border p-2 rounded"
                                     value={filterHMO}
                                     onChange={(e) => setFilterHMO(e.target.value)}
                                 >
-                                    <option value="">All HMOs</option>
+                                    <option value="">{t('All HMOs')}</option>
                                     {hmos
                                         .filter(hmo => hmo.category === filterProvider)
                                         .map(hmo => (
@@ -632,14 +676,14 @@ const PatientManagement = () => {
                                 onClick={() => setShowRegisterPatientModal(true)}
                                 className="bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700 flex items-center gap-2"
                             >
-                                <FaUserInjured /> Register Patient
+                                <FaUserInjured /> {t('Register Patient')}
                             </button>
                         )}
                         <button
                             onClick={exportToExcel}
                             className="bg-green-600 text-white px-6 py-2 rounded-lg hover:bg-green-700 flex items-center gap-2"
                         >
-                            <FaDownload /> Export to Excel
+                            <FaDownload /> {t('Export to Excel')}
                         </button>
                         <button
                             onClick={() => {
@@ -651,7 +695,7 @@ const PatientManagement = () => {
                             }}
                             className="bg-gray-400 text-white px-6 py-2 rounded-lg hover:bg-gray-500"
                         >
-                            Clear Filters
+                            {t('Clear Filters')}
                         </button>
                     </div>
                 </div>
@@ -659,19 +703,19 @@ const PatientManagement = () => {
                 {/* Statistics */}
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
                     <div className="bg-white p-6 rounded-lg shadow">
-                        <p className="text-gray-600 text-sm font-semibold mb-2">Total Patients</p>
+                        <p className="text-gray-600 text-sm font-semibold mb-2">{t('Total Patients')}</p>
                         <p className="text-3xl font-bold text-blue-600">{totalPatientsCount}</p>
                     </div>
                     <div className="bg-white p-6 rounded-lg shadow">
-                        <p className="text-gray-600 text-sm font-semibold mb-2">Filtered Results</p>
+                        <p className="text-gray-600 text-sm font-semibold mb-2">{t('Filtered Results')}</p>
                         <p className="text-3xl font-bold text-green-600">{filteredPatientsCount}</p>
                     </div>
                     <div className="bg-white p-6 rounded-lg shadow">
-                        <p className="text-gray-600 text-sm font-semibold mb-2">Male Patients</p>
+                        <p className="text-gray-600 text-sm font-semibold mb-2">{t('Male Patients')}</p>
                         <p className="text-3xl font-bold text-purple-600">{maleCount}</p>
                     </div>
                     <div className="bg-white p-6 rounded-lg shadow">
-                        <p className="text-gray-600 text-sm font-semibold mb-2">Female Patients</p>
+                        <p className="text-gray-600 text-sm font-semibold mb-2">{t('Female Patients')}</p>
                         <p className="text-3xl font-bold text-pink-600">{femaleCount}</p>
                     </div>
                 </div>
@@ -681,50 +725,50 @@ const PatientManagement = () => {
                     <table className="w-full">
                         <thead className="bg-gray-100">
                             <tr>
-                                <th className="p-4 text-left">MRN</th>
-                                <th className="p-4 text-left">Name</th>
-                                <th className="p-4 text-left">Age/Gender</th>
-                                <th className="p-4 text-left">Phone</th>
-                                <th className="p-4 text-left">Provider</th>
-                                <th className="p-4 text-left">Registered</th>
-                                <th className="p-4 text-left">Actions</th>
+                                <th className="p-4 text-left">{t('MRN')}</th>
+                                <th className="p-4 text-left">{t('Name')}</th>
+                                <th className="p-4 text-left">{t('Age/Gender')}</th>
+                                <th className="p-4 text-left">{t('Phone')}</th>
+                                <th className="p-4 text-left">{t('Provider')}</th>
+                                <th className="p-4 text-left">{t('Registered')}</th>
+                                <th className="p-4 text-left">{t('Actions')}</th>
                             </tr>
                         </thead>
                         <tbody>
                             {filteredPatients
                                 .map((patient) => (
                                     <tr key={patient._id} className="border-b hover:bg-gray-50">
-                                        <td className="p-4 font-semibold text-blue-600">{patient.mrn || 'N/A'}</td>
+                                        <td className="p-4 font-semibold text-blue-600">{patient.mrn || t('N/A')}</td>
                                         <td className="p-4 font-semibold">{patient.name}</td>
                                         <td className="p-4">
-                                            {formatAge(patient.age)} / {patient.gender || 'N/A'}
+                                            {formatAge(patient.age, language)} / {formatGender(patient.gender)}
                                         </td>
-                                        <td className="p-4 text-gray-600">{patient.contact || 'N/A'}</td>
+                                        <td className="p-4 text-gray-600">{patient.contact || t('N/A')}</td>
                                         <td className="p-4">
                                             <span className={`px-2 py-1 rounded-full text-xs font-semibold ${patient.provider === 'Standard' ? 'bg-gray-100 text-gray-800' : 'bg-blue-100 text-blue-800'
                                                 }`}>
-                                                {patient.provider || 'Standard'}
+                                                {formatProvider(patient.provider)}
                                             </span>
                                             {patient.hmo && (
                                                 <div className="text-[10px] text-gray-500 mt-1 italic line-clamp-1 max-w-[120px]">
-                                                    HMO: {patient.hmo}
+                                                    {t('HMO')}: {patient.hmo}
                                                 </div>
                                             )}
                                             {patient.familyFile && (
                                                 <div className="text-[10px] text-green-600 mt-1 italic font-semibold line-clamp-1 max-w-[120px]">
-                                                    Family: {typeof patient.familyFile === 'object' ? patient.familyFile.familyName : 'Linked'}
+                                                    {t('Family')}: {typeof patient.familyFile === 'object' ? patient.familyFile.familyName : t('Linked')}
                                                 </div>
                                             )}
                                         </td>
                                         <td className="p-4 text-sm text-gray-600">
-                                            {new Date(patient.createdAt).toLocaleDateString()}
+                                            {new Date(patient.createdAt).toLocaleDateString(language === 'fr' ? 'fr-FR' : 'en-GB')}
                                         </td>
                                         <td className="p-4">
                                             <div className="flex gap-2">
                                                 <button
                                                     onClick={() => navigate(`/patient/${patient._id}`)}
                                                     className="text-blue-600 hover:text-blue-800"
-                                                    title="View Details"
+                                                    title={t('View Details')}
                                                 >
                                                     <FaEye />
                                                 </button>
@@ -735,7 +779,7 @@ const PatientManagement = () => {
                                                             fetchPatientEncounters(patient._id);
                                                         }}
                                                         className="text-purple-600 hover:text-purple-800"
-                                                        title="View Encounters"
+                                                        title={t('View Encounters')}
                                                     >
                                                         <FaHospital />
                                                     </button>
@@ -751,7 +795,7 @@ const PatientManagement = () => {
                                                             setShowEditPatientModal(true);
                                                         }}
                                                         className="text-green-600 hover:text-green-800"
-                                                        title="Edit Patient"
+                                                        title={t('Edit Patient')}
                                                     >
                                                         <FaEdit />
                                                     </button>
@@ -760,7 +804,7 @@ const PatientManagement = () => {
                                                     <button
                                                         onClick={() => handleDeletePatient(patient._id)}
                                                         className="text-red-600 hover:text-red-800"
-                                                        title="Delete Patient"
+                                                        title={t('Delete Patient')}
                                                     >
                                                         <FaTrash />
                                                     </button>
@@ -771,7 +815,7 @@ const PatientManagement = () => {
                                                         setShowCardModal(true);
                                                     }}
                                                     className="text-orange-600 hover:text-orange-800"
-                                                    title="Generate card"
+                                                    title={t('Generate card')}
                                                 >
                                                     <FaIdCard />
                                                 </button>
@@ -783,14 +827,16 @@ const PatientManagement = () => {
                     </table>
                     {filteredPatients.length === 0 && (
                         <div className="p-8 text-center text-gray-500">
-                            No patients found
+                            {t('No patients found')}
                         </div>
                     )}
                     {/* Pagination */}
                     {filteredPatientsCount > PATIENTS_PER_PAGE && (
                         <div className="flex items-center justify-between px-4 py-3 border-t bg-gray-50">
                             <p className="text-sm text-gray-600">
-                                Showing {Math.min((currentPage - 1) * PATIENTS_PER_PAGE + 1, filteredPatientsCount)}–{Math.min(currentPage * PATIENTS_PER_PAGE, filteredPatientsCount)} of {filteredPatientsCount} patients
+                                {language === 'fr'
+                                    ? `Affichage de ${Math.min((currentPage - 1) * PATIENTS_PER_PAGE + 1, filteredPatientsCount)}–${Math.min(currentPage * PATIENTS_PER_PAGE, filteredPatientsCount)} sur ${filteredPatientsCount} patients`
+                                    : `Showing ${Math.min((currentPage - 1) * PATIENTS_PER_PAGE + 1, filteredPatientsCount)}–${Math.min(currentPage * PATIENTS_PER_PAGE, filteredPatientsCount)} of ${filteredPatientsCount} patients`}
                             </p>
                             <div className="flex items-center gap-2">
                                 <button
@@ -798,7 +844,7 @@ const PatientManagement = () => {
                                     disabled={currentPage === 1}
                                     className="px-3 py-1.5 text-sm border rounded hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed"
                                 >
-                                    ← Prev
+                                    ← {t('Prev')}
                                 </button>
                                 {Array.from({ length: Math.ceil(filteredPatientsCount / PATIENTS_PER_PAGE) }, (_, i) => i + 1)
                                     .filter(page => page === 1 || page === Math.ceil(filteredPatientsCount / PATIENTS_PER_PAGE) || Math.abs(page - currentPage) <= 1)
@@ -829,7 +875,7 @@ const PatientManagement = () => {
                                     disabled={currentPage === Math.ceil(filteredPatientsCount / PATIENTS_PER_PAGE)}
                                     className="px-3 py-1.5 text-sm border rounded hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed"
                                 >
-                                    Next →
+                                    {t('Next')} →
                                 </button>
                             </div>
                         </div>
@@ -843,7 +889,7 @@ const PatientManagement = () => {
                     <div className="bg-white rounded-lg p-6 w-full max-w-4xl max-h-[90vh] overflow-y-auto">
                         <div className="flex justify-between items-center mb-4">
                             <h3 className="text-xl font-bold">
-                                Encounters for {selectedPatient.name}
+                                {language === 'fr' ? `Consultations de ${selectedPatient.name}` : `Encounters for ${selectedPatient.name}`}
                             </h3>
                             <button
                                 onClick={() => {
@@ -858,7 +904,7 @@ const PatientManagement = () => {
                         </div>
 
                         {encounters.length === 0 ? (
-                            <p className="text-center text-gray-500 py-8">No encounters found</p>
+                            <p className="text-center text-gray-500 py-8">{t('No encounters found')}</p>
                         ) : (
                             <div className="space-y-4">
                                 {encounters.map((encounter) => (
@@ -866,10 +912,10 @@ const PatientManagement = () => {
                                         <div className="flex justify-between items-start mb-3">
                                             <div>
                                                 <p className="font-semibold text-lg">
-                                                    {new Date(encounter.createdAt).toLocaleString()}
+                                                    {new Date(encounter.createdAt).toLocaleString(language === 'fr' ? 'fr-FR' : 'en-GB')}
                                                 </p>
                                                 <p className="text-sm text-gray-600">
-                                                    Created By: {encounter.doctor?.name || 'N/A'}
+                                                    {t('Created By')}: {encounter.doctor?.name || t('N/A')}
                                                 </p>
                                             </div>
                                             <div className="flex gap-2 items-center">
@@ -879,20 +925,20 @@ const PatientManagement = () => {
                                                     onChange={(e) => handleUpdateEncounterStatus(encounter._id, e.target.value)}
                                                     className="border p-1 rounded text-sm disabled:opacity-50 disabled:bg-gray-100"
                                                 >
-                                                    <option value="registered">Registered</option>
-                                                    <option value="admitted">Admitted</option>
-                                                    <option value="in_nursing">In Nursing</option>
-                                                    <option value="with_doctor">With Doctor</option>
-                                                    <option value="in_ward">In Ward</option>
-                                                    <option value="discharged">Discharged</option>
-                                                    <option value="completed">Completed</option>
-                                                    <option value="cancelled">Cancelled</option>
+                                                    <option value="registered">{t('Registered')}</option>
+                                                    <option value="admitted">{t('Admitted')}</option>
+                                                    <option value="in_nursing">{t('In Nursing')}</option>
+                                                    <option value="with_doctor">{t('With Doctor')}</option>
+                                                    <option value="in_ward">{t('In Ward')}</option>
+                                                    <option value="discharged">{t('Discharged')}</option>
+                                                    <option value="completed">{t('Completed')}</option>
+                                                    <option value="cancelled">{t('Cancelled')}</option>
                                                 </select>
                                                 {user.role === 'admin' && (
                                                     <button
                                                         onClick={() => handleDeleteEncounter(encounter._id)}
                                                         className="text-red-600 hover:text-red-800"
-                                                        title="Delete Encounter"
+                                                        title={t('Delete Encounter')}
                                                     >
                                                         <FaTrash />
                                                     </button>
@@ -903,24 +949,23 @@ const PatientManagement = () => {
                                         {encounter.ward && (
                                             <div className="bg-blue-50 p-4 rounded mb-4 border border-blue-200">
                                                 <p className="font-semibold text-blue-800">
-
-                                                    Admitted In:
+                                                    {t('Admitted In')}:
                                                 </p>
                                                 <p className="text-sm text-gray-700 ml-6">
-                                                    Ward: {typeof encounter.ward === 'object' && encounter.ward?.name ? encounter.ward.name : (typeof encounter.ward === 'string' ? `ID: ${encounter.ward}` : 'N/A')} |
-                                                    Bed: {encounter.bed || 'N/A'} |
-                                                    Admitted On: {encounter.admissionDate ? new Date(encounter.admissionDate).toLocaleString() : 'N/A'}
+                                                    {t('Ward')}: {typeof encounter.ward === 'object' && encounter.ward?.name ? encounter.ward.name : (typeof encounter.ward === 'string' ? `ID: ${encounter.ward}` : t('N/A'))} |{' '}
+                                                    {t('Bed')}: {encounter.bed || t('N/A')} |{' '}
+                                                    {t('Admitted On')}: {encounter.admissionDate ? new Date(encounter.admissionDate).toLocaleString(language === 'fr' ? 'fr-FR' : 'en-GB') : t('N/A')}
                                                 </p>
 
                                                 {/* Discharge information - show when discharged or discharge note exists */}
                                                 {(encounter.encounterStatus === 'discharged' || encounter.status === 'Discharged' || Boolean(encounter.dischargeNotes)) && (
                                                     <div className="mt-3 pt-3 border-t border-blue-200">
                                                         <p className="font-semibold text-green-800">
-                                                            Discharged On: {encounter.dischargeDate ? new Date(encounter.dischargeDate).toLocaleString() : (encounter.updatedAt ? new Date(encounter.updatedAt).toLocaleString() : 'N/A')}
+                                                            {t('Discharged On')}: {encounter.dischargeDate ? new Date(encounter.dischargeDate).toLocaleString(language === 'fr' ? 'fr-FR' : 'en-GB') : (encounter.updatedAt ? new Date(encounter.updatedAt).toLocaleString(language === 'fr' ? 'fr-FR' : 'en-GB') : t('N/A'))}
                                                         </p>
                                                         {encounter.dischargeNotes && (
                                                             <div className="mt-2 p-3 bg-white rounded border">
-                                                                <p className="text-sm font-semibold text-gray-700 mb-1">Discharge Summary:</p>
+                                                                <p className="text-sm font-semibold text-gray-700 mb-1">{t('Discharge Summary')}:</p>
                                                                 <p className="text-sm text-gray-600">{encounter.dischargeNotes}</p>
                                                             </div>
                                                         )}
@@ -932,24 +977,24 @@ const PatientManagement = () => {
 
                                         <div className="grid grid-cols-2 gap-4 text-sm">
                                             <div>
-                                                <p className="font-semibold">Status:</p>
+                                                <p className="font-semibold">{t('Status')}:</p>
                                                 <span className={`px-2 py-1 rounded text-xs ${encounter.encounterStatus === 'active' ? 'bg-green-100 text-green-800' :
                                                     encounter.encounterStatus === 'completed' ? 'bg-blue-100 text-blue-800' :
                                                         'bg-gray-100 text-gray-800'
                                                     }`}>
-                                                    {encounter.encounterStatus}
+                                                    {formatEncounterStatus(encounter.encounterStatus)}
                                                 </span>
                                             </div>
                                             <div>
-                                                <p className="font-semibold">Reason:</p>
-                                                <p className="text-gray-600">{encounter.reasonForVisit || 'N/A'}</p>
+                                                <p className="font-semibold">{t('Reason')}:</p>
+                                                <p className="text-gray-600">{encounter.reasonForVisit || t('N/A')}</p>
                                             </div>
                                         </div>
 
 
                                         {encounter.subjective && (
                                             <div className="mt-3 p-3 bg-gray-50 rounded">
-                                                <p className="font-semibold text-sm">SOAP Notes:</p>
+                                                <p className="font-semibold text-sm">{t('SOAP Notes')}:</p>
                                                 <p className="text-sm text-gray-700 mt-1">
                                                     <strong>S:</strong> {encounter.subjective}
                                                 </p>
@@ -983,7 +1028,7 @@ const PatientManagement = () => {
                 <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
                     <div className="bg-white rounded-lg p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto">
                         <div className="flex justify-between items-center mb-4">
-                            <h3 className="text-xl font-bold">Edit Patient</h3>
+                            <h3 className="text-xl font-bold">{t('Edit Patient')}</h3>
                             <button
                                 onClick={() => {
                                     setShowEditPatientModal(false);
@@ -1007,23 +1052,23 @@ const PatientManagement = () => {
                                         className="w-5 h-5 text-blue-600"
                                     />
                                     <label htmlFor="editIsFamilyMember" className="font-bold text-blue-800 cursor-pointer flex items-center gap-2">
-                                        Belong to Family File?
+                                        {t('Belong to Family File?')}
                                     </label>
                                 </div>
 
                                 {editPatient.isFamilyMember && (
                                     <div className="grid grid-cols-1 md:grid-cols-4 gap-2 items-end">
                                         <div className="md:col-span-3">
-                                            <label className="block text-sm font-semibold text-blue-700 mb-1">Select Family File *</label>
+                                            <label className="block text-sm font-semibold text-blue-700 mb-1">{t('Select Family File')} *</label>
                                             <select
                                                 required={editPatient.isFamilyMember}
                                                 value={editPatient.familyFileId}
                                                 onChange={(e) => setEditPatient({ ...editPatient, familyFileId: e.target.value })}
                                                 className="w-full border p-2 rounded bg-white shadow-sm focus:ring-2 focus:ring-blue-500"
                                             >
-                                                <option value="">-- Choose Family --</option>
+                                                <option value="">{t('-- Choose Family --')}</option>
                                                 {familyFiles.length === 0 ? (
-                                                    <option disabled>No families found</option>
+                                                    <option disabled>{t('No families found')}</option>
                                                 ) : (
                                                     familyFiles.map(file => (
                                                         <option key={file._id} value={file._id} disabled={file.type === 'Family of 5' && file.memberCount >= 5 && (typeof editPatient.familyFile === 'object' ? editPatient.familyFile?._id : editPatient.familyFile) !== file._id}>
@@ -1037,9 +1082,9 @@ const PatientManagement = () => {
                                             type="button"
                                             onClick={fetchFamilyFiles}
                                             className="bg-blue-600 text-white p-2 rounded hover:bg-blue-700 text-sm h-[42px] flex items-center justify-center"
-                                            title="Refresh List"
+                                            title={t('Refresh List')}
                                         >
-                                            ↻ Refresh
+                                            ↻ {t('Refresh')}
                                         </button>
                                     </div>
                                 )}
@@ -1047,7 +1092,7 @@ const PatientManagement = () => {
 
                             <div className="grid grid-cols-2 gap-4">
                                 <div>
-                                    <label className="block text-sm font-semibold mb-1">Name</label>
+                                    <label className="block text-sm font-semibold mb-1">{t('Name')}</label>
                                     <input
                                         type="text"
                                         className="w-full border p-2 rounded"
@@ -1058,7 +1103,7 @@ const PatientManagement = () => {
                                     />
                                 </div>
                                 <div>
-                                    <label className="block text-sm font-semibold mb-1">MRN</label>
+                                    <label className="block text-sm font-semibold mb-1">{t('MRN')}</label>
                                     <input
                                         type="text"
                                         className="w-full border p-2 rounded"
@@ -1068,7 +1113,7 @@ const PatientManagement = () => {
                                     />
                                 </div>
                                 <div>
-                                    <label className="block text-sm font-semibold mb-1">Date of Birth</label>
+                                    <label className="block text-sm font-semibold mb-1">{t('Date of Birth')}</label>
                                     <input
                                         type="date"
                                         name="dateOfBirth"
@@ -1080,10 +1125,10 @@ const PatientManagement = () => {
                                 </div>
                                 <div>
                                     <label className="block text-sm font-semibold mb-1">
-                                        Age *
+                                        {t('Age')} *
                                         {editPatient.age && (
                                             <span className="ml-2 text-[10px] text-blue-600 italic">
-                                                {formatAge(editPatient.age)}
+                                                {formatAge(editPatient.age, language)}
                                             </span>
                                         )}
                                     </label>
@@ -1099,21 +1144,21 @@ const PatientManagement = () => {
                                     />
                                 </div>
                                 <div>
-                                    <label className="block text-sm font-semibold mb-1">Gender</label>
+                                    <label className="block text-sm font-semibold mb-1">{t('Gender')}</label>
                                     <select
                                         className="w-full border p-2 rounded"
                                         name="gender"
                                         value={editPatient.gender || ''}
                                         onChange={handleEditChange}
                                     >
-                                        <option value="">Select</option>
-                                        <option value="male">Male</option>
-                                        <option value="female">Female</option>
-                                        <option value="other">Other</option>
+                                        <option value="">{t('Select')}</option>
+                                        <option value="male">{t('Male')}</option>
+                                        <option value="female">{t('Female')}</option>
+                                        <option value="other">{t('Other')}</option>
                                     </select>
                                 </div>
                                 <div>
-                                    <label className="block text-sm font-semibold mb-1">Phone</label>
+                                    <label className="block text-sm font-semibold mb-1">{t('Phone')}</label>
                                     <input
                                         type="text"
                                         name="contact"
@@ -1124,7 +1169,7 @@ const PatientManagement = () => {
                                 </div>
                             </div>
                             <div>
-                                <label className="block text-sm font-semibold mb-1">Address *</label>
+                                <label className="block text-sm font-semibold mb-1">{t('Address')} *</label>
                                 <textarea
                                     className="w-full border p-2 rounded"
                                     rows="2"
@@ -1137,22 +1182,22 @@ const PatientManagement = () => {
 
                             {/* Provider & Insurance Section */}
                             <div className="border-t pt-4">
-                                <h4 className="font-semibold text-gray-700 mb-3">Provider Information</h4>
+                                <h4 className="font-semibold text-gray-700 mb-3">{t('Provider Information')}</h4>
                                 <div className="grid grid-cols-2 gap-4">
                                     <div>
-                                        <label className="block text-sm font-semibold mb-1">Provider</label>
+                                        <label className="block text-sm font-semibold mb-1">{t('Provider')}</label>
                                         <select
                                             className="w-full border p-2 rounded"
                                             name="provider"
                                             value={editPatient.provider || 'Standard'}
                                             onChange={handleEditChange}
                                         >
-                                            <option value="Standard">Standard</option>
-                                            <option value="Corporate Retainership">Corporate Retainership</option>
-                                            <option value="Family Retainership">Family Retainership</option>
-                                            <option value="Joud Alkhair Retainership">Joud Alkhair Retainership</option>
-                                            <option value="NHIA">NHIA</option>
-                                            <option value="KSCHMA">KSCHMA</option>
+                                            <option value="Standard">{t('Standard')}</option>
+                                            <option value="Corporate Retainership">{t('Corporate Retainership')}</option>
+                                            <option value="Family Retainership">{t('Family Retainership')}</option>
+                                            <option value="Joud Alkhair Retainership">{t('Joud Alkhair Retainership')}</option>
+                                            <option value="NHIA">{t('NHIA')}</option>
+                                            <option value="KSCHMA">{t('KSCHMA')}</option>
                                         </select>
                                     </div>
  
@@ -1160,7 +1205,7 @@ const PatientManagement = () => {
                                     {(['Retainership', 'Corporate Retainership', 'Family Retainership', 'Joud Alkhair Retainership', 'NHIA', 'KSCHMA'].includes(editPatient.provider)) && (
                                         <div>
                                             <label className="block text-sm font-semibold mb-1">
-                                                HMO <span className="text-red-500">*</span>
+                                                {t('HMO')} <span className="text-red-500">*</span>
                                             </label>
                                             <select
                                                 className="w-full border p-2 rounded"
@@ -1169,7 +1214,7 @@ const PatientManagement = () => {
                                                 onChange={handleEditChange}
                                                 required={['Retainership', 'Corporate Retainership', 'Family Retainership', 'Joud Alkhair Retainership', 'NHIA', 'KSCHMA'].includes(editPatient.provider)}
                                             >
-                                                <option value="">Select HMO *</option>
+                                                <option value="">{t('Select HMO')} *</option>
                                                 {hmos
                                                     .filter(hmo => {
                                                         // Strict filtering based on category for NHIA and Retainership
@@ -1205,7 +1250,7 @@ const PatientManagement = () => {
 
                                     {(editPatient.provider === 'NHIA' || editPatient.provider === 'KSCHMA') && (
                                         <div>
-                                            <label className="block text-sm font-semibold mb-1">Insurance Number <span className="text-red-500">*</span></label>
+                                            <label className="block text-sm font-semibold mb-1">{t('Insurance Number')} <span className="text-red-500">*</span></label>
                                             <input
                                                 type="text"
                                                 className="w-full border p-2 rounded"
@@ -1221,10 +1266,10 @@ const PatientManagement = () => {
 
                             {/* Emergency Contact Section */}
                             <div className="border-t pt-4">
-                                <h4 className="font-semibold text-gray-700 mb-3">Emergency Contact</h4>
+                                <h4 className="font-semibold text-gray-700 mb-3">{t('Emergency Contact')}</h4>
                                 <div className="grid grid-cols-2 gap-4">
                                     <div>
-                                        <label className="block text-sm font-semibold mb-1">Contact Name</label>
+                                        <label className="block text-sm font-semibold mb-1">{t('Contact Name')}</label>
                                         <input
                                             type="text"
                                             className="w-full border p-2 rounded"
@@ -1234,7 +1279,7 @@ const PatientManagement = () => {
                                         />
                                     </div>
                                     <div>
-                                        <label className="block text-sm font-semibold mb-1">Contact Phone</label>
+                                        <label className="block text-sm font-semibold mb-1">{t('Contact Phone')}</label>
                                         <input
                                             type="text"
                                             className="w-full border p-2 rounded"
@@ -1250,7 +1295,7 @@ const PatientManagement = () => {
                                     type="submit"
                                     className="flex-1 bg-blue-600 text-white py-2 rounded hover:bg-blue-700"
                                 >
-                                    Update Patient
+                                    {t('Update Patient')}
                                 </button>
                                 <button
                                     type="button"
@@ -1260,7 +1305,7 @@ const PatientManagement = () => {
                                     }}
                                     className="flex-1 bg-gray-400 text-white py-2 rounded hover:bg-gray-500"
                                 >
-                                    Cancel
+                                    {t('Cancel')}
                                 </button>
                             </div>
                         </form>
@@ -1287,7 +1332,7 @@ const PatientManagement = () => {
                         {/* Header */}
                         <div className="bg-blue-600 text-white p-4 rounded-t-lg flex justify-between items-center sticky top-0">
                             <h3 className="text-xl font-bold flex items-center gap-2">
-                                <FaCalendarCheck /> Create Encounter
+                                <FaCalendarCheck /> {t('Create Encounter')}
                             </h3>
                             <button onClick={closeEncounterModal} className="text-white hover:text-gray-200">
                                 <FaTimes size={24} />
@@ -1297,23 +1342,23 @@ const PatientManagement = () => {
                         <div className="p-6">
                             {/* Patient Info */}
                             <div className="bg-gray-50 p-4 rounded mb-6">
-                                <h4 className="font-bold text-lg mb-2">Patient Information</h4>
+                                <h4 className="font-bold text-lg mb-2">{t('Patient Information')}</h4>
                                 <div className="grid grid-cols-2 gap-4">
                                     <div>
-                                        <p className="text-sm text-gray-600">Name</p>
+                                        <p className="text-sm text-gray-600">{t('Name')}</p>
                                         <p className="font-semibold">{encounterPatient.name}</p>
                                     </div>
                                     <div>
-                                        <p className="text-sm text-gray-600">MRN</p>
+                                        <p className="text-sm text-gray-600">{t('MRN')}</p>
                                         <p className="font-semibold">{encounterPatient.mrn}</p>
                                     </div>
                                     <div>
-                                        <p className="text-sm text-gray-600">Age</p>
-                                        <p className="font-semibold">{formatAge(encounterPatient.age)}</p>
+                                        <p className="text-sm text-gray-600">{t('Age')}</p>
+                                        <p className="font-semibold">{formatAge(encounterPatient.age, language)}</p>
                                     </div>
                                     <div>
-                                        <p className="text-sm text-gray-600">Gender</p>
-                                        <p className="font-semibold capitalize">{encounterPatient.gender}</p>
+                                        <p className="text-sm text-gray-600">{t('Gender')}</p>
+                                        <p className="font-semibold capitalize">{formatGender(encounterPatient.gender)}</p>
                                     </div>
                                 </div>
                             </div>
@@ -1321,34 +1366,34 @@ const PatientManagement = () => {
                             {/* Encounter Type */}
                             <div className="mb-6">
                                 <label className="block text-gray-700 font-semibold mb-2">
-                                    Encounter Type <span className="text-red-500">*</span>
+                                    {t('Encounter Type')} <span className="text-red-500">*</span>
                                 </label>
                                 <select
                                     className="w-full border p-2 rounded"
                                     value={encounterType}
                                     onChange={(e) => setEncounterType(e.target.value)}
                                 >
-                                    <option value="Outpatient">Outpatient</option>
-                                    <option value="Inpatient">Inpatient</option>
-                                    <option value="Emergency">Emergency</option>
-                                    <option value="Follow-up">Follow-up</option>
-                                    <option value="ANC Visit">🤰 ANC Visit</option>
-                                    <option value="Ophthalmology Visit">👁️ Ophthalmology Visit</option>
-                                    <option value="External Lab/Radiology">External Lab/Radiology</option>
-                                    <option value="External Pharmacy">External Pharmacy</option>
-                                    <option value="Consultation">Consultation</option>
+                                    <option value="Outpatient">{t('Outpatient')}</option>
+                                    <option value="Inpatient">{t('Inpatient')}</option>
+                                    <option value="Emergency">{t('Emergency')}</option>
+                                    <option value="Follow-up">{t('Follow-up')}</option>
+                                    <option value="ANC Visit">🤰 {t('ANC Visit')}</option>
+                                    <option value="Ophthalmology Visit">👁️ {t('Ophthalmology Visit')}</option>
+                                    <option value="External Lab/Radiology">{t('External Lab/Radiology')}</option>
+                                    <option value="External Pharmacy">{t('External Pharmacy')}</option>
+                                    <option value="Consultation">{t('Consultation')}</option>
                                 </select>
                             </div>
 
                             {/* Clinic */}
                             <div className="mb-6">
-                                <label className="block text-gray-700 font-semibold mb-2">Clinic (Optional)</label>
+                                <label className="block text-gray-700 font-semibold mb-2">{t('Clinic (Optional)')}</label>
                                 <select
                                     className="w-full border p-2 rounded"
                                     value={selectedClinic}
                                     onChange={(e) => setSelectedClinic(e.target.value)}
                                 >
-                                    <option value="">-- No Clinic --</option>
+                                    <option value="">{t('-- No Clinic --')}</option>
                                     {clinics.map(clinic => (
                                         <option key={clinic._id} value={clinic._id}>
                                             {clinic.name} ({clinic.department})
@@ -1359,11 +1404,11 @@ const PatientManagement = () => {
 
                             {/* Reason for Visit */}
                             <div className="mb-6">
-                                <label className="block text-gray-700 font-semibold mb-2">Reason for Visit</label>
+                                <label className="block text-gray-700 font-semibold mb-2">{t('Reason for Visit')}</label>
                                 <textarea
                                     className="w-full border p-2 rounded"
                                     rows="3"
-                                    placeholder="Enter reason for visit..."
+                                    placeholder={t('Enter reason for visit...')}
                                     value={reasonForVisit}
                                     onChange={(e) => setReasonForVisit(e.target.value)}
                                 />
@@ -1384,8 +1429,8 @@ const PatientManagement = () => {
                                         className="w-5 h-5 accent-pink-600 flex-shrink-0"
                                     />
                                     <div>
-                                        <p className="font-bold text-pink-700 text-sm">🤰 Antenatal Care (ANC) Follow-Up</p>
-                                        <p className="text-[10px] text-pink-500 mt-0.5">Check for ANC patients — no charges now.</p>
+                                        <p className="font-bold text-pink-700 text-sm">🤰 {t('Antenatal Care (ANC) Follow-Up')}</p>
+                                        <p className="text-[10px] text-pink-500 mt-0.5">{t('Check for ANC patients — no charges now.')}</p>
                                     </div>
                                 </label>
 
@@ -1399,8 +1444,8 @@ const PatientManagement = () => {
                                         className="w-5 h-5 accent-green-600 flex-shrink-0"
                                     />
                                     <div>
-                                        <p className="font-bold text-green-700 text-sm">💸 Waive Consultation Fee</p>
-                                        <p className="text-[10px] text-green-500 mt-0.5">Allow consultation without payment.</p>
+                                        <p className="font-bold text-green-700 text-sm">💸 {t('Waive Consultation Fee')}</p>
+                                        <p className="text-[10px] text-green-500 mt-0.5">{t('Allow consultation without payment.')}</p>
                                     </div>
                                 </label>
                             </div>
@@ -1422,15 +1467,15 @@ const PatientManagement = () => {
                                         className="w-5 h-5 accent-blue-600"
                                     />
                                     <div>
-                                        <p className="font-bold text-blue-800 text-sm">🏥 Need Speciality Clinic Restriction?</p>
-                                        <p className="text-xs text-blue-600 mt-0.5">Restrict search and visibility of this patient to doctors within a specific clinic.</p>
+                                        <p className="font-bold text-blue-800 text-sm">🏥 {t('Need Speciality Clinic Restriction?')}</p>
+                                        <p className="text-xs text-blue-600 mt-0.5">{t('Restrict search and visibility of this patient to doctors within a specific clinic.')}</p>
                                     </div>
                                 </label>
 
                                 {needSpeciality && (
                                     <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
                                         <div>
-                                            <label className="block text-sm font-semibold mb-1 text-blue-900">Select Speciality Clinic</label>
+                                            <label className="block text-sm font-semibold mb-1 text-blue-900">{t('Select Speciality Clinic')}</label>
                                             <select
                                                 className="w-full border p-2 rounded bg-white"
                                                 value={selectedSpecialityClinic}
@@ -1440,7 +1485,7 @@ const PatientManagement = () => {
                                                     setSelectedSpecificDoctor('');
                                                 }}
                                             >
-                                                <option value="">-- Select Speciality Clinic --</option>
+                                                <option value="">{t('-- Select Speciality Clinic --')}</option>
                                                 {specialityClinics.map(sc => (
                                                     <option key={sc._id} value={sc._id}>
                                                         {sc.name} ({sc.department})
@@ -1462,8 +1507,8 @@ const PatientManagement = () => {
                                                         className="w-4 h-4 accent-indigo-600"
                                                     />
                                                     <div>
-                                                        <p className="font-semibold text-indigo-900 text-xs">Need Specific Doctor?</p>
-                                                        <p className="text-[10px] text-indigo-600">Restrict access to a single doctor.</p>
+                                                        <p className="font-semibold text-indigo-900 text-xs">{t('Need Specific Doctor?')}</p>
+                                                        <p className="text-[10px] text-indigo-600">{t('Restrict access to a single doctor.')}</p>
                                                     </div>
                                                 </label>
                                             </div>
@@ -1471,13 +1516,13 @@ const PatientManagement = () => {
 
                                         {needSpecificDoctor && selectedSpecialityClinic && (
                                             <div className="md:col-span-2">
-                                                <label className="block text-sm font-semibold mb-1 text-indigo-900">Select Specific Doctor</label>
+                                                <label className="block text-sm font-semibold mb-1 text-indigo-900">{t('Select Specific Doctor')}</label>
                                                 <select
                                                     className="w-full border p-2 rounded bg-white"
                                                     value={selectedSpecificDoctor}
                                                     onChange={(e) => setSelectedSpecificDoctor(e.target.value)}
                                                 >
-                                                    <option value="">-- Select Doctor --</option>
+                                                    <option value="">{t('-- Select Doctor --')}</option>
                                                     {doctors
                                                         .filter(doc => (doc.assignedSpecialityClinic?._id || doc.assignedSpecialityClinic) === selectedSpecialityClinic)
                                                         .map(doc => (
@@ -1497,33 +1542,33 @@ const PatientManagement = () => {
                             {encounterType === 'Inpatient' && (
                                 <div className="bg-blue-50 p-4 rounded mb-6 border border-blue-200">
                                     <h4 className="font-bold text-blue-800 mb-3 flex items-center gap-2">
-                                        <FaBed /> Inpatient Admission
+                                        <FaBed /> {t('Inpatient Admission')}
                                     </h4>
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                         <div>
-                                            <label className="block text-sm font-semibold mb-1">Select Ward</label>
+                                            <label className="block text-sm font-semibold mb-1">{t('Select Ward')}</label>
                                             <select
                                                 className="w-full border p-2 rounded"
                                                 value={selectedWard}
                                                 onChange={(e) => { setSelectedWard(e.target.value); setSelectedBed(''); }}
                                             >
-                                                <option value="">-- Select Ward --</option>
+                                                <option value="">{t('-- Select Ward --')}</option>
                                                 {wards.map(ward => (
                                                     <option key={ward._id} value={ward._id}>
-                                                        {ward.name} ({ward.type}) - ₦{ward.dailyRate}/day
+                                                        {ward.name} ({ward.type}) - ₦{ward.dailyRate}/{t('day')}
                                                     </option>
                                                 ))}
                                             </select>
                                         </div>
                                         <div>
-                                            <label className="block text-sm font-semibold mb-1">Select Bed</label>
+                                            <label className="block text-sm font-semibold mb-1">{t('Select Bed')}</label>
                                             <select
                                                 className="w-full border p-2 rounded"
                                                 value={selectedBed}
                                                 onChange={(e) => setSelectedBed(e.target.value)}
                                                 disabled={!selectedWard}
                                             >
-                                                <option value="">-- Select Bed --</option>
+                                                <option value="">{t('-- Select Bed --')}</option>
                                                 {availableBeds.map(bed => (
                                                     <option key={bed._id} value={bed.number}>
                                                         {bed.number}
@@ -1539,10 +1584,10 @@ const PatientManagement = () => {
                             {!isANC && !['External Investigation', 'External Pharmacy', 'External Lab/Radiology', 'Inpatient', 'ANC Visit'].includes(encounterType) && (
                                 <div className="mb-6">
                                     <label className="block text-gray-700 font-semibold mb-2">
-                                        Consultation Charges <span className="text-red-500">*</span>
+                                        {t('Consultation Charges')} <span className="text-red-500">*</span>
                                     </label>
                                     {charges.length === 0 ? (
-                                        <p className="text-gray-500 text-sm">No consultation charges available</p>
+                                        <p className="text-gray-500 text-sm">{t('No consultation charges available')}</p>
                                     ) : (
                                         <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                                             {charges.map(charge => {
@@ -1558,7 +1603,7 @@ const PatientManagement = () => {
                                                         />
                                                         <span className="flex-1">{charge.name}</span>
                                                         <span className="font-semibold text-green-600">
-                                                            {patientFee === 0 ? 'Waived (₦0)' : `₦${patientFee?.toLocaleString()}`}
+                                                            {patientFee === 0 ? `${t('Waived')} (₦0)` : `₦${patientFee?.toLocaleString()}`}
                                                         </span>
                                                     </label>
                                                 );
@@ -1567,7 +1612,7 @@ const PatientManagement = () => {
                                     )}
                                     {selectedCharges.length > 0 && (
                                         <p className="mt-2 text-right font-bold text-blue-700">
-                                            Total: ₦{charges.filter(c => selectedCharges.includes(c._id)).reduce((s, c) => {
+                                            {t('Total')}: ₦{charges.filter(c => selectedCharges.includes(c._id)).reduce((s, c) => {
                                                 if (waiveConsultationFee && c.type === 'consultation') return s;
                                                 return s + c.basePrice;
                                             }, 0).toLocaleString()}
@@ -1589,11 +1634,11 @@ const PatientManagement = () => {
                                                 <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
                                                 <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                                             </svg>
-                                            Creating...
+                                            {t('Creating...')}
                                         </>
                                     ) : (
                                         <>
-                                            <FaCalendarCheck /> {isANC ? '🤰 Create ANC Encounter' : 'Create Encounter'}
+                                            <FaCalendarCheck /> {isANC ? `🤰 ${t('Create ANC Encounter')}` : t('Create Encounter')}
                                         </>
                                     )}
                                 </button>
@@ -1601,7 +1646,7 @@ const PatientManagement = () => {
                                     onClick={closeEncounterModal}
                                     className="flex-1 bg-gray-400 text-white py-2 rounded hover:bg-gray-500"
                                 >
-                                    Cancel
+                                    {t('Cancel')}
                                 </button>
                             </div>
                         </div>
@@ -1614,7 +1659,7 @@ const PatientManagement = () => {
                     <div className="bg-white rounded-xl shadow-2xl overflow-hidden max-w-md w-full relative">
                         <div className="bg-gradient-to-r from-orange-500 to-red-600 p-4 flex justify-between items-center text-white">
                             <h3 className="text-xl font-bold flex items-center gap-2">
-                                <FaIdCard /> Patient ID Card
+                                <FaIdCard /> {t('Patient ID Card')}
                             </h3>
                             <button
                                 onClick={() => {
@@ -1630,13 +1675,13 @@ const PatientManagement = () => {
                         <div className="p-10 flex flex-col items-center justify-center bg-gray-50 max-h-[85vh] overflow-y-auto w-full pb-16">
                             <div className="flex flex-col gap-10 items-center w-full mt-10">
                                 <div className="w-full flex flex-col items-center">
-                                    <p className="text-center text-[10px] font-black text-gray-400 uppercase tracking-widest mb-2 px-3 py-1 bg-gray-200 rounded-full">Front View</p>
+                                    <p className="text-center text-[10px] font-black text-gray-400 uppercase tracking-widest mb-2 px-3 py-1 bg-gray-200 rounded-full">{t('Front View')}</p>
                                     <div className="bg-white p-2 rounded-xl shadow-lg transform hover:scale-[1.02] transition-transform duration-300">
                                         <PatientIDCard patient={cardPatient} settings={hospitalSettings} side="front" />
                                     </div>
                                 </div>
                                 <div className="w-full flex flex-col items-center mt-4">
-                                    <p className="text-center text-[10px] font-black text-gray-400 uppercase tracking-widest mb-2 px-3 py-1 bg-gray-200 rounded-full">Back View</p>
+                                    <p className="text-center text-[10px] font-black text-gray-400 uppercase tracking-widest mb-2 px-3 py-1 bg-gray-200 rounded-full">{t('Back View')}</p>
                                     <div className="bg-white p-2 rounded-xl shadow-lg transform hover:scale-[1.02] transition-transform duration-300">
                                         <PatientIDCard patient={cardPatient} settings={hospitalSettings} side="back" />
                                     </div>
@@ -1648,7 +1693,7 @@ const PatientManagement = () => {
                                     onClick={handlePrintCard}
                                     className="flex-1 bg-green-600 text-white font-bold py-3 rounded-lg hover:bg-green-700 transition flex items-center justify-center gap-2"
                                 >
-                                    <FaDownload /> Print ID Card
+                                    <FaDownload /> {t('Print ID Card')}
                                 </button>
                                 <button
                                     onClick={() => {
@@ -1657,11 +1702,11 @@ const PatientManagement = () => {
                                     }}
                                     className="flex-1 bg-gray-200 text-gray-800 font-bold py-3 rounded-lg hover:bg-gray-300 transition"
                                 >
-                                    Close
+                                    {t('Close')}
                                 </button>
                             </div>
                             <p className="mt-4 text-xs text-gray-500 text-center">
-                                Tip: For best results, print on high-quality PVC cards or heavy cardstock.
+                                {t('Tip: For best results, print on high-quality PVC cards or heavy cardstock.')}
                             </p>
                         </div>
                     </div>

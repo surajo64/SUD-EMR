@@ -8,8 +8,10 @@ import { formatAge } from '../utils/patientUtils';
 import { FaIdCard, FaDownload, FaCheckCircle } from 'react-icons/fa';
 import PatientIDCard from './PatientIDCard';
 import useHospitalSettings from '../hooks/useHospitalSettings';
+import { useLanguage } from '../context/LanguageContext';
 
 const RegisterPatientModal = ({ isOpen, onClose, onSuccess, userToken }) => {
+    const { language, t } = useLanguage();
     const { settings: hospitalSettings } = useHospitalSettings();
     const [registeredPatient, setRegisteredPatient] = useState(null);
     const [formData, setFormData] = useState({
@@ -117,7 +119,7 @@ const RegisterPatientModal = ({ isOpen, onClose, onSuccess, userToken }) => {
         printWindow.document.write(`
             <html>
                 <head>
-                    <title>Patient ID Card - ${registeredPatient.name}</title>
+                    <title>${language === 'fr' ? `Carte d’identité du patient - ${registeredPatient.name}` : `Patient ID Card - ${registeredPatient.name}`}</title>
                     <link rel="preconnect" href="https://fonts.googleapis.com">
                     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
                     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
@@ -207,7 +209,7 @@ const RegisterPatientModal = ({ isOpen, onClose, onSuccess, userToken }) => {
 
         // Validate HMO field for Retainership, NHIA and KSCHMA
         if ((['Retainership', 'Corporate Retainership', 'Family Retainership', 'NHIA', 'KSCHMA'].includes(formData.provider)) && !formData.hmo) {
-            toast.error('HMO is required for Retainership, NHIA and KSCHMA providers');
+            toast.error(t('HMO is required for Retainership, NHIA and KSCHMA providers'));
             return;
         }
 
@@ -215,14 +217,18 @@ const RegisterPatientModal = ({ isOpen, onClose, onSuccess, userToken }) => {
         if ((formData.provider === 'Retainership' || formData.provider === 'Corporate Retainership' || formData.provider === 'Family Retainership') && formData.hmo) {
             const depositInfo = retainershipDepositStatus.find(s => s.name === formData.hmo);
             if (depositInfo && !depositInfo.hasDeposit) {
-                toast.error(`"${formData.hmo}" has not made an initial deposit. Please record a deposit first before assigning patients.`);
+                toast.error(
+                    language === 'fr'
+                        ? `« ${formData.hmo} » n’a pas encore effectué de dépôt initial. Veuillez enregistrer un dépôt avant d’attribuer des patients.`
+                        : `"${formData.hmo}" has not made an initial deposit. Please record a deposit first before assigning patients.`
+                );
                 return;
             }
         }
 
         // Validate Family File if checked
         if (formData.isFamilyMember && !formData.familyFileId) {
-            toast.error('Please select a Family File');
+            toast.error(t('Please select a Family File'));
             return;
         }
 
@@ -236,7 +242,7 @@ const RegisterPatientModal = ({ isOpen, onClose, onSuccess, userToken }) => {
             }
 
             const { data: newPatient } = await axios.post(`${backendUrl}/api/patients`, dataToSend, config);
-            toast.success('Patient registered successfully!');
+            toast.success(t('Patient registered successfully!'));
 
             // Reset form
             setFormData({
@@ -264,7 +270,7 @@ const RegisterPatientModal = ({ isOpen, onClose, onSuccess, userToken }) => {
             // onClose(); 
         } catch (error) {
             console.error(error);
-            toast.error(error.response?.data?.message || 'Error registering patient');
+            toast.error(error.response?.data?.message || t('Error registering patient'));
         } finally {
             setLoading(false);
         }
@@ -278,7 +284,7 @@ const RegisterPatientModal = ({ isOpen, onClose, onSuccess, userToken }) => {
                 {/* Modal Header */}
                 <div className="bg-green-600 text-white p-4 rounded-t-lg flex justify-between items-center sticky top-0 z-10">
                     <h3 className="text-xl font-bold flex items-center gap-2">
-                        <FaUserPlus /> Register New Patient
+                        <FaUserPlus /> {t('Register New Patient')}
                     </h3>
                     <button
                         onClick={onClose}
@@ -295,20 +301,20 @@ const RegisterPatientModal = ({ isOpen, onClose, onSuccess, userToken }) => {
                         <div className="flex flex-col items-center justify-center space-y-10 pt-16 pb-16 px-6">
                             <div className="text-center">
                                 <FaCheckCircle className="text-green-500 text-6xl mx-auto mb-4" />
-                                <h4 className="text-2xl font-bold text-gray-800">Registration Successful!</h4>
-                                <p className="text-gray-600 mt-2">Patient: <span className="font-semibold text-blue-600">{registeredPatient.name}</span></p>
-                                <p className="text-gray-600">MRN: <span className="font-semibold">{registeredPatient.mrn}</span></p>
+                                <h4 className="text-2xl font-bold text-gray-800">{t('Registration Successful!')}</h4>
+                                <p className="text-gray-600 mt-2">{t('Patient')}: <span className="font-semibold text-blue-600">{registeredPatient.name}</span></p>
+                                <p className="text-gray-600">{t('MRN')}: <span className="font-semibold">{registeredPatient.mrn}</span></p>
                             </div>
 
                             <div className="flex flex-col gap-6 items-center w-full max-w-lg">
                                 <div className="w-full flex flex-col items-center">
-                                    <p className="text-center text-[10px] font-black text-gray-400 uppercase tracking-widest mb-2 px-3 py-1 bg-gray-200 rounded-full">Front View</p>
+                                    <p className="text-center text-[10px] font-black text-gray-400 uppercase tracking-widest mb-2 px-3 py-1 bg-gray-200 rounded-full">{t('Front View')}</p>
                                     <div className="bg-white p-2 rounded-xl shadow-lg transform hover:scale-[1.02] transition-transform duration-300">
                                         <PatientIDCard patient={registeredPatient} settings={hospitalSettings} side="front" />
                                     </div>
                                 </div>
                                 <div className="w-full flex flex-col items-center">
-                                    <p className="text-center text-[10px] font-black text-gray-400 uppercase tracking-widest mb-2 px-3 py-1 bg-gray-200 rounded-full">Back View</p>
+                                    <p className="text-center text-[10px] font-black text-gray-400 uppercase tracking-widest mb-2 px-3 py-1 bg-gray-200 rounded-full">{t('Back View')}</p>
                                     <div className="bg-white p-2 rounded-xl shadow-lg transform hover:scale-[1.02] transition-transform duration-300">
                                         <PatientIDCard patient={registeredPatient} settings={hospitalSettings} side="back" />
                                     </div>
@@ -320,18 +326,18 @@ const RegisterPatientModal = ({ isOpen, onClose, onSuccess, userToken }) => {
                                     onClick={handlePrintCard}
                                     className="flex-1 bg-green-600 text-white font-bold py-3 rounded-lg hover:bg-green-700 transition flex items-center justify-center gap-2 shadow-lg"
                                 >
-                                    <FaIdCard /> Print ID Card
+                                    <FaIdCard /> {t('Print ID Card')}
                                 </button>
                                 <button
                                     onClick={onClose}
                                     className="flex-1 bg-blue-600 text-white font-bold py-3 rounded-lg hover:bg-blue-700 transition shadow-lg"
                                 >
-                                    Finish & Close
+                                    {t('Finish & Close')}
                                 </button>
                             </div>
 
                             <p className="text-xs text-gray-500 italic">
-                                Note: You can also print the card later from the Patient Management page.
+                                {t('Note: You can also print the card later from the Patient Management page.')}
                             </p>
                         </div>
                     ) : (
@@ -349,14 +355,14 @@ const RegisterPatientModal = ({ isOpen, onClose, onSuccess, userToken }) => {
                                         className="w-5 h-5 text-blue-600"
                                     />
                                     <label htmlFor="isFamilyMemberModal" className="font-bold text-blue-800 cursor-pointer flex items-center gap-2">
-                                        <FaUserFriends /> Belong to Family File?
+                                        <FaUserFriends /> {t('Belong to Family File?')}
                                     </label>
                                 </div>
 
                                 {formData.isFamilyMember && (
                                     <div className="grid grid-cols-1 md:grid-cols-4 gap-2 items-end">
                                         <div className="md:col-span-3">
-                                            <label className="block text-sm font-semibold text-blue-700 mb-1">Select Family File *</label>
+                                            <label className="block text-sm font-semibold text-blue-700 mb-1">{t('Select Family File')} *</label>
                                             <select
                                                 name="familyFileId"
                                                 required={formData.isFamilyMember}
@@ -364,9 +370,9 @@ const RegisterPatientModal = ({ isOpen, onClose, onSuccess, userToken }) => {
                                                 onChange={handleChange}
                                                 className="w-full border p-2 rounded bg-white shadow-sm focus:ring-2 focus:ring-blue-500"
                                             >
-                                                <option value="">-- Choose Family --</option>
+                                                <option value="">{t('-- Choose Family --')}</option>
                                                 {familyFiles.length === 0 ? (
-                                                    <option disabled>No families found</option>
+                                                    <option disabled>{t('No families found')}</option>
                                                 ) : (
                                                     familyFiles.map(file => (
                                                         <option key={file._id} value={file._id} disabled={file.type === 'Family of 5' && file.memberCount >= 5}>
@@ -380,9 +386,9 @@ const RegisterPatientModal = ({ isOpen, onClose, onSuccess, userToken }) => {
                                             type="button"
                                             onClick={fetchFamilyFiles}
                                             className="bg-blue-600 text-white p-2 rounded hover:bg-blue-700 text-sm h-[42px] flex items-center justify-center"
-                                            title="Refresh List"
+                                            title={t('Refresh List')}
                                         >
-                                            ↻ Refresh
+                                            ↻ {t('Refresh')}
                                         </button>
                                     </div>
                                 )}
@@ -392,7 +398,7 @@ const RegisterPatientModal = ({ isOpen, onClose, onSuccess, userToken }) => {
                                 {/* Name */}
                                 <div className="md:col-span-2">
                                     <label className="block text-sm font-semibold mb-1">
-                                        Full Name <span className="text-red-500">*</span>
+                                        {t('Full Name')} <span className="text-red-500">*</span>
                                     </label>
                                     <input
                                         type="text"
@@ -407,10 +413,10 @@ const RegisterPatientModal = ({ isOpen, onClose, onSuccess, userToken }) => {
                                 {/* Age */}
                                 <div className="md:col-span-1">
                                     <label className="block text-sm font-semibold mb-1">
-                                        Age <span className="text-red-500">*</span>
+                                        {t('Age')} <span className="text-red-500">*</span>
                                         {formData.age && (
                                             <span className="ml-2 text-xs text-blue-600 italic">
-                                                {formatAge(formData.age)}
+                                                {formatAge(formData.age, language)}
                                             </span>
                                         )}
                                     </label>
@@ -429,7 +435,7 @@ const RegisterPatientModal = ({ isOpen, onClose, onSuccess, userToken }) => {
                                 {/* Date of Birth */}
                                 <div className="md:col-span-1">
                                     <label className="block text-sm font-semibold mb-1">
-                                        Date of Birth
+                                        {t('Date of Birth')}
                                     </label>
                                     <input
                                         type="date"
@@ -444,7 +450,7 @@ const RegisterPatientModal = ({ isOpen, onClose, onSuccess, userToken }) => {
                                 {/* Gender */}
                                 <div className="md:col-span-2">
                                     <label className="block text-sm font-semibold mb-1">
-                                        Gender <span className="text-red-500">*</span>
+                                        {t('Gender')} <span className="text-red-500">*</span>
                                     </label>
                                     <select
                                         name="gender"
@@ -452,16 +458,16 @@ const RegisterPatientModal = ({ isOpen, onClose, onSuccess, userToken }) => {
                                         onChange={handleChange}
                                         className="w-full border p-2 rounded"
                                     >
-                                        <option value="male">Male</option>
-                                        <option value="female">Female</option>
-                                        <option value="other">Other</option>
+                                        <option value="male">{t('Male')}</option>
+                                        <option value="female">{t('Female')}</option>
+                                        <option value="other">{t('Other')}</option>
                                     </select>
                                 </div>
 
                                 {/* Contact */}
                                 <div className="md:col-span-2">
                                     <label className="block text-sm font-semibold mb-1">
-                                        Contact Number <span className="text-red-500">*</span>
+                                        {t('Contact Number')} <span className="text-red-500">*</span>
                                     </label>
                                     <input
                                         type="tel"
@@ -472,10 +478,10 @@ const RegisterPatientModal = ({ isOpen, onClose, onSuccess, userToken }) => {
                                             setFormData(prev => ({ ...prev, contact: val }));
                                         }}
                                         className="w-full border p-2 rounded"
-                                        placeholder="e.g. 08012345678"
+                                        placeholder={t('e.g. 08012345678')}
                                         maxLength={11}
                                         pattern="[0-9]{11}"
-                                        title="Phone number must be exactly 11 digits"
+                                        title={t('Phone number must be exactly 11 digits')}
                                         required
                                     />
                                 </div>
@@ -483,7 +489,7 @@ const RegisterPatientModal = ({ isOpen, onClose, onSuccess, userToken }) => {
 
                             {/* Address */}
                             <div>
-                                <label className="block text-sm font-semibold mb-1">Address <span className="text-red-500">*</span></label>
+                                <label className="block text-sm font-semibold mb-1">{t('Address')} <span className="text-red-500">*</span></label>
                                 <input
                                     type="text"
                                     name="address"
@@ -497,21 +503,21 @@ const RegisterPatientModal = ({ isOpen, onClose, onSuccess, userToken }) => {
                             {/* State and LGA */}
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <div>
-                                    <label className="block text-sm font-semibold mb-1">State</label>
+                                    <label className="block text-sm font-semibold mb-1">{t('State')}</label>
                                     <select
                                         name="state"
                                         value={formData.state}
                                         onChange={handleChange}
                                         className="w-full border p-2 rounded"
                                     >
-                                        <option value="">Select State</option>
+                                        <option value="">{t('Select State')}</option>
                                         {nigeriaData.map((item) => (
                                             <option key={item.state} value={item.state}>{item.state}</option>
                                         ))}
                                     </select>
                                 </div>
                                 <div>
-                                    <label className="block text-sm font-semibold mb-1">LGA</label>
+                                    <label className="block text-sm font-semibold mb-1">{t('LGA')}</label>
                                     <select
                                         name="lga"
                                         value={formData.lga}
@@ -519,7 +525,7 @@ const RegisterPatientModal = ({ isOpen, onClose, onSuccess, userToken }) => {
                                         className="w-full border p-2 rounded"
                                         disabled={!formData.state}
                                     >
-                                        <option value="">Select LGA</option>
+                                        <option value="">{t('Select LGA')}</option>
                                         {availableLgas.map((lga) => (
                                             <option key={lga} value={lga}>{lga}</option>
                                         ))}
@@ -529,12 +535,12 @@ const RegisterPatientModal = ({ isOpen, onClose, onSuccess, userToken }) => {
 
                             {/* Provider & Insurance Section */}
                             <div className="border-t pt-4">
-                                <h4 className="font-semibold text-gray-700 mb-3 border-b pb-1">Provider Information</h4>
+                                <h4 className="font-semibold text-gray-700 mb-3 border-b pb-1">{t('Provider Information')}</h4>
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                     {/* Provider */}
                                     <div>
                                         <label className="block text-sm font-semibold mb-1">
-                                            Provider <span className="text-red-500">*</span>
+                                            {t('Provider')} <span className="text-red-500">*</span>
                                         </label>
                                         <select
                                             name="provider"
@@ -542,11 +548,11 @@ const RegisterPatientModal = ({ isOpen, onClose, onSuccess, userToken }) => {
                                             onChange={handleChange}
                                             className="w-full border p-2 rounded"
                                         >
-                                            <option value="Standard">Standard</option>
-                                            <option value="Corporate Retainership">Corporate Retainership</option>
-                                            <option value="Family Retainership">Family Retainership</option>
-                                            <option value="NHIA">NHIA</option>
-                                            <option value="KSCHMA">KSCHMA</option>
+                                            <option value="Standard">{t('Standard')}</option>
+                                            <option value="Corporate Retainership">{t('Corporate Retainership')}</option>
+                                            <option value="Family Retainership">{t('Family Retainership')}</option>
+                                            <option value="NHIA">{t('NHIA')}</option>
+                                            <option value="KSCHMA">{t('KSCHMA')}</option>
                                         </select>
                                     </div>
 
@@ -554,7 +560,7 @@ const RegisterPatientModal = ({ isOpen, onClose, onSuccess, userToken }) => {
                                     {(['Retainership', 'Corporate Retainership', 'Family Retainership', 'NHIA', 'KSCHMA'].includes(formData.provider)) && (
                                         <div>
                                             <label className="block text-sm font-semibold mb-1">
-                                                HMO <span className="text-red-500">*</span>
+                                                {t('HMO')} <span className="text-red-500">*</span>
                                             </label>
                                             <select
                                                 name="hmo"
@@ -563,7 +569,7 @@ const RegisterPatientModal = ({ isOpen, onClose, onSuccess, userToken }) => {
                                                 className="w-full border p-2 rounded"
                                                 required={['Retainership', 'Corporate Retainership', 'Family Retainership', 'NHIA', 'KSCHMA'].includes(formData.provider)}
                                             >
-                                                <option value="">Select HMO *</option>
+                                                <option value="">{t('Select HMO')} *</option>
                                                 {hmos
                                                     .filter(hmo => {
                                                         // Strict filtering based on category for NHIA and Retainership
@@ -601,7 +607,7 @@ const RegisterPatientModal = ({ isOpen, onClose, onSuccess, userToken }) => {
                                                                 disabled={noDeposit}
                                                                 style={noDeposit ? { color: '#9ca3af' } : {}}
                                                             >
-                                                                {hmo.name}{noDeposit ? ' — No deposit yet' : ''}
+                                                                {hmo.name}{noDeposit ? (language === 'fr' ? ' — Aucun dépôt pour le moment' : ' — No deposit yet') : ''}
                                                             </option>
                                                         );
                                                     })}
@@ -613,7 +619,7 @@ const RegisterPatientModal = ({ isOpen, onClose, onSuccess, userToken }) => {
                                     {(formData.provider === 'NHIA' || formData.provider === 'KSCHMA') && (
                                         <div>
                                             <label className="block text-sm font-semibold mb-1">
-                                                Insurance Number <span className="text-red-500">*</span>
+                                                {t('Insurance Number')} <span className="text-red-500">*</span>
                                             </label>
                                             <input
                                                 type="text"
@@ -630,12 +636,12 @@ const RegisterPatientModal = ({ isOpen, onClose, onSuccess, userToken }) => {
 
                             {/* Emergency Contact Section */}
                             <div className="border-t pt-4">
-                                <h4 className="font-semibold text-gray-700 mb-3 border-b pb-1">Emergency Contact</h4>
+                                <h4 className="font-semibold text-gray-700 mb-3 border-b pb-1">{t('Emergency Contact')}</h4>
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                     {/* Emergency Contact Name */}
                                     <div>
                                         <label className="block text-sm font-semibold mb-1">
-                                            Emergency Contact Name
+                                            {t('Emergency Contact Name')}
                                         </label>
                                         <input
                                             type="text"
@@ -649,7 +655,7 @@ const RegisterPatientModal = ({ isOpen, onClose, onSuccess, userToken }) => {
                                     {/* Emergency Contact Phone */}
                                     <div>
                                         <label className="block text-sm font-semibold mb-1">
-                                            Emergency Contact Phone
+                                            {t('Emergency Contact Phone')}
                                         </label>
                                         <input
                                             type="tel"
@@ -660,10 +666,10 @@ const RegisterPatientModal = ({ isOpen, onClose, onSuccess, userToken }) => {
                                                 setFormData(prev => ({ ...prev, emergencyContactPhone: val }));
                                             }}
                                             className="w-full border p-2 rounded"
-                                            placeholder="e.g. 08012345678"
+                                            placeholder={t('e.g. 08012345678')}
                                             maxLength={11}
                                             pattern="[0-9]{11}"
-                                            title="Phone number must be exactly 11 digits"
+                                            title={t('Phone number must be exactly 11 digits')}
                                         />
                                     </div>
                                 </div>
@@ -676,14 +682,14 @@ const RegisterPatientModal = ({ isOpen, onClose, onSuccess, userToken }) => {
                                     disabled={loading}
                                     className="flex-1 bg-green-600 text-white py-2 rounded hover:bg-green-700 disabled:bg-gray-400 flex items-center justify-center gap-2 font-bold shadow"
                                 >
-                                    <FaUserPlus /> {loading ? 'Registering...' : 'Register Patient'}
+                                    <FaUserPlus /> {loading ? t('Registering...') : t('Register Patient')}
                                 </button>
                                 <button
                                     type="button"
                                     onClick={onClose}
                                     className="flex-1 bg-gray-400 text-white py-2 rounded hover:bg-gray-500 font-bold"
                                 >
-                                    Cancel
+                                    {t('Cancel')}
                                 </button>
                             </div>
                         </form>
