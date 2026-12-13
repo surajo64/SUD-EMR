@@ -25,6 +25,7 @@ app.use('/api/prescriptions', require('./routes/prescriptionRoutes'));
 app.use('/api/inventory', require('./routes/inventoryRoutes'));
 app.use('/api/lab', require('./routes/labRoutes'));
 app.use('/api/radiology', require('./routes/radiologyRoutes'));
+app.use('/api/ophthalmology', require('./routes/ophthalmologyRoutes'));
 app.use('/api/invoices', require('./routes/invoiceRoutes'));
 app.use('/api/receipts', require('./routes/receiptRoutes'));
 app.use('/api/charges', require('./routes/chargeRoutes'));

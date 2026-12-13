@@ -8,6 +8,7 @@ import { toast } from 'react-toastify';
 import StaffIDCard from '../components/StaffIDCard';
 import useHospitalSettings from '../hooks/useHospitalSettings';
 import { useLanguage } from '../context/LanguageContext';
+import { getUserRoles, hasRole } from '../utils/roleUtils';
 
 const UserManagement = () => {
     const [users, setUsers] = useState([]);
@@ -23,6 +24,7 @@ const UserManagement = () => {
         email: '',
         password: '',
         role: '',
+        roles: [],
         assignedPharmacy: '',
         labSpecialization: '',
         assignedSpecialityClinic: ''
@@ -46,6 +48,8 @@ const UserManagement = () => {
             pharmacist: t('Pharmacist'),
             lab_technician: t('Lab Technician'),
             lab_scientist: t('Lab Scientist'),
+            ophthalmology_technician: t('Ophthalmology Technician'),
+            ophthalmologist: t('Ophthalmologist'),
             radiologist: t('Radiologist'),
             cashier: t('Cashier'),
             receptionist: t('Receptionist'),
@@ -113,21 +117,61 @@ const UserManagement = () => {
         }
 
         if (roleFilter !== 'all') {
-            filtered = filtered.filter(u => u.role === roleFilter);
+            filtered = filtered.filter(u => getUserRoles(u).includes(roleFilter));
         }
 
         setFilteredUsers(filtered);
     };
 
+    const roleOptions = [
+        ...(hasRole(user, 'super_admin') ? [{ value: 'super_admin', label: t('Super Admin') }] : []),
+        { value: 'admin', label: t('Admin Level 1') },
+        { value: 'readonly_admin', label: t('Admin Level 2') },
+        { value: 'doctor', label: t('Doctor') },
+        { value: 'nurse', label: t('Nurse') },
+        { value: 'pharmacist', label: t('Pharmacist') },
+        { value: 'lab_scientist', label: t('Lab Scientist') },
+        { value: 'lab_technician', label: t('Lab Technician') },
+        { value: 'ophthalmologist', label: t('Ophthalmologist') },
+        { value: 'ophthalmology_technician', label: t('Ophthalmology Technician') },
+        { value: 'radiologist', label: t('Radiologist') },
+        { value: 'cashier', label: t('Cashier') },
+        { value: 'receptionist', label: t('Receptionist') },
+        { value: 'claim_officer', label: t('Claim Officer') },
+    ];
+
+    const toggleRoleSelection = (currentRoles, roleValue) => {
+        const list = Array.isArray(currentRoles) ? [...currentRoles] : [];
+        if (list.includes(roleValue)) {
+            return list.filter(r => r !== roleValue);
+        }
+        return [...list, roleValue];
+    };
+
+    const getRoleBadgeClass = (role) => {
+        if (role === 'super_admin') return 'bg-yellow-100 text-yellow-800';
+        if (role === 'admin') return 'bg-red-100 text-red-800';
+        if (role === 'doctor') return 'bg-blue-100 text-blue-800';
+        if (role === 'nurse') return 'bg-green-100 text-green-800';
+        if (role === 'pharmacist') return 'bg-purple-100 text-purple-800';
+        if (role === 'ophthalmologist' || role === 'ophthalmology_technician') return 'bg-teal-100 text-teal-800';
+        return 'bg-gray-100 text-gray-800';
+    };
+
     const handleAddUser = async (e) => {
         e.preventDefault();
+        const selectedRoles = newUser.roles && newUser.roles.length > 0 ? newUser.roles : (newUser.role ? [newUser.role] : []);
+        if (selectedRoles.length === 0) {
+            toast.error(t('Please select at least one role'));
+            return;
+        }
         try {
             setSubmitting(true);
             const config = { headers: { Authorization: `Bearer ${user.token}` } };
-            await axios.post(`${backendUrl}/api/users`, newUser, config);
+            await axios.post(`${backendUrl}/api/users`, { ...newUser, role: selectedRoles[0], roles: selectedRoles }, config);
             toast.success(t('User created successfully!'));
             setShowAddModal(false);
-            setNewUser({ name: '', email: '', password: '', role: '', assignedPharmacy: '', labSpecialization: '', assignedSpecialityClinic: '' });
+            setNewUser({ name: '', email: '', password: '', role: '', roles: [], assignedPharmacy: '', labSpecialization: '', assignedSpecialityClinic: '' });
             fetchUsers();
         } catch (error) {
             console.error(error);
@@ -139,10 +183,15 @@ const UserManagement = () => {
 
     const handleUpdateUser = async (e) => {
         e.preventDefault();
+        const selectedRoles = getUserRoles(selectedUser);
+        if (selectedRoles.length === 0) {
+            toast.error(t('Please select at least one role'));
+            return;
+        }
         try {
             setSubmitting(true);
             const config = { headers: { Authorization: `Bearer ${user.token}` } };
-            await axios.put(`${backendUrl}/api/users/${selectedUser._id}`, selectedUser, config);
+            await axios.put(`${backendUrl}/api/users/${selectedUser._id}`, { ...selectedUser, role: selectedRoles[0], roles: selectedRoles }, config);
             toast.success(t('User updated successfully!'));
             setShowEditModal(false);
             setSelectedUser(null);
@@ -238,7 +287,7 @@ const UserManagement = () => {
         printWindow.document.close();
     };
 
-    if (user?.role !== 'admin' && user?.role !== 'super_admin' && user?.role !== 'readonly_admin') {
+    if (!hasRole(user, 'admin', 'super_admin', 'readonly_admin')) {
         return (
             <Layout>
                 <div className="bg-red-50 border border-red-200 p-6 rounded">
@@ -289,6 +338,8 @@ const UserManagement = () => {
                             <option value="pharmacist">{t('Pharmacists')}</option>
                             <option value="lab_technician">{t('Lab Technicians')}</option>
                             <option value="lab_scientist">{t('Lab Scientist')}</option>
+                            <option value="ophthalmology_technician">{t('Ophthalmology Technicians')}</option>
+                            <option value="ophthalmologist">{t('Ophthalmologists')}</option>
                             <option value="radiologist">{t('Radiologists')}</option>
                             <option value="cashier">{t('Cashiers')}</option>
                             <option value="receptionist">{t('Receptionists')}</option>
@@ -324,17 +375,15 @@ const UserManagement = () => {
                                     <td className="p-4 font-semibold">{u.name}</td>
                                     <td className="p-4 text-gray-600">{u.email}</td>
                                     <td className="p-4">
-                                        <span className={`px-3 py-1 rounded-full text-xs font-semibold ${u.role === 'super_admin' ? 'bg-yellow-100 text-yellow-800' :
-                                            u.role === 'admin' ? 'bg-red-100 text-red-800' :
-                                                u.role === 'doctor' ? 'bg-blue-100 text-blue-800' :
-                                                    u.role === 'nurse' ? 'bg-green-100 text-green-800' :
-                                                        u.role === 'pharmacist' ? 'bg-purple-100 text-purple-800' :
-                                                            'bg-gray-100 text-gray-800'
-                                            }`}>
-                                            {getRoleLabel(u.role).toUpperCase()}
-                                            {u.labSpecialization && ` (${t(u.labSpecialization)})`}
-                                            {u.assignedSpecialityClinic && ` (${u.assignedSpecialityClinic.name || u.assignedSpecialityClinic})`}
-                                        </span>
+                                        <div className="flex flex-wrap gap-1.5">
+                                            {getUserRoles(u).map((r) => (
+                                                <span key={r} className={`px-2.5 py-1 rounded-full text-xs font-semibold ${getRoleBadgeClass(r)}`}>
+                                                    {getRoleLabel(r).toUpperCase()}
+                                                    {(r === 'lab_technician' || r === 'lab_scientist') && u.labSpecialization && ` (${t(u.labSpecialization)})`}
+                                                    {r === 'doctor' && u.assignedSpecialityClinic && ` (${u.assignedSpecialityClinic.name || u.assignedSpecialityClinic})`}
+                                                </span>
+                                            ))}
+                                        </div>
                                     </td>
                                     <td className="p-4">
                                         <span className={`px-3 py-1 rounded-full text-xs font-semibold ${u.isActive ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
@@ -346,11 +395,12 @@ const UserManagement = () => {
                                         {new Date(u.createdAt).toLocaleDateString(language === 'fr' ? 'fr-FR' : 'en-GB')}
                                     </td>
                                     <td className="p-4">
-                                        {user.role !== 'readonly_admin' ? (
+                                        {(!hasRole(user, 'readonly_admin') || hasRole(user, 'admin', 'super_admin')) ? (
                                             <div className="flex gap-2">
                                                 <button
                                                     onClick={() => {
-                                                        setSelectedUser(u);
+                                                        const existingRoles = getUserRoles(u);
+                                                        setSelectedUser({ ...u, roles: existingRoles, role: existingRoles[0] || u.role });
                                                         setShowEditModal(true);
                                                     }}
                                                     className="text-blue-600 hover:text-blue-800"
@@ -441,7 +491,7 @@ const UserManagement = () => {
             {/* Add User Modal */}
             {showAddModal && (
                 <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-                    <div className="bg-white rounded-lg p-6 w-full max-w-md">
+                    <div className="bg-white rounded-lg p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
                         <div className="flex justify-between items-center mb-4">
                             <h3 className="text-xl font-bold">{t('Add New User')}</h3>
                             <button onClick={() => setShowAddModal(false)}>
@@ -481,30 +531,33 @@ const UserManagement = () => {
                                 />
                             </div>
                             <div>
-                                <label className="block text-sm font-semibold mb-1">{t('Role')}</label>
-                                <select
-                                    className="w-full border p-2 rounded"
-                                    value={newUser.role}
-                                    onChange={(e) => setNewUser({ ...newUser, role: e.target.value })}
-                                >
-                                    <option value="">{t('-- Select Role --')}</option>
-                                    {user.role === 'super_admin' && (
-                                        <option value="super_admin">{t('Super Admin')}</option>
-                                    )}
-                                    <option value="admin">{t('Admin Level 1')}</option>
-                                    <option value="readonly_admin">{t('Admin Level 2')}</option>
-                                    <option value="doctor">{t('Doctor')}</option>
-                                    <option value="nurse">{t('Nurse')}</option>
-                                    <option value="pharmacist">{t('Pharmacist')}</option>
-                                    <option value="lab_scientist">{t('Lab Scientist')}</option>
-                                    <option value="lab_technician">{t('Lab Technician')}</option>
-                                    <option value="radiologist">{t('Radiologist')}</option>
-                                    <option value="cashier">{t('Cashier')}</option>
-                                    <option value="receptionist">{t('Receptionist')}</option>
-                                    <option value="claim_officer">{t('Claim Officer')}</option>
-                                </select>
+                                <label className="block text-sm font-semibold mb-1">
+                                    {t('Roles')} <span className="text-xs font-normal text-gray-500">({t('Select one or more')})</span>
+                                </label>
+                                <div className="border rounded p-2.5 max-h-44 overflow-y-auto grid grid-cols-2 gap-2 bg-gray-50">
+                                    {roleOptions.map((opt) => {
+                                        const checked = (newUser.roles || []).includes(opt.value);
+                                        return (
+                                            <label
+                                                key={opt.value}
+                                                className={`flex items-center gap-2 p-1.5 rounded border text-xs cursor-pointer transition ${checked ? 'bg-green-50 border-green-500 text-green-800 font-semibold' : 'bg-white border-gray-200 text-gray-700 hover:bg-gray-100'}`}
+                                            >
+                                                <input
+                                                    type="checkbox"
+                                                    checked={checked}
+                                                    onChange={() => {
+                                                        const updated = toggleRoleSelection(newUser.roles, opt.value);
+                                                        setNewUser({ ...newUser, roles: updated, role: updated[0] || '' });
+                                                    }}
+                                                    className="rounded text-green-600 focus:ring-green-500"
+                                                />
+                                                <span>{opt.label}</span>
+                                            </label>
+                                        );
+                                    })}
+                                </div>
                             </div>
-                            {(newUser.role === 'lab_technician' || newUser.role === 'lab_scientist') && (
+                            {hasRole(newUser, 'lab_technician', 'lab_scientist') && (
                                 <div>
                                     <label className="block text-sm font-semibold mb-1">{t('Lab Specialization')}</label>
                                     <select
@@ -524,7 +577,7 @@ const UserManagement = () => {
                                     </select>
                                 </div>
                             )}
-                            {(newUser.role === 'pharmacist' || newUser.role === 'doctor') && (
+                            {hasRole(newUser, 'pharmacist', 'doctor') && (
                                 <div>
                                     <label className="block text-sm font-semibold mb-1">{t('Assigned Pharmacy')}</label>
                                     <select
@@ -542,7 +595,7 @@ const UserManagement = () => {
                                     </select>
                                 </div>
                             )}
-                            {newUser.role === 'doctor' && (
+                            {hasRole(newUser, 'doctor') && (
                                 <div>
                                     <label className="block text-sm font-semibold mb-1">{t('Speciality Clinic')}</label>
                                     <select
@@ -584,7 +637,7 @@ const UserManagement = () => {
             {/* Edit User Modal */}
             {showEditModal && selectedUser && (
                 <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-                    <div className="bg-white rounded-lg p-6 w-full max-w-md">
+                    <div className="bg-white rounded-lg p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
                         <div className="flex justify-between items-center mb-4">
                             <h3 className="text-xl font-bold">{t('Edit User')}</h3>
                             <button onClick={() => setShowEditModal(false)}>
@@ -613,29 +666,34 @@ const UserManagement = () => {
                                 />
                             </div>
                             <div>
-                                <label className="block text-sm font-semibold mb-1">{t('Role')}</label>
-                                <select
-                                    className="w-full border p-2 rounded"
-                                    value={selectedUser.role}
-                                    onChange={(e) => setSelectedUser({ ...selectedUser, role: e.target.value })}
-                                >
-                                    {user.role === 'super_admin' && (
-                                        <option value="super_admin">{t('Super Admin')}</option>
-                                    )}
-                                    <option value="admin">{t('Admin Level 1')}</option>
-                                    <option value="readonly_admin">{t('Admin Level 2')}</option>
-                                    <option value="doctor">{t('Doctor')}</option>
-                                    <option value="nurse">{t('Nurse')}</option>
-                                    <option value="pharmacist">{t('Pharmacist')}</option>
-                                    <option value="lab_scientist">{t('Lab Scientist')}</option>
-                                    <option value="lab_technician">{t('Lab Technician')}</option>
-                                    <option value="radiologist">{t('Radiologist')}</option>
-                                    <option value="cashier">{t('Cashier')}</option>
-                                    <option value="receptionist">{t('Receptionist')}</option>
-                                    <option value="claim_officer">{t('Claim Officer')}</option>
-                                </select>
+                                <label className="block text-sm font-semibold mb-1">
+                                    {t('Roles')} <span className="text-xs font-normal text-gray-500">({t('Select one or more')})</span>
+                                </label>
+                                <div className="border rounded p-2.5 max-h-44 overflow-y-auto grid grid-cols-2 gap-2 bg-gray-50">
+                                    {roleOptions.map((opt) => {
+                                        const currentRoles = getUserRoles(selectedUser);
+                                        const checked = currentRoles.includes(opt.value);
+                                        return (
+                                            <label
+                                                key={opt.value}
+                                                className={`flex items-center gap-2 p-1.5 rounded border text-xs cursor-pointer transition ${checked ? 'bg-green-50 border-green-500 text-green-800 font-semibold' : 'bg-white border-gray-200 text-gray-700 hover:bg-gray-100'}`}
+                                            >
+                                                <input
+                                                    type="checkbox"
+                                                    checked={checked}
+                                                    onChange={() => {
+                                                        const updated = toggleRoleSelection(currentRoles, opt.value);
+                                                        setSelectedUser({ ...selectedUser, roles: updated, role: updated[0] || '' });
+                                                    }}
+                                                    className="rounded text-green-600 focus:ring-green-500"
+                                                />
+                                                <span>{opt.label}</span>
+                                            </label>
+                                        );
+                                    })}
+                                </div>
                             </div>
-                            {(selectedUser.role === 'lab_technician' || selectedUser.role === 'lab_scientist') && (
+                            {hasRole(selectedUser, 'lab_technician', 'lab_scientist') && (
                                 <div>
                                     <label className="block text-sm font-semibold mb-1">{t('Lab Specialization')}</label>
                                     <select
@@ -655,7 +713,7 @@ const UserManagement = () => {
                                     </select>
                                 </div>
                             )}
-                            {(selectedUser.role === 'pharmacist' || selectedUser.role === 'doctor') && (
+                            {hasRole(selectedUser, 'pharmacist', 'doctor') && (
                                 <div>
                                     <label className="block text-sm font-semibold mb-1">{t('Assigned Pharmacy')}</label>
                                     <select
@@ -672,7 +730,7 @@ const UserManagement = () => {
                                     </select>
                                 </div>
                             )}
-                            {selectedUser.role === 'doctor' && (
+                            {hasRole(selectedUser, 'doctor') && (
                                 <div>
                                     <label className="block text-sm font-semibold mb-1">{t('Speciality Clinic')}</label>
                                     <select

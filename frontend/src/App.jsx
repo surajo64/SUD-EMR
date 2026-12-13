@@ -27,6 +27,9 @@ import LabPOS from './pages/LabPOS';
 import RadiologyPOS from './pages/RadiologyPOS';
 import RadiologyDashboard from './pages/RadiologyDashboard';
 import RadiologyTestManagement from './pages/RadiologyTestManagement';
+import OphthalmologyDashboard from './pages/OphthalmologyDashboard';
+import OphthalmologyPOS from './pages/OphthalmologyPOS';
+import OphthalmologyTestManagement from './pages/OphthalmologyTestManagement';
 import BillingDashboard from './pages/BillingDashboard';
 import FrontDeskDashboard from './pages/FrontDeskDashboard';
 import InvestigationResults from './pages/InvestigationResults';
@@ -76,6 +79,9 @@ function App() {
             <Route path="/radiology" element={<RadiologyDashboard />} />
             <Route path="/radiology/manage-tests" element={<RadiologyTestManagement />} />
             <Route path="/radiology/external-investigations" element={<ExternalRadiology />} />
+            <Route path="/ophthalmology" element={<OphthalmologyDashboard />} />
+            <Route path="/ophthalmology/pos" element={<OphthalmologyPOS />} />
+            <Route path="/ophthalmology/manage-tests" element={<OphthalmologyTestManagement />} />
             <Route path="/pharmacy/external-investigations" element={<ExternalPharmacy />} />
             <Route path="/pharmacy/pos" element={<PharmacyPOS />} />
             <Route path="/lab/pos" element={<LabPOS />} />

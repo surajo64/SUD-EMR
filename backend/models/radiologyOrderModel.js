@@ -6,6 +6,7 @@ const radiologyOrderSchema = mongoose.Schema({
     visit: { type: mongoose.Schema.Types.ObjectId, ref: 'Visit' },
     charge: { type: mongoose.Schema.Types.ObjectId, ref: 'EncounterCharge' },
     scanType: { type: String, required: true }, // e.g., X-Ray, MRI
+    clinicalDetails: { type: String },
     resultImage: { type: String }, // URL to image (deprecated - kept for backward compatibility)
     images: [{
         name: { type: String, required: true },      // Custom name for the image (e.g., "AP View", "Lateral View")

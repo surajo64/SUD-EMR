@@ -1,11 +1,12 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { FaUserMd, FaPills, FaFlask, FaXRay, FaUserInjured, FaCalendarAlt, FaNotesMedical, FaSignOutAlt, FaTachometerAlt, FaDollarSign, FaFileInvoiceDollar, FaHeart, FaHospital, FaBed, FaChevronDown, FaChevronRight, FaCogs, FaMoneyBillWave, FaExchangeAlt, FaTrash, FaUniversity, FaChartLine, FaFileMedicalAlt, FaLock, FaUserFriends, FaHospitalUser, FaHistory, FaCashRegister, FaBuilding } from 'react-icons/fa';
+import { FaUserMd, FaPills, FaFlask, FaXRay, FaEye, FaUserInjured, FaCalendarAlt, FaNotesMedical, FaSignOutAlt, FaTachometerAlt, FaDollarSign, FaFileInvoiceDollar, FaHeart, FaHospital, FaBed, FaChevronDown, FaChevronRight, FaCogs, FaMoneyBillWave, FaExchangeAlt, FaTrash, FaUniversity, FaChartLine, FaFileMedicalAlt, FaLock, FaUserFriends, FaHospitalUser, FaHistory, FaCashRegister, FaBuilding } from 'react-icons/fa';
 
 import { useContext, useState, useEffect } from 'react';
 import axios from 'axios';
 import { AppContext } from '../context/AppContext';
 import { AuthContext } from '../context/AuthContext';
 import ChangePasswordModal from './ChangePasswordModal';
+import { getUserRoles, hasRole } from '../utils/roleUtils';
 
 const Sidebar = () => {
     const { backendUrl } = useContext(AppContext);
@@ -83,7 +84,7 @@ const Sidebar = () => {
                     <FaTachometerAlt />Dashboard
                 </Link>
 
-                {user.role === 'doctor' && (
+                {hasRole(user, 'doctor') && (
                     <>
                         <Link to="/patients" className={`flex items-center gap-3 p-3 rounded hover:bg-green-700 transition ${isActive('/patients')}`}>
                             <FaUserInjured /> Patients
@@ -98,14 +99,16 @@ const Sidebar = () => {
                     </>
                 )}
 
-                {user.role === 'nurse' && (
+                {hasRole(user, 'nurse') && (
                     <>
                         <Link to="/nurse/triage" className={`flex items-center gap-3 p-3 rounded hover:bg-green-700 transition ${isActive('/nurse/triage')}`}>
                             <FaUserMd /> Nursing Triage
                         </Link>
-                        <Link to="/nurse/inpatients" className={`flex items-center gap-3 p-3 rounded hover:bg-green-700 transition ${isActive('/nurse/inpatients')}`}>
-                            <FaBed /> Inpatient Management
-                        </Link>
+                        {!hasRole(user, 'doctor') && (
+                            <Link to="/nurse/inpatients" className={`flex items-center gap-3 p-3 rounded hover:bg-green-700 transition ${isActive('/nurse/inpatients')}`}>
+                                <FaBed /> Inpatient Management
+                            </Link>
+                        )}
                         <Link to="/nurse/wards" className={`flex items-center gap-3 p-3 rounded hover:bg-green-700 transition ${isActive('/nurse/wards')}`}>
                             <FaHospital /> Ward Availability
                         </Link>
@@ -115,7 +118,7 @@ const Sidebar = () => {
                     </>
                 )}
 
-                {user.role === 'receptionist' && (
+                {hasRole(user, 'receptionist') && (
                     <>
                         <Link to="/front-desk" className={`flex items-center gap-3 p-3 rounded hover:bg-green-700 transition ${isActive('/front-desk')}`}>
                             <FaUserInjured /> Front Desk
@@ -144,7 +147,7 @@ const Sidebar = () => {
                     </>
                 )}
 
-                {user.role === 'cashier' && (
+                {hasRole(user, 'cashier') && (
                     <>
                         <Link to="/cashier" className={`flex items-center gap-3 p-3 rounded hover:bg-green-700 transition ${isActive('/cashier')}`}>
                             <FaDollarSign /> Cashier
@@ -158,7 +161,7 @@ const Sidebar = () => {
                     </>
                 )}
 
-                {(user.role === 'claims_officer' || user.role === 'claim_officer') && (
+                {hasRole(user, 'claims_officer', 'claim_officer') && (
                     <>
                         <Link to="/admin/claims-management" className={`flex items-center gap-3 p-3 rounded hover:bg-green-700 transition ${isActive('/admin/claims-management')}`}>
                             <FaFileInvoiceDollar /> HMO Claims
@@ -169,7 +172,7 @@ const Sidebar = () => {
                     </>
                 )}
 
-                {user.role === 'pharmacist' && (
+                {hasRole(user, 'pharmacist') && (
                     <>
                         <Link to="/pharmacy/prescriptions" className={`flex items-center gap-3 p-3 rounded hover:bg-green-700 transition ${isActive('/pharmacy/prescriptions')}`}>
                             <FaPills /> Prescriptions
@@ -203,22 +206,7 @@ const Sidebar = () => {
                     </>
                 )}
 
-                {user.role === 'lab_technician' && (
-                    <>
-                        <Link to="/lab" className={`flex items-center gap-3 p-3 rounded hover:bg-green-700 transition ${isActive('/lab')}`}>
-                            <FaFlask /> Lab Orders
-                        </Link>
-                        <Link to="/lab/pos" className={`flex items-center gap-3 p-3 rounded hover:bg-green-700 transition ${isActive('/lab/pos')}`}>
-                            <FaCashRegister />  External Test Orders
-                        </Link>
-                        <Link to="/lab/manage-tests" className={`flex items-center gap-3 p-3 rounded hover:bg-green-700 transition ${isActive('/lab/manage-tests')}`}>
-                            <FaFlask /> Manage Lab Tests
-                        </Link>
-                    </>
-                )}
-
-
-                {user.role === 'lab_scientist' && (
+                {hasRole(user, 'lab_technician', 'lab_scientist') && (
                     <>
                         <Link to="/lab" className={`flex items-center gap-3 p-3 rounded hover:bg-green-700 transition ${isActive('/lab')}`}>
                             <FaFlask /> Lab Orders
@@ -226,14 +214,13 @@ const Sidebar = () => {
                         <Link to="/lab/pos" className={`flex items-center gap-3 p-3 rounded hover:bg-green-700 transition ${isActive('/lab/pos')}`}>
                             <FaCashRegister /> External Test Orders
                         </Link>
-
                         <Link to="/lab/manage-tests" className={`flex items-center gap-3 p-3 rounded hover:bg-green-700 transition ${isActive('/lab/manage-tests')}`}>
                             <FaFlask /> Manage Lab Tests
                         </Link>
                     </>
                 )}
 
-                {user.role === 'radiologist' && (
+                {hasRole(user, 'radiologist') && (
                     <>
                         <Link to="/radiology" className={`flex items-center gap-3 p-3 rounded hover:bg-green-700 transition ${isActive('/radiology')}`}>
                             <FaXRay /> Radiology Orders
@@ -248,7 +235,21 @@ const Sidebar = () => {
                     </>
                 )}
 
-                {(user.role === 'admin' || user.role === 'super_admin' || user.role === 'readonly_admin') && (
+                {hasRole(user, 'ophthalmology_technician', 'ophthalmologist') && (
+                    <>
+                        <Link to="/ophthalmology" className={`flex items-center gap-3 p-3 rounded hover:bg-green-700 transition ${isActive('/ophthalmology')}`}>
+                            <FaEye /> Ophthalmology Orders
+                        </Link>
+                        <Link to="/ophthalmology/pos" className={`flex items-center gap-3 p-3 rounded hover:bg-green-700 transition ${isActive('/ophthalmology/pos')}`}>
+                            <FaCashRegister /> External Eye Test Orders
+                        </Link>
+                        <Link to="/ophthalmology/manage-tests" className={`flex items-center gap-3 p-3 rounded hover:bg-green-700 transition ${isActive('/ophthalmology/manage-tests')}`}>
+                            <FaEye /> Manage Ophthalmology Tests
+                        </Link>
+                    </>
+                )}
+
+                {hasRole(user, 'admin', 'super_admin', 'readonly_admin') && (
                     <>
                         <SidebarDropdown title="General Management" icon={<FaCogs />} name="general">
                             <Link to="/admin/users" className={`flex items-center gap-3 p-2 rounded hover:bg-green-600 transition ${isActive('/admin/users')}`}>
@@ -282,7 +283,7 @@ const Sidebar = () => {
                                 <FaUniversity size={14} /> Bank Management
                             </Link>
                             {/* System Settings - Super Admin only */}
-                            {user.role === 'super_admin' && (
+                            {hasRole(user, 'super_admin') && (
                                 <Link to="/admin/settings" className={`flex items-center gap-3 p-2 rounded hover:bg-yellow-600 transition bg-yellow-500/20 ${isActive('/admin/settings')}`}>
                                     <FaCogs size={14} /> System Settings
                                 </Link>
@@ -291,9 +292,9 @@ const Sidebar = () => {
                     </>
                 )}
 
-                {(user.role === 'admin' || user.role === 'super_admin' || user.role === 'readonly_admin' || user.role === 'receptionist') && (
+                {hasRole(user, 'admin', 'super_admin', 'readonly_admin', 'receptionist') && (
                     <>
-                        <SidebarDropdown title={user.role === 'receptionist' ? "Services Price List" : "Service Management"} icon={<FaHeart />} name="services">
+                        <SidebarDropdown title={hasRole(user, 'receptionist') && !hasRole(user, 'admin', 'super_admin', 'readonly_admin') ? "Services Price List" : "Service Management"} icon={<FaHeart />} name="services">
                             <Link to="/nurse/services" className={`flex items-center gap-3 p-2 rounded hover:bg-green-600 transition ${isActive('/nurse/services')}`}>
                                 <FaHeart size={14} /> Nurse Services
                             </Link>
@@ -303,6 +304,9 @@ const Sidebar = () => {
                             <Link to="/radiology/manage-tests" className={`flex items-center gap-3 p-2 rounded hover:bg-green-600 transition ${isActive('/radiology/manage-tests')}`}>
                                 <FaXRay size={14} /> Radiology Services
                             </Link>
+                            <Link to="/ophthalmology/manage-tests" className={`flex items-center gap-3 p-2 rounded hover:bg-green-600 transition ${isActive('/ophthalmology/manage-tests')}`}>
+                                <FaEye size={14} /> Ophthalmology Services
+                            </Link>
                             <Link to="/admin/front-desk-charges" className={`flex items-center gap-3 p-2 rounded hover:bg-green-600 transition ${isActive('/admin/front-desk-charges')}`}>
                                 <FaDollarSign size={14} /> Front Desk Charges
                             </Link>
@@ -310,7 +314,7 @@ const Sidebar = () => {
                     </>
                 )}
 
-                {(user.role === 'admin' || user.role === 'super_admin' || user.role === 'readonly_admin') && (
+                {hasRole(user, 'admin', 'super_admin', 'readonly_admin') && (
                     <>
                         <SidebarDropdown title="Manage Pharmacy" icon={<FaPills />} name="pharmacy">
                             <Link to="/pharmacy/inventory" className={`flex items-center gap-3 p-2 rounded hover:bg-green-600 transition ${isActive('/pharmacy/inventory')}`}>
@@ -374,10 +378,11 @@ const Sidebar = () => {
                     <div>
                         <p className="text-sm font-semibold">{user.name}</p>
                         <p className="text-xs text-green-300">
-                            {user.role === 'doctor'
-                                ? `Doctor - ${user.assignedSpecialityClinic?.name || 'General Physician'}`
-                                : user.role.charAt(0).toUpperCase() + user.role.slice(1).replace('_', ' ')
-                            }
+                            {getUserRoles(user).map(r =>
+                                r === 'doctor'
+                                    ? `Doctor - ${user.assignedSpecialityClinic?.name || 'General Physician'}`
+                                    : r.charAt(0).toUpperCase() + r.slice(1).replace(/_/g, ' ')
+                            ).join(' • ')}
                         </p>
                     </div>
                 </div>

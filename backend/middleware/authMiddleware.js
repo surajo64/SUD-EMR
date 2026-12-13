@@ -1,5 +1,6 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/userModel');
+const { hasRole } = require('../utils/roleUtils');
 
 const protect = async (req, res, next) => {
     let token;
@@ -28,7 +29,7 @@ const protect = async (req, res, next) => {
 };
 
 const admin = (req, res, next) => {
-    if (req.user && (req.user.role === 'admin' || req.user.role === 'super_admin' || req.user.role === 'readonly_admin')) {
+    if (hasRole(req.user, 'admin', 'super_admin', 'readonly_admin')) {
         next();
     } else {
         res.status(401).json({ message: 'Not authorized as an admin' });
@@ -36,14 +37,14 @@ const admin = (req, res, next) => {
 };
 
 const checkNotReadOnly = (req, res, next) => {
-    if (req.user && req.user.role === 'readonly_admin') {
+    if (hasRole(req.user, 'readonly_admin') && !hasRole(req.user, 'admin', 'super_admin')) {
         return res.status(403).json({ message: 'Action not allowed for Read-only Admin' });
     }
     next();
 };
 
 const superAdmin = (req, res, next) => {
-    if (req.user && req.user.role === 'super_admin') {
+    if (hasRole(req.user, 'super_admin')) {
         next();
     } else {
         res.status(403).json({ message: 'Not authorized. Super Admin access required.' });
@@ -51,7 +52,7 @@ const superAdmin = (req, res, next) => {
 };
 
 const pharmacy = (req, res, next) => {
-    if (req.user && (req.user.role === 'pharmacist' || req.user.role === 'admin' || req.user.role === 'super_admin' || req.user.role === 'readonly_admin')) {
+    if (hasRole(req.user, 'pharmacist', 'admin', 'super_admin', 'readonly_admin')) {
         next();
     } else {
         res.status(401).json({ message: 'Not authorized as a pharmacist' });
@@ -59,7 +60,7 @@ const pharmacy = (req, res, next) => {
 };
 
 const adminOrReceptionist = (req, res, next) => {
-    if (req.user && (req.user.role === 'admin' || req.user.role === 'super_admin' || req.user.role === 'readonly_admin' || req.user.role === 'receptionist')) {
+    if (hasRole(req.user, 'admin', 'super_admin', 'readonly_admin', 'receptionist')) {
         next();
     } else {
         res.status(401).json({ message: 'Not authorized. Admin or Receptionist access required.' });
@@ -67,19 +68,27 @@ const adminOrReceptionist = (req, res, next) => {
 };
 
 const scientist = (req, res, next) => {
-    if (req.user && (req.user.role === 'lab_scientist' || req.user.role === 'admin' || req.user.role === 'super_admin' || req.user.role === 'readonly_admin')) {
+    if (hasRole(req.user, 'lab_scientist', 'admin', 'super_admin', 'readonly_admin')) {
         next();
     } else {
         res.status(401).json({ message: 'Not authorized as a lab scientist' });
     }
 };
 
+const ophthalmologist = (req, res, next) => {
+    if (hasRole(req.user, 'ophthalmologist', 'admin', 'super_admin', 'readonly_admin')) {
+        next();
+    } else {
+        res.status(401).json({ message: 'Not authorized as an ophthalmologist' });
+    }
+};
+
 const claimOfficer = (req, res, next) => {
-    if (req.user && (req.user.role === 'claim_officer' || req.user.role === 'admin' || req.user.role === 'super_admin' || req.user.role === 'readonly_admin' || req.user.role === 'cashier')) {
+    if (hasRole(req.user, 'claim_officer', 'admin', 'super_admin', 'readonly_admin', 'cashier')) {
         next();
     } else {
         res.status(403).json({ message: 'Not authorized. Claim Officer access required.' });
     }
 };
 
-module.exports = { protect, admin, superAdmin, pharmacy, adminOrReceptionist, scientist, checkNotReadOnly, claimOfficer };
+module.exports = { protect, admin, superAdmin, pharmacy, adminOrReceptionist, scientist, ophthalmologist, checkNotReadOnly, claimOfficer };

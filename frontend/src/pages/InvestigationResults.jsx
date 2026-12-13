@@ -41,12 +41,13 @@ const InvestigationResults = () => {
 
     const [loading, setLoading] = useState(true);
     const [labOrders, setLabOrders] = useState([]);
+    const [ophthOrders, setOphthOrders] = useState([]);
     const [radiologyOrders, setRadiologyOrders] = useState([]);
     const [systemSettings, setSystemSettings] = useState(null);
 
     // Filters state
     const [searchTerm, setSearchTerm] = useState('');
-    const [categoryFilter, setCategoryFilter] = useState('all'); // 'all', 'lab', 'radiology'
+    const [categoryFilter, setCategoryFilter] = useState('all'); // 'all', 'lab', 'ophthalmology', 'radiology'
     const [sourceFilter, setSourceFilter] = useState('all');     // 'all', 'internal', 'external'
     const [datePreset, setDatePreset] = useState('all');         // 'all', 'today', 'yesterday', 'week', 'month', 'custom'
     const [startDate, setStartDate] = useState('');
@@ -125,16 +126,19 @@ const InvestigationResults = () => {
         const config = { headers: { Authorization: `Bearer ${user.token}` } };
 
         try {
-            const [labRes, radRes] = await Promise.all([
+            const [labRes, ophthRes, radRes] = await Promise.all([
                 axios.get(`${backendUrl}/api/lab`, config),
+                axios.get(`${backendUrl}/api/ophthalmology`, config),
                 axios.get(`${backendUrl}/api/radiology`, config)
             ]);
 
-            // Keep only completed orders (lab orders must be verified & approved by a Lab Scientist)
+            // Keep only completed orders (lab & ophthalmology orders must be verified & approved)
             const completedLabs = (labRes.data || []).filter(o => o.status === 'completed' && o.approvedBy);
+            const completedOphths = (ophthRes.data || []).filter(o => o.status === 'completed' && o.approvedBy);
             const completedRads = (radRes.data || []).filter(o => o.status === 'completed');
 
             setLabOrders(completedLabs);
+            setOphthOrders(completedOphths);
             setRadiologyOrders(completedRads);
         } catch (error) {
             console.error('Error fetching investigation orders:', error);
@@ -173,6 +177,28 @@ const InvestigationResults = () => {
             raw: order
         }));
 
+        const ophthItems = ophthOrders.map(order => ({
+            id: order._id,
+            category: 'ophthalmology',
+            categoryLabel: 'Ophthalmology',
+            testName: order.testName,
+            patient: order.patient,
+            doctor: order.doctor,
+            visit: order.visit,
+            charge: order.charge,
+            createdAt: order.createdAt,
+            completedAt: order.approvedAt || order.signedAt || order.updatedAt || order.createdAt,
+            signedBy: order.signedBy,
+            approvedBy: order.approvedBy,
+            status: order.status,
+            clinicalDetails: order.clinicalDetails,
+            notes: order.notes,
+            result: order.result,
+            isExternal: isExternalOrder(order),
+            sourceLabel: isExternalOrder(order) ? 'External' : 'Internal',
+            raw: order
+        }));
+
         const radItems = radiologyOrders.map(order => ({
             id: order._id,
             category: 'radiology',
@@ -187,7 +213,7 @@ const InvestigationResults = () => {
             signedBy: order.signedBy,
             approvedBy: null,
             status: order.status,
-            clinicalDetails: order.notes,
+            clinicalDetails: order.clinicalDetails || order.notes,
             report: order.report || order.notes,
             images: order.images || [],
             resultImage: order.resultImage,
@@ -196,10 +222,10 @@ const InvestigationResults = () => {
             raw: order
         }));
 
-        return [...labItems, ...radItems].sort(
+        return [...labItems, ...ophthItems, ...radItems].sort(
             (a, b) => new Date(b.completedAt) - new Date(a.completedAt)
         );
-    }, [labOrders, radiologyOrders]);
+    }, [labOrders, ophthOrders, radiologyOrders]);
 
     // Apply filtering
     const filteredOrders = useMemo(() => {
@@ -276,11 +302,12 @@ const InvestigationResults = () => {
     const stats = useMemo(() => {
         const total = unifiedOrders.length;
         const labs = unifiedOrders.filter(o => o.category === 'lab').length;
+        const ophths = unifiedOrders.filter(o => o.category === 'ophthalmology').length;
         const rads = unifiedOrders.filter(o => o.category === 'radiology').length;
         const internal = unifiedOrders.filter(o => !o.isExternal).length;
         const external = unifiedOrders.filter(o => o.isExternal).length;
 
-        return { total, labs, rads, internal, external };
+        return { total, labs, ophths, rads, internal, external };
     }, [unifiedOrders]);
 
     // Universal Print Method
@@ -291,15 +318,20 @@ const InvestigationResults = () => {
             return;
         }
 
-        const isLab = item.category === 'lab';
+        const isLab = item.category === 'lab' || item.category === 'ophthalmology';
+        const isOphth = item.category === 'ophthalmology';
         if (isLab && !item.approvedBy) {
-            toast.error(t('Lab results cannot be printed until approved by a Lab Scientist.'));
+            toast.error(isOphth
+                ? t('Ophthalmology results cannot be printed until approved by an Ophthalmologist.')
+                : t('Lab results cannot be printed until approved by a Lab Scientist.'));
             return;
         }
         const dateLocale = language === 'fr' ? 'fr-FR' : 'en-GB';
-        const title = isLab
-            ? (language === 'fr' ? `Rapport de laboratoire - ${item.testName}` : `Laboratory Report - ${item.testName}`)
-            : (language === 'fr' ? `Rapport de radiologie - ${item.testName}` : `Radiology Report - ${item.testName}`);
+        const title = isOphth
+            ? (language === 'fr' ? `Rapport d'ophtalmologie - ${item.testName}` : `Ophthalmology Report - ${item.testName}`)
+            : isLab
+                ? (language === 'fr' ? `Rapport de laboratoire - ${item.testName}` : `Laboratory Report - ${item.testName}`)
+                : (language === 'fr' ? `Rapport de radiologie - ${item.testName}` : `Radiology Report - ${item.testName}`);
 
         const logoHtml = systemSettings?.hospitalLogo
             ? `<img src="${systemSettings.hospitalLogo}" style="height: 120px; max-width: 240px; object-fit: contain; margin-bottom: 5px;" />`
@@ -822,6 +854,16 @@ const InvestigationResults = () => {
                                 <FaFlask size={11} /> {language === 'fr' ? `Laboratoire (${stats.labs})` : `Laboratory (${stats.labs})`}
                             </button>
                             <button
+                                onClick={() => setCategoryFilter('ophthalmology')}
+                                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${
+                                    categoryFilter === 'ophthalmology'
+                                        ? 'bg-teal-600 text-white shadow-sm'
+                                        : 'bg-teal-50 text-teal-700 hover:bg-teal-100'
+                                }`}
+                            >
+                                <FaEye size={11} /> {language === 'fr' ? `Ophtalmologie (${stats.ophths})` : `Ophthalmology (${stats.ophths})`}
+                            </button>
+                            <button
                                 onClick={() => setCategoryFilter('radiology')}
                                 className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${
                                     categoryFilter === 'radiology'
@@ -932,6 +974,7 @@ const InvestigationResults = () => {
                                 <tbody className="divide-y divide-gray-100 text-sm">
                                     {filteredOrders.map((item) => {
                                         const isLab = item.category === 'lab';
+                                        const isOphth = item.category === 'ophthalmology';
                                         return (
                                             <tr
                                                 key={item.id}
@@ -942,7 +985,7 @@ const InvestigationResults = () => {
                                                 <td className="py-3.5 px-4">
                                                     <div className="flex items-center gap-3">
                                                         <div className={`w-9 h-9 rounded-xl flex items-center justify-center font-bold text-xs ${
-                                                            isLab ? 'bg-purple-100 text-purple-700' : 'bg-blue-100 text-blue-700'
+                                                            isLab ? 'bg-purple-100 text-purple-700' : isOphth ? 'bg-teal-100 text-teal-700' : 'bg-blue-100 text-blue-700'
                                                         }`}>
                                                             {item.patient?.name ? item.patient.name.charAt(0).toUpperCase() : 'W'}
                                                         </div>
@@ -973,9 +1016,11 @@ const InvestigationResults = () => {
                                                         <span className={`px-2 py-0.5 rounded text-[10px] font-extrabold uppercase tracking-wide ${
                                                             isLab
                                                                 ? 'bg-purple-100 text-purple-800 border border-purple-200'
-                                                                : 'bg-blue-100 text-blue-800 border border-blue-200'
+                                                                : isOphth
+                                                                    ? 'bg-teal-100 text-teal-800 border border-teal-200'
+                                                                    : 'bg-blue-100 text-blue-800 border border-blue-200'
                                                         }`}>
-                                                            {isLab ? t('Lab') : t('Radiology')}
+                                                            {isLab ? t('Lab') : isOphth ? t('Ophthalmology') : t('Radiology')}
                                                         </span>
                                                         <span className="font-bold text-gray-800 text-sm">
                                                             {item.testName}
@@ -1078,9 +1123,11 @@ const InvestigationResults = () => {
                                     <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${
                                         selectedItem.category === 'lab'
                                             ? 'bg-purple-100 text-purple-700'
-                                            : 'bg-blue-100 text-blue-700'
+                                            : selectedItem.category === 'ophthalmology'
+                                                ? 'bg-teal-100 text-teal-700'
+                                                : 'bg-blue-100 text-blue-700'
                                     }`}>
-                                        {selectedItem.category === 'lab' ? <FaFlask size={18} /> : <FaMicroscope size={18} />}
+                                        {selectedItem.category === 'lab' ? <FaFlask size={18} /> : selectedItem.category === 'ophthalmology' ? <FaEye size={18} /> : <FaMicroscope size={18} />}
                                     </div>
                                     <div>
                                         <div className="flex items-center gap-2">
@@ -1150,10 +1197,10 @@ const InvestigationResults = () => {
                                 )}
 
                                 {/* Results View */}
-                                {selectedItem.category === 'lab' ? (
+                                {(selectedItem.category === 'lab' || selectedItem.category === 'ophthalmology') ? (
                                     <div>
                                         <h4 className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-3">
-                                            {t('Laboratory Results')}
+                                            {selectedItem.category === 'ophthalmology' ? t('Ophthalmology Results') : t('Laboratory Results')}
                                         </h4>
                                         {(() => {
                                             try {

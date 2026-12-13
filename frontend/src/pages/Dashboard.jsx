@@ -5,9 +5,10 @@ import { AppContext } from '../context/AppContext';
 import { useNavigate } from 'react-router-dom';
 import Layout from '../components/Layout';
 import AdminDashboard from './AdminDashboard';
-import { FaUserMd, FaPrescription, FaVials, FaCreditCard, FaUserNurse, FaCalendarDay, FaUserCheck, FaNotesMedical, FaClock, FaCalendarAlt, FaFlask, FaMicroscope, FaHistory, FaBriefcaseMedical, FaChartBar, FaFileInvoiceDollar, FaReceipt, FaCheckCircle, FaXRay, FaHospitalUser, FaFileMedicalAlt } from 'react-icons/fa';
+import { FaUserMd, FaPrescription, FaVials, FaCreditCard, FaUserNurse, FaCalendarDay, FaUserCheck, FaNotesMedical, FaClock, FaCalendarAlt, FaFlask, FaMicroscope, FaHistory, FaBriefcaseMedical, FaChartBar, FaFileInvoiceDollar, FaReceipt, FaCheckCircle, FaXRay, FaEye, FaHospitalUser, FaFileMedicalAlt } from 'react-icons/fa';
 import { formatCompactNumber, formatCurrency } from '../utils/formatters';
 import { useLanguage } from '../context/LanguageContext';
+import { getUserRoles, hasRole } from '../utils/roleUtils';
 
 const Dashboard = () => {
     const { user } = useContext(AuthContext);
@@ -18,7 +19,7 @@ const Dashboard = () => {
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
-        if (user && !['admin', 'super_admin', 'readonly_admin'].includes(user.role)) {
+        if (user && !hasRole(user, 'admin', 'super_admin', 'readonly_admin')) {
             fetchUserStats();
         }
     }, [user, backendUrl]);
@@ -37,7 +38,7 @@ const Dashboard = () => {
     };
 
     // Show AdminDashboard for admin and super_admin users
-    if (user.role === 'admin' || user.role === 'super_admin' || user.role === 'readonly_admin') {
+    if (hasRole(user, 'admin', 'super_admin', 'readonly_admin')) {
         return <AdminDashboard />;
     }
 
@@ -49,6 +50,9 @@ const Dashboard = () => {
             receptionist: language === 'fr' ? 'Réceptionniste' : 'Receptionist',
             cashier: language === 'fr' ? 'Caissier' : 'Cashier',
             lab_technician: language === 'fr' ? 'Technicien de laboratoire' : 'Lab Technician',
+            lab_scientist: language === 'fr' ? 'Scientifique de laboratoire' : 'Lab Scientist',
+            ophthalmology_technician: language === 'fr' ? 'Technicien d\'ophtalmologie' : 'Ophthalmology Technician',
+            ophthalmologist: language === 'fr' ? 'Ophtalmologue' : 'Ophthalmologist',
             radiologist: language === 'fr' ? 'Radiologue' : 'Radiologist',
             claims_officer: language === 'fr' ? 'Gestionnaire des réclamations' : 'Claims Officer',
             claim_officer: language === 'fr' ? 'Gestionnaire des réclamations' : 'Claims Officer',
@@ -61,7 +65,7 @@ const Dashboard = () => {
         return t(fallback);
     };
 
-    const roleLabel = getRoleLabel(user.role);
+    const roleLabel = getUserRoles(user).map(getRoleLabel).join(' • ');
     const formattedDate = new Date().toLocaleDateString(
         language === 'fr' ? 'fr-FR' : 'en-GB',
         { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }
@@ -138,7 +142,7 @@ const Dashboard = () => {
                 {/* Statistics Grid */}
                 {!loading && Object.keys(stats).length > 0 && (
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 tracking-tight">
-                        {user.role === 'receptionist' && (
+                        {hasRole(user, 'receptionist') && (
                             <>
                                 <StatCard title="Registered Today" value={stats.registeredToday} icon={FaUserCheck} color="blue" subtitle="DAILY GROWTH" />
                                 <StatCard title="Total Registered" value={stats.totalRegistered} icon={FaBriefcaseMedical} color="indigo" subtitle="LIFETIME IMPACT" />
@@ -146,7 +150,7 @@ const Dashboard = () => {
                                 <StatCard title="Total Visits" value={stats.totalEncounters} icon={FaHistory} color="purple" subtitle="CUMULATIVE LOAD" />
                             </>
                         )}
-                        {user.role === 'nurse' && (
+                        {hasRole(user, 'nurse') && (
                             <>
                                 <StatCard title="Vitals Captured" value={stats.vitalsToday} icon={FaUserNurse} color="pink" subtitle="TRAINING TODAY" />
                                 <StatCard title="Lifetime Vitals" value={stats.totalVitals} icon={FaHistory} color="rose" subtitle="TOTAL TRIAGES" />
@@ -162,7 +166,7 @@ const Dashboard = () => {
                                 <StatCard title="Total Prescriptions" value={stats.totalPrescriptions} icon={FaHistory} color="teal" subtitle="LIFETIME SCRIPTS" />
                             </>
                         )}
-                        {user.role === 'cashier' && (
+                        {hasRole(user, 'cashier') && (
                             <>
                                 <StatCard title="Collected Today" value={stats.paymentsCollected} icon={FaCreditCard} color="green" subtitle="DAILY REVENUE" />
                                 <StatCard title="Lifetime Revenue" value={stats.lifetimeRevenue} icon={FaHistory} color="purple" subtitle="CUMULATIVE" />
@@ -170,7 +174,7 @@ const Dashboard = () => {
                                 <StatCard title="Total Receipts" value={stats.totalReceipts} icon={FaChartBar} color="orange" subtitle="LIFETIME COUNT" />
                             </>
                         )}
-                        {user.role === 'pharmacist' && (
+                        {hasRole(user, 'pharmacist') && (
                             <>
                                 <StatCard title="Dispensed Today" value={stats.dispensedToday} icon={FaPrescription} color="emerald" subtitle="SALES VOLUME" />
                                 <StatCard title="Lifetime Dispensed" value={stats.totalDispensed} icon={FaHistory} color="teal" subtitle="CUMULATIVE SALES" />
@@ -186,7 +190,7 @@ const Dashboard = () => {
                                 <StatCard title="Total Impact" value={stats.totalTestsSigned || 0} icon={FaVials} color="pink" subtitle="CUMULATIVE LOAD" />
                             </>
                         )}
-                        {user.role === 'radiologist' && (
+                        {hasRole(user, 'radiologist') && (
                             <>
                                 <StatCard title="Imaging Today" value={stats.scansToday} icon={FaMicroscope} color="indigo" subtitle="REPORTS SIGNED" />
                                 <StatCard title="Lifetime Imaging" value={stats.totalScansSigned} icon={FaHistory} color="blue" subtitle="TOTAL SCANS" />
@@ -194,7 +198,7 @@ const Dashboard = () => {
                                 <StatCard title="Total Reach" value={stats.totalScansSigned || 0} icon={FaXRay || FaMicroscope} color="cyan" subtitle="CUMULATIVE CARE" />
                             </>
                         )}
-                        {(user.role === 'claims_officer' || user.role === 'claim_officer') && (
+                        {hasRole(user, 'claims_officer', 'claim_officer') && (
                             <>
                                 <StatCard title="Total Claims" value={stats.totalClaims} icon={FaFileInvoiceDollar} color="blue" subtitle="ALL CLAIMS" />
                                 <StatCard title="Pending Claims" value={stats.pendingClaims} icon={FaClock} color="orange" subtitle="DRAFT / PENDING" />
@@ -219,7 +223,7 @@ const Dashboard = () => {
                         </div>
 
                         {/* Role Specific Actions */}
-                        {user.role === 'doctor' && (
+                        {hasRole(user, 'doctor') && (
                             <>
                                 <div onClick={() => navigate('/patients')} className="bg-white p-6 rounded-xl shadow-sm border border-gray-100 cursor-pointer hover:shadow-lg hover:border-blue-400 transition group">
                                     <div className="w-12 h-12 bg-blue-50 text-blue-600 rounded-lg flex items-center justify-center mb-4 group-hover:bg-blue-600 group-hover:text-white transition">
@@ -238,7 +242,7 @@ const Dashboard = () => {
                             </>
                         )}
 
-                        {user.role === 'pharmacist' && (
+                        {hasRole(user, 'pharmacist') && (
                             <>
                                 <div onClick={() => navigate('/pharmacy/prescriptions')} className="bg-white p-6 rounded-xl shadow-sm border border-gray-100 cursor-pointer hover:shadow-lg hover:border-green-400 transition group">
                                     <div className="w-12 h-12 bg-green-50 text-green-600 rounded-lg flex items-center justify-center mb-4 group-hover:bg-green-600 group-hover:text-white transition">
@@ -257,7 +261,7 @@ const Dashboard = () => {
                             </>
                         )}
 
-                        {user.role === 'receptionist' && (
+                        {hasRole(user, 'receptionist') && (
                             <>
                                 <div onClick={() => navigate('/front-desk')} className="bg-white p-6 rounded-xl shadow-sm border border-gray-100 cursor-pointer hover:shadow-lg hover:border-green-400 transition group">
                                     <div className="w-12 h-12 bg-green-50 text-green-600 rounded-lg flex items-center justify-center mb-4 group-hover:bg-green-600 group-hover:text-white transition">
@@ -276,7 +280,7 @@ const Dashboard = () => {
                             </>
                         )}
 
-                        {user.role === 'nurse' && (
+                        {hasRole(user, 'nurse') && (
                             <div onClick={() => navigate('/nurse/triage')} className="bg-white p-6 rounded-xl shadow-sm border border-gray-100 cursor-pointer hover:shadow-lg hover:border-pink-400 transition group">
                                 <div className="w-12 h-12 bg-pink-50 text-pink-600 rounded-lg flex items-center justify-center mb-4 group-hover:bg-pink-600 group-hover:text-white transition">
                                     <FaUserNurse size={20} />
@@ -286,7 +290,7 @@ const Dashboard = () => {
                             </div>
                         )}
 
-                        {user.role === 'cashier' && (
+                        {hasRole(user, 'cashier') && (
                             <div onClick={() => navigate('/cashier')} className="bg-white p-6 rounded-xl shadow-sm border border-gray-100 cursor-pointer hover:shadow-lg hover:border-yellow-400 transition group">
                                 <div className="w-12 h-12 bg-yellow-50 text-yellow-600 rounded-lg flex items-center justify-center mb-4 group-hover:bg-yellow-600 group-hover:text-white transition">
                                     <FaCreditCard size={20} />
@@ -296,7 +300,7 @@ const Dashboard = () => {
                             </div>
                         )}
 
-                        {user.role === 'lab_technician' && (
+                        {hasRole(user, 'lab_technician', 'lab_scientist') && (
                             <div onClick={() => navigate('/lab')} className="bg-white p-6 rounded-xl shadow-sm border border-gray-100 cursor-pointer hover:shadow-lg hover:border-purple-400 transition group">
                                 <div className="w-12 h-12 bg-purple-50 text-purple-600 rounded-lg flex items-center justify-center mb-4 group-hover:bg-purple-600 group-hover:text-white transition">
                                     <FaFlask size={20} />
@@ -306,7 +310,17 @@ const Dashboard = () => {
                             </div>
                         )}
 
-                        {user.role === 'radiologist' && (
+                        {hasRole(user, 'ophthalmology_technician', 'ophthalmologist') && (
+                            <div onClick={() => navigate('/ophthalmology')} className="bg-white p-6 rounded-xl shadow-sm border border-gray-100 cursor-pointer hover:shadow-lg hover:border-teal-400 transition group">
+                                <div className="w-12 h-12 bg-teal-50 text-teal-600 rounded-lg flex items-center justify-center mb-4 group-hover:bg-teal-600 group-hover:text-white transition">
+                                    <FaEye size={20} />
+                                </div>
+                                <h3 className="text-lg font-bold mb-2 text-teal-700">{t('Ophthalmology Dashboard')}</h3>
+                                <p className="text-gray-500 text-sm">{t('View & update ophthalmology investigation orders.')}</p>
+                            </div>
+                        )}
+
+                        {hasRole(user, 'radiologist') && (
                             <div onClick={() => navigate('/radiology')} className="bg-white p-6 rounded-xl shadow-sm border border-gray-100 cursor-pointer hover:shadow-lg hover:border-indigo-400 transition group">
                                 <div className="w-12 h-12 bg-indigo-50 text-indigo-600 rounded-lg flex items-center justify-center mb-4 group-hover:bg-indigo-600 group-hover:text-white transition">
                                     <FaMicroscope size={20} />
@@ -316,7 +330,7 @@ const Dashboard = () => {
                             </div>
                         )}
 
-                        {(user.role === 'claims_officer' || user.role === 'claim_officer') && (
+                        {hasRole(user, 'claims_officer', 'claim_officer') && (
                             <>
                                 <div onClick={() => navigate('/admin/claims-management')} className="bg-white p-6 rounded-xl shadow-sm border border-gray-100 cursor-pointer hover:shadow-lg hover:border-blue-400 transition group">
                                     <div className="w-12 h-12 bg-blue-50 text-blue-600 rounded-lg flex items-center justify-center mb-4 group-hover:bg-blue-600 group-hover:text-white transition">

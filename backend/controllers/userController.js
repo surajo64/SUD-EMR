@@ -1,6 +1,7 @@
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 const User = require('../models/userModel');
+const { getUserRoles, normalizeRolesInput } = require('../utils/roleUtils');
 
 const generateToken = (id) => {
     return jwt.sign({ id }, process.env.JWT_SECRET, {
@@ -12,9 +13,10 @@ const generateToken = (id) => {
 // @route   POST /api/users
 // @access  Public (or Admin only in real app)
 const registerUser = async (req, res) => {
-    const { name, email, password, role, assignedPharmacy, labSpecialization, assignedSpecialityClinic } = req.body;
+    const { name, email, password, role, roles, assignedPharmacy, labSpecialization, assignedSpecialityClinic } = req.body;
+    const normalizedRoles = normalizeRolesInput(roles, role);
 
-    if (!name || !email || !password || !role) {
+    if (!name || !email || !password || normalizedRoles.length === 0) {
         return res.status(400).json({ message: 'Please add all fields' });
     }
 
@@ -28,7 +30,8 @@ const registerUser = async (req, res) => {
         name,
         email,
         password,
-        role,
+        role: normalizedRoles[0],
+        roles: normalizedRoles,
     };
 
     // Only add assignedPharmacy if provided (for pharmacists)
@@ -52,6 +55,7 @@ const registerUser = async (req, res) => {
             name: user.name,
             email: user.email,
             role: user.role,
+            roles: getUserRoles(user),
             assignedPharmacy: user.assignedPharmacy,
             assignedSpecialityClinic: user.assignedSpecialityClinic,
             labSpecialization: user.labSpecialization,
@@ -78,6 +82,7 @@ const loginUser = async (req, res) => {
             name: user.name,
             email: user.email,
             role: user.role,
+            roles: getUserRoles(user),
             assignedPharmacy: user.assignedPharmacy,
             assignedSpecialityClinic: user.assignedSpecialityClinic,
             labSpecialization: user.labSpecialization,
@@ -116,7 +121,7 @@ const getAllUsers = async (req, res) => {
 // @access  Private
 const getDoctors = async (req, res) => {
     try {
-        const doctors = await User.find({ role: 'doctor' })
+        const doctors = await User.find({ $or: [{ role: 'doctor' }, { roles: 'doctor' }] })
             .select('-password')
             .populate('assignedSpecialityClinic', 'name department')
             .sort({ name: 1 });
@@ -131,7 +136,7 @@ const getDoctors = async (req, res) => {
 // @access  Private (Admin only)
 const updateUser = async (req, res) => {
     try {
-        const { name, email, role, isActive, assignedPharmacy, labSpecialization, assignedSpecialityClinic } = req.body;
+        const { name, email, role, roles, isActive, assignedPharmacy, labSpecialization, assignedSpecialityClinic } = req.body;
 
         const user = await User.findById(req.params.id);
 
@@ -149,7 +154,14 @@ const updateUser = async (req, res) => {
 
         user.name = name || user.name;
         user.email = email || user.email;
-        user.role = role || user.role;
+        if (Array.isArray(roles) && roles.length > 0) {
+            const normalizedRoles = normalizeRolesInput(roles);
+            user.roles = normalizedRoles;
+            user.role = normalizedRoles[0];
+        } else if (role) {
+            user.role = role;
+            user.roles = [role];
+        }
         if (isActive !== undefined) user.isActive = isActive;
 
         // Handle pharmacy assignment
@@ -175,6 +187,7 @@ const updateUser = async (req, res) => {
             name: updatedUser.name,
             email: updatedUser.email,
             role: updatedUser.role,
+            roles: getUserRoles(updatedUser),
             isActive: updatedUser.isActive,
             assignedPharmacy: updatedUser.assignedPharmacy,
             assignedSpecialityClinic: updatedUser.assignedSpecialityClinic,

@@ -4,6 +4,7 @@ import axios from 'axios';
 import AuthContext from '../context/AuthContext';
 import { AppContext } from '../context/AppContext';
 import { useLanguage } from '../context/LanguageContext';
+import { hasRole } from '../utils/roleUtils';
 import Layout from '../components/Layout';
 import { toast } from 'react-toastify';
 import { parseRange, checkRange, getRangeColorClass } from '../utils/labUtils';
@@ -261,7 +262,7 @@ const LabDashboard = () => {
                     result: resultData,
                     signedBy: user._id,
                     resultDate: new Date(),
-                    autoApprove: autoApprove && user.role === 'lab_scientist'
+                    autoApprove: autoApprove && hasRole(user, 'lab_scientist')
                 },
                 config
             );
@@ -344,7 +345,7 @@ const LabDashboard = () => {
                     result: resultData,
                     signedBy: user._id,
                     resultDate: new Date(),
-                    autoApprove: autoApprove && user.role === 'lab_scientist'
+                    autoApprove: autoApprove && hasRole(user, 'lab_scientist')
                 },
                 config
             );
@@ -587,7 +588,7 @@ const LabDashboard = () => {
         }
 
         // Specialization check - Technician or scientist should only see their specialization's tests
-        if (user.role === 'lab_technician' || user.role === 'lab_scientist') {
+        if (hasRole(user, 'lab_technician', 'lab_scientist')) {
             if (user.labSpecialization && user.labSpecialization !== 'All Lab Test') {
                 if (order.labSpecialization && order.labSpecialization !== user.labSpecialization) {
                     return false;
@@ -871,7 +872,7 @@ const LabDashboard = () => {
                                                                                 <FaFileAlt size={12} />
                                                                             </button>
                                                                         ) : null}
-                                                                        {((user.role === 'lab_technician' && !order.approvedBy) || user.role === 'lab_scientist') && (
+                                                                        {((hasRole(user, 'lab_technician') && !order.approvedBy) || hasRole(user, 'lab_scientist')) && (
                                                                             <button
                                                                                 onClick={() => {
                                                                                     setEditResultModal(order);
@@ -905,7 +906,7 @@ const LabDashboard = () => {
                                                                                 <FaEdit size={12} />
                                                                             </button>
                                                                         )}
-                                                                        {user.role === 'lab_scientist' && !order.approvedBy && (
+                                                                        {hasRole(user, 'lab_scientist') && !order.approvedBy && (
                                                                             <>
                                                                                 <button
                                                                                     onClick={() => handleApproveResult(order._id)}
@@ -1149,7 +1150,7 @@ const LabDashboard = () => {
                                 >
                                     <FaSave /> {selectedOrder.result ? t('Update & Re-sign Results') : t('Save & Sign Results')}
                                 </button>
-                                {user.role === 'lab_scientist' && (
+                                {hasRole(user, 'lab_scientist') && (
                                     <button
                                         onClick={() => handleSaveResults(true)}
                                         className="w-full mt-2 bg-emerald-700 text-white px-6 py-3 rounded hover:bg-emerald-800 font-bold flex items-center justify-center gap-2 shadow"
@@ -1363,7 +1364,7 @@ const LabDashboard = () => {
                             {/* PRINT AREA END */}
 
                             <div className="flex gap-2 mt-6 no-print">
-                                {user.role === 'lab_scientist' && !viewResultModal.approvedBy && (
+                                {hasRole(user, 'lab_scientist') && !viewResultModal.approvedBy && (
                                     <button
                                         onClick={async () => {
                                             await handleApproveResult(viewResultModal._id);
@@ -1516,7 +1517,7 @@ const LabDashboard = () => {
                                 >
                                     <FaSave /> {t('Save & Re-sign')}
                                 </button>
-                                {user.role === 'lab_scientist' && (
+                                {hasRole(user, 'lab_scientist') && (
                                     <button
                                         onClick={() => handleEditResult(true)}
                                         className="flex-1 bg-emerald-700 text-white px-6 py-3 rounded hover:bg-emerald-800 font-semibold flex items-center justify-center gap-2"

@@ -13,6 +13,7 @@ import { FaTimes, FaFileMedical, FaPills, FaChevronDown, FaChevronUp, FaHeartbea
 import icd11Data from '../data/icd11.json';
 import useHospitalSettings from '../hooks/useHospitalSettings';
 import { useLanguage } from '../context/LanguageContext';
+import { hasRole, hasOnlyRoles } from '../utils/roleUtils';
 
 const getNurseFirstName = (fullName, unknownLabel = 'Unknown') => {
     if (!fullName) return unknownLabel;
@@ -179,6 +180,7 @@ const PatientDetails = () => {
     const [vitals, setVitals] = useState(null);
     const [vitalsList, setVitalsList] = useState([]);
     const [labCharges, setLabCharges] = useState([]);
+    const [ophthalmologyCharges, setOphthalmologyCharges] = useState([]);
     const [radiologyCharges, setRadiologyCharges] = useState([]);
     const [inventoryDrugs, setInventoryDrugs] = useState([]);
     const [expandedDays, setExpandedDays] = useState({});
@@ -630,17 +632,13 @@ const PatientDetails = () => {
     const [taskToComplete, setTaskToComplete] = useState(null);
     const [nurseTaskComment, setNurseTaskComment] = useState('');
 
-    // Orders
-    const [selectedLabTest, setSelectedLabTest] = useState('');
-    const [tempLabOrders, setTempLabOrders] = useState([]); // Multi-select for Lab
-    const [labSearchTerm, setLabSearchTerm] = useState('');
-    const [showLabDropdown, setShowLabDropdown] = useState(false);
-    const [labClinicalDetails, setLabClinicalDetails] = useState('');
-
-    const [selectedRadTest, setSelectedRadTest] = useState('');
-    const [tempRadOrders, setTempRadOrders] = useState([]); // Multi-select for Radiology
-    const [radSearchTerm, setRadSearchTerm] = useState('');
-    const [showRadDropdown, setShowRadDropdown] = useState(false);
+    // Unified Investigation Orders
+    const [investigationType, setInvestigationType] = useState(''); // 'lab', 'ophthalmology', 'radiology'
+    const [selectedInvestigationTest, setSelectedInvestigationTest] = useState('');
+    const [tempInvestigationOrders, setTempInvestigationOrders] = useState([]);
+    const [investigationSearchTerm, setInvestigationSearchTerm] = useState('');
+    const [showInvestigationDropdown, setShowInvestigationDropdown] = useState(false);
+    const [investigationClinicalDetails, setInvestigationClinicalDetails] = useState('');
     const [selectedDrug, setSelectedDrug] = useState('');
     const [drugQuantity, setDrugQuantity] = useState(1);
     const [drugStrength, setDrugStrength] = useState('');
@@ -668,6 +666,7 @@ const PatientDetails = () => {
     const [pastEncounters, setPastEncounters] = useState([]);
     const [viewingPastEncounter, setViewingPastEncounter] = useState(false); // New state for read-only mode
     const [currentLabOrders, setCurrentLabOrders] = useState([]);
+    const [currentOphthOrders, setCurrentOphthOrders] = useState([]);
     const [currentRadOrders, setCurrentRadOrders] = useState([]);
     const [currentPrescriptions, setCurrentPrescriptions] = useState([]);
     const [clinicalNotes, setClinicalNotes] = useState([]); // Other Notes (general)
@@ -975,8 +974,7 @@ const PatientDetails = () => {
     };
 
     // Modal States
-    const [showLabModal, setShowLabModal] = useState(false);
-    const [showRadModal, setShowRadModal] = useState(false);
+    const [showInvestigationModal, setShowInvestigationModal] = useState(false);
     const [showRxModal, setShowRxModal] = useState(false);
     const [showAppointmentModal, setShowAppointmentModal] = useState(false); // Appointment Modal State
     const [showReferralModal, setShowReferralModal] = useState(false); // Referral Modal State
@@ -1094,10 +1092,9 @@ const PatientDetails = () => {
 
     // Tab State - default based on user role
     const getDefaultTab = () => {
-        if (['lab_technician', 'lab_scientist'].includes(user?.role)) return 'lab';
-        if (user?.role === 'radiologist') return 'radiology';
-        if (user?.role === 'pharmacist') return 'prescriptions';
-        if (user?.role === 'receptionist') return 'referrals'; // Receptionists start at referrals tab
+        if (hasOnlyRoles(user, 'lab_technician', 'lab_scientist', 'radiologist', 'ophthalmology_technician', 'ophthalmologist')) return 'investigations';
+        if (hasOnlyRoles(user, 'pharmacist')) return 'prescriptions';
+        if (hasOnlyRoles(user, 'receptionist')) return 'referrals'; // Receptionists start at referrals tab
         return 'vitals';
     };
     const [activeTab, setActiveTab] = useState(getDefaultTab());
@@ -1505,9 +1502,10 @@ const PatientDetails = () => {
 
     const fetchEncounterDetails = async (encounterId, config) => {
         try {
-            const [vitalsRes, labRes, radRes, rxRes, visitRes, referralsRes] = await Promise.all([
+            const [vitalsRes, labRes, ophthRes, radRes, rxRes, visitRes, referralsRes] = await Promise.all([
                 axios.get(`${backendUrl}/api/vitals/visit/${encounterId}`, config),
                 axios.get(`${backendUrl}/api/lab/visit/${encounterId}`, config),
+                axios.get(`${backendUrl}/api/ophthalmology/visit/${encounterId}`, config),
                 axios.get(`${backendUrl}/api/radiology/visit/${encounterId}`, config),
                 axios.get(`${backendUrl}/api/prescriptions/visit/${encounterId}`, config),
                 axios.get(`${backendUrl}/api/visits/${encounterId}`, config),
@@ -1524,6 +1522,9 @@ const PatientDetails = () => {
 
             // Lab Orders
             setCurrentLabOrders(labRes.data);
+
+            // Ophthalmology Orders
+            setCurrentOphthOrders(ophthRes.data);
 
             // Radiology Orders
             setCurrentRadOrders(radRes.data);
@@ -1654,9 +1655,9 @@ const PatientDetails = () => {
     };
 
     // Determine if user can edit (read-only for receptionists, viewing past encounters, or inactive encounters)
-    const canEdit = ['doctor', 'admin'].includes(user?.role) && !viewingPastEncounter && isEncounterActive();
+    const canEdit = hasRole(user, 'doctor', 'admin', 'super_admin') && !viewingPastEncounter && isEncounterActive();
     // Nurses can also record theater forms (except Theatre Note which is doctor/admin only)
-    const canEditNurse = ['doctor', 'admin', 'nurse'].includes(user?.role) && !viewingPastEncounter && isEncounterActive();
+    const canEditNurse = hasRole(user, 'doctor', 'admin', 'super_admin', 'nurse') && !viewingPastEncounter && isEncounterActive();
 
     const fetchCharges = async () => {
         try {
@@ -1664,6 +1665,7 @@ const PatientDetails = () => {
             const { data } = await axios.get(`${backendUrl}/api/charges`, config);
 
             setLabCharges(data.filter(c => c.type === 'lab'));
+            setOphthalmologyCharges(data.filter(c => c.type === 'ophthalmology'));
             setRadiologyCharges(data.filter(c => c.type === 'radiology'));
 
             // Fetch inventory drugs - filter by doctor's pharmacy if doctor role
@@ -2111,36 +2113,44 @@ const PatientDetails = () => {
         }
     };
 
-    const handleAddLabToQueue = () => {
-        if (!selectedLabTest) return;
-        const test = labCharges.find(c => c._id === selectedLabTest);
+    const getChargesByInvestigationType = (type) => {
+        if (type === 'lab') return labCharges;
+        if (type === 'ophthalmology') return ophthalmologyCharges;
+        if (type === 'radiology') return radiologyCharges;
+        return [];
+    };
+
+    const handleAddInvestigationToQueue = () => {
+        if (!investigationType || !selectedInvestigationTest) return;
+        const chargesList = getChargesByInvestigationType(investigationType);
+        const test = chargesList.find(c => c._id === selectedInvestigationTest);
 
         if (test && test.active === false) {
             toast.error(t('This investigation is currently inactive or out of reagent.'));
             return;
         }
 
-        if (test && !tempLabOrders.find(item => item._id === test._id)) {
-            setTempLabOrders([...tempLabOrders, test]);
-            setSelectedLabTest(''); // Reset selection
-            setLabSearchTerm(''); // Reset search
-            toast.success(t('Test added to list'));
+        if (test && !tempInvestigationOrders.find(item => item._id === test._id && item.investigationType === investigationType)) {
+            setTempInvestigationOrders([...tempInvestigationOrders, { ...test, investigationType }]);
+            setSelectedInvestigationTest('');
+            setInvestigationSearchTerm('');
+            toast.success(t('Investigation added to list'));
         }
     };
 
-    const handleRemoveLabFromQueue = (id) => {
-        setTempLabOrders(tempLabOrders.filter(item => item._id !== id));
+    const handleRemoveInvestigationFromQueue = (id, type) => {
+        setTempInvestigationOrders(tempInvestigationOrders.filter(item => !(item._id === id && item.investigationType === type)));
     };
 
-    const handlePlaceLabOrder = async () => {
-        if (tempLabOrders.length === 0 && !selectedLabTest) return;
+    const handlePlaceInvestigationOrder = async () => {
+        if (tempInvestigationOrders.length === 0 && !selectedInvestigationTest) return;
 
-        // If user has a selected test but didn't add to queue, add it now
-        let ordersToPlace = [...tempLabOrders];
-        if (selectedLabTest) {
-            const test = labCharges.find(c => c._id === selectedLabTest);
-            if (test && !ordersToPlace.find(item => item._id === test._id)) {
-                ordersToPlace.push(test);
+        let ordersToPlace = [...tempInvestigationOrders];
+        if (selectedInvestigationTest && investigationType) {
+            const chargesList = getChargesByInvestigationType(investigationType);
+            const test = chargesList.find(c => c._id === selectedInvestigationTest);
+            if (test && !ordersToPlace.find(item => item._id === test._id && item.investigationType === investigationType)) {
+                ordersToPlace.push({ ...test, investigationType });
             }
         }
 
@@ -2150,126 +2160,89 @@ const PatientDetails = () => {
             setLoading(true);
             const config = { headers: { Authorization: `Bearer ${user.token}` } };
 
-            for (const test of ordersToPlace) {
+            let placedLab = false;
+            let placedOphth = false;
+            let placedRad = false;
+
+            for (const item of ordersToPlace) {
                 // 1. Add charge to encounter FIRST
                 const chargeRes = await axios.post(
                     `${backendUrl}/api/encounter-charges`,
                     {
                         encounterId: encounter._id,
                         patientId: patient._id,
-                        chargeId: test._id,
+                        chargeId: item._id,
                         quantity: 1
                     },
                     config
                 );
 
-                // 2. Create lab order with charge ID
-                await axios.post(
-                    `${backendUrl}/api/lab`,
-                    {
-                        patientId: patient._id,
-                        visitId: encounter._id,
-                        chargeId: chargeRes.data._id, // Link to charge
-                        testName: test.name,
-                        notes: 'Doctor ordered',
-                        clinicalDetails: labClinicalDetails
-                    },
-                    config
-                );
+                // 2. Create investigation order with charge ID
+                if (item.investigationType === 'lab') {
+                    await axios.post(
+                        `${backendUrl}/api/lab`,
+                        {
+                            patientId: patient._id,
+                            visitId: encounter._id,
+                            chargeId: chargeRes.data._id,
+                            testName: item.name,
+                            notes: 'Doctor ordered',
+                            clinicalDetails: investigationClinicalDetails
+                        },
+                        config
+                    );
+                    placedLab = true;
+                } else if (item.investigationType === 'ophthalmology') {
+                    await axios.post(
+                        `${backendUrl}/api/ophthalmology`,
+                        {
+                            patientId: patient._id,
+                            visitId: encounter._id,
+                            chargeId: chargeRes.data._id,
+                            testName: item.name,
+                            notes: 'Doctor ordered',
+                            clinicalDetails: investigationClinicalDetails
+                        },
+                        config
+                    );
+                    placedOphth = true;
+                } else if (item.investigationType === 'radiology') {
+                    await axios.post(
+                        `${backendUrl}/api/radiology`,
+                        {
+                            patientId: patient._id,
+                            visitId: encounter._id,
+                            chargeId: chargeRes.data._id,
+                            scanType: item.name,
+                            notes: 'Doctor ordered',
+                            clinicalDetails: investigationClinicalDetails
+                        },
+                        config
+                    );
+                    placedRad = true;
+                }
             }
 
-            toast.success(language === 'fr' ? `${ordersToPlace.length} demande(s) de laboratoire envoyée(s) !` : `${ordersToPlace.length} Lab order(s) placed!`);
-            setSelectedLabTest('');
-            setTempLabOrders([]);
-            setLabClinicalDetails('');
-            setShowLabModal(false);
-            // Refresh list
-            const labRes = await axios.get(`${backendUrl}/api/lab/visit/${encounter._id}`, config);
-            setCurrentLabOrders(labRes.data);
+            toast.success(language === 'fr'
+                ? `${ordersToPlace.length} demande(s) d'investigation envoyée(s) !`
+                : `${ordersToPlace.length} Investigation order(s) placed!`);
+
+            setInvestigationType('');
+            setSelectedInvestigationTest('');
+            setInvestigationSearchTerm('');
+            setTempInvestigationOrders([]);
+            setInvestigationClinicalDetails('');
+            setShowInvestigationModal(false);
+
+            // Refresh relevant lists
+            const refreshes = [];
+            if (placedLab) refreshes.push(axios.get(`${backendUrl}/api/lab/visit/${encounter._id}`, config).then(r => setCurrentLabOrders(r.data)));
+            if (placedOphth) refreshes.push(axios.get(`${backendUrl}/api/ophthalmology/visit/${encounter._id}`, config).then(r => setCurrentOphthOrders(r.data)));
+            if (placedRad) refreshes.push(axios.get(`${backendUrl}/api/radiology/visit/${encounter._id}`, config).then(r => setCurrentRadOrders(r.data)));
+            await Promise.all(refreshes);
         } catch (error) {
             console.error(error);
-            toast.error(t('Error placing lab order'));
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    const handleAddRadToQueue = () => {
-        if (!selectedRadTest) return;
-        const scan = radiologyCharges.find(c => c._id === selectedRadTest);
-
-        if (scan && scan.active === false) {
-            toast.error(t('This investigation is currently inactive or out of reagent.'));
-            return;
-        }
-
-        if (scan && !tempRadOrders.find(s => s._id === scan._id)) {
-            setTempRadOrders([...tempRadOrders, scan]);
-            setSelectedRadTest(''); // Reset selection
-            setRadSearchTerm(''); // Reset search
-            toast.success(t('Scan added to list'));
-        }
-    };
-
-    const handleRemoveRadFromQueue = (id) => {
-        setTempRadOrders(tempRadOrders.filter(s => s._id !== id));
-    };
-
-    const handlePlaceRadiologyOrder = async () => {
-        if (tempRadOrders.length === 0 && !selectedRadTest) return;
-
-        // If user has a selected test but didn't add to queue, add it now
-        let ordersToPlace = [...tempRadOrders];
-        if (selectedRadTest) {
-            const scan = radiologyCharges.find(c => c._id === selectedRadTest);
-            if (scan && !ordersToPlace.find(s => s._id === scan._id)) {
-                ordersToPlace.push(scan);
-            }
-        }
-
-        if (ordersToPlace.length === 0) return;
-
-        try {
-            setLoading(true);
-            const config = { headers: { Authorization: `Bearer ${user.token}` } };
-
-            for (const scan of ordersToPlace) {
-                // 1. Add charge to encounter FIRST
-                const chargeRes = await axios.post(
-                    `${backendUrl}/api/encounter-charges`,
-                    {
-                        encounterId: encounter._id,
-                        patientId: patient._id,
-                        chargeId: scan._id,
-                        quantity: 1
-                    },
-                    config
-                );
-
-                // 2. Create radiology order with charge ID
-                await axios.post(
-                    `${backendUrl}/api/radiology`,
-                    {
-                        patientId: patient._id,
-                        visitId: encounter._id,
-                        chargeId: chargeRes.data._id, // Link to charge
-                        scanType: scan.name,
-                        notes: 'Doctor ordered'
-                    },
-                    config
-                );
-            }
-
-            toast.success(language === 'fr' ? `${ordersToPlace.length} demande(s) de radiologie envoyée(s) !` : `${ordersToPlace.length} Radiology order(s) placed!`);
-            setSelectedRadTest('');
-            setTempRadOrders([]);
-            setShowRadModal(false);
-            // Refresh list
-            const radRes = await axios.get(`${backendUrl}/api/radiology/visit/${encounter._id}`, config);
-            setCurrentRadOrders(radRes.data);
-        } catch (error) {
-            console.error(error);
-            toast.error(t('Error placing radiology order'));
+            toast.error(error.response?.data?.message || t('Error placing investigation order'));
         } finally {
             setLoading(false);
         }
@@ -2600,7 +2573,7 @@ const PatientDetails = () => {
     };
 
     const handleDeleteOrder = async (type, orderId) => {
-        const typeLabelFr = type === 'lab' ? 'de laboratoire' : type === 'radiology' ? 'de radiologie' : 'de prescription';
+        const typeLabelFr = type === 'lab' ? 'de laboratoire' : type === 'ophthalmology' ? "d'ophtalmologie" : type === 'radiology' ? 'de radiologie' : 'de prescription';
         const confirmMsg = language === 'fr'
             ? `Êtes-vous sûr de vouloir supprimer cette demande ${typeLabelFr} ? Cela supprimera également les frais en attente associés.`
             : `Are you sure you want to delete this ${type} order? This will also remove the associated pending charge.`;
@@ -2611,6 +2584,7 @@ const PatientDetails = () => {
             const config = { headers: { Authorization: `Bearer ${user.token}` } };
             let endpoint = '';
             if (type === 'lab') endpoint = `${backendUrl}/api/lab/${orderId}`;
+            else if (type === 'ophthalmology') endpoint = `${backendUrl}/api/ophthalmology/${orderId}`;
             else if (type === 'radiology') endpoint = `${backendUrl}/api/radiology/${orderId}`;
             else if (type === 'prescription') endpoint = `${backendUrl}/api/prescriptions/${orderId}`;
 
@@ -2623,6 +2597,9 @@ const PatientDetails = () => {
             if (type === 'lab') {
                 const labRes = await axios.get(`${backendUrl}/api/lab/visit/${encounter._id}`, config);
                 setCurrentLabOrders(labRes.data);
+            } else if (type === 'ophthalmology') {
+                const ophthRes = await axios.get(`${backendUrl}/api/ophthalmology/visit/${encounter._id}`, config);
+                setCurrentOphthOrders(ophthRes.data);
             } else if (type === 'radiology') {
                 const radRes = await axios.get(`${backendUrl}/api/radiology/visit/${encounter._id}`, config);
                 setCurrentRadOrders(radRes.data);
@@ -3053,8 +3030,8 @@ const PatientDetails = () => {
                                 <>
                                     {/* Tab Navigation */}
                                     <div className="border-b flex">
-                                        {/* Vitals & SOAP - Hidden for lab_technician, radiologist, and pharmacist */}
-                                        {!['lab_technician', 'lab_scientist', 'radiologist', 'pharmacist'].includes(user.role) && (
+                                        {/* Vitals & SOAP - Hidden when user only has lab, ophthalmology, radiologist, or pharmacist roles */}
+                                        {!hasOnlyRoles(user, 'lab_technician', 'lab_scientist', 'ophthalmology_technician', 'ophthalmologist', 'radiologist', 'pharmacist') && (
                                             <>
                                                 <button
                                                     onClick={() => setActiveTab('vitals')}
@@ -3079,28 +3056,18 @@ const PatientDetails = () => {
                                             </>
                                         )}
 
-                                        {/* Lab Orders - Show for doctors, lab_technician, lab_scientist, and receptionist */}
-                                        {!['radiologist', 'pharmacist'].includes(user.role) && (
+                                        {/* Investigations (Lab + Ophthalmology + Radiology) - Hidden when user is only pharmacist */}
+                                        {!hasOnlyRoles(user, 'pharmacist') && (
                                             <button
-                                                onClick={() => setActiveTab('lab')}
-                                                className={`px-6 py-3 font-semibold flex items-center gap-2 ${activeTab === 'lab' ? 'border-b-2 border-purple-600 text-purple-600' : 'text-gray-600 hover:text-gray-800'}`}
+                                                onClick={() => setActiveTab('investigations')}
+                                                className={`px-6 py-3 font-semibold flex items-center gap-2 ${activeTab === 'investigations' ? 'border-b-2 border-purple-600 text-purple-600' : 'text-gray-600 hover:text-gray-800'}`}
                                             >
-                                                <FaVial /> {t('Lab Orders')} ({currentLabOrders.length})
+                                                <FaVial /> {t('Investigations')} ({currentLabOrders.length + currentOphthOrders.length + currentRadOrders.length})
                                             </button>
                                         )}
 
-                                        {/* Radiology - Show for doctors, radiologist, and receptionist */}
-                                        {!['lab_technician', 'lab_scientist', 'pharmacist'].includes(user.role) && (
-                                            <button
-                                                onClick={() => setActiveTab('radiology')}
-                                                className={`px-6 py-3 font-semibold flex items-center gap-2 ${activeTab === 'radiology' ? 'border-b-2 border-indigo-600 text-indigo-600' : 'text-gray-600 hover:text-gray-800'}`}
-                                            >
-                                                <FaXRay /> {t('Radiology')} ({currentRadOrders.length})
-                                            </button>
-                                        )}
-
-                                        {/* Prescriptions - Show for doctors, pharmacist, and receptionist */}
-                                        {!['lab_technician', 'lab_scientist', 'radiologist'].includes(user.role) && (
+                                        {/* Prescriptions - Hidden when user only has investigation roles */}
+                                        {!hasOnlyRoles(user, 'lab_technician', 'lab_scientist', 'ophthalmology_technician', 'ophthalmologist', 'radiologist') && (
                                             <button
                                                 onClick={() => setActiveTab('prescriptions')}
                                                 className={`px-6 py-3 font-semibold flex items-center gap-2 ${activeTab === 'prescriptions' ? 'border-b-2 border-pink-600 text-pink-600' : 'text-gray-600 hover:text-gray-800'}`}
@@ -4435,252 +4402,393 @@ const PatientDetails = () => {
                                         )}
 
 
-                                        {/* Lab Orders Tab */}
-                                        {activeTab === 'lab' && (
-                                            <div>
-                                                <div className="flex justify-between items-center mb-4">
-                                                    <h3 className="text-xl font-bold">{t('Lab Orders')}</h3>
-                                                    {(user.role === 'doctor' || (['lab_technician', 'lab_scientist'].includes(user.role) && encounter?.type === 'External Investigation')) && (
-                                                        <button
-                                                            onClick={() => setShowLabModal(true)}
-                                                            disabled={!canEdit}
-                                                            className={`px-4 py-2 rounded flex items-center gap-2 ${!canEdit ? 'bg-gray-300 cursor-not-allowed text-gray-500' : 'bg-purple-600 text-white hover:bg-purple-700'}`}
-                                                        >
-                                                            <FaPlus /> {t('Add Lab Order')}
-                                                        </button>
+                                        {/* Investigations Tab (Laboratory + Ophthalmology + Radiology) */}
+                                        {activeTab === 'investigations' && (
+                                            <div className="space-y-8">
+                                                {/* Laboratory Investigation Section */}
+                                                <div>
+                                                    <div className="flex justify-between items-center mb-4">
+                                                        <h3 className="text-xl font-bold">{t('Laboratory Investigation')}</h3>
+                                                        {(hasRole(user, 'doctor', 'admin', 'super_admin') || (hasRole(user, 'lab_technician', 'lab_scientist', 'ophthalmology_technician', 'ophthalmologist', 'radiologist') && encounter?.type === 'External Investigation')) && (
+                                                            <button
+                                                                onClick={() => setShowInvestigationModal(true)}
+                                                                disabled={!canEdit}
+                                                                className={`px-4 py-2 rounded flex items-center gap-2 ${!canEdit ? 'bg-gray-300 cursor-not-allowed text-gray-500' : 'bg-purple-600 text-white hover:bg-purple-700'}`}
+                                                            >
+                                                                <FaPlus /> {t('Send Investigation')}
+                                                            </button>
+                                                        )}
+                                                    </div>
+                                                    {currentLabOrders.length > 0 ? (
+                                                        <div className="space-y-3">
+                                                            {currentLabOrders.map(order => (
+                                                                <div key={order._id} className="bg-purple-50 p-4 rounded border">
+                                                                    <div className="flex justify-between items-start">
+                                                                        <div className="flex-1">
+                                                                            <p className="font-semibold text-lg">{order.testName}</p>
+                                                                            <p className="text-sm text-gray-600">{t('Ordered')}: {new Date(order.createdAt).toLocaleString(dateLocale)}</p>
+                                                                            {order.clinicalDetails && (
+                                                                                <div className="mt-2 p-2 bg-blue-50 border-l-4 border-blue-400 text-xs italic">
+                                                                                    <span className="font-bold text-blue-800 not-italic">{t('Clinical Detail')}: </span>
+                                                                                    {order.clinicalDetails}
+                                                                                </div>
+                                                                            )}
+                                                                            {order.result ? (
+                                                                                <details className="mt-2" open={!order.approvedBy}>
+                                                                                    <summary className="cursor-pointer text-blue-600 hover:text-blue-800 text-sm font-semibold flex items-center gap-2">
+                                                                                        {order.approvedBy ? (
+                                                                                            <>{t('View Official Results')}</>
+                                                                                        ) : (
+                                                                                            <>
+                                                                                                <span className="bg-orange-100 text-orange-700 px-2 py-0.5 rounded-full text-[10px] font-bold border border-orange-200">
+                                                                                                    {t('PRELIMINARY')}
+                                                                                                </span>
+                                                                                                {t('View Early Results')}
+                                                                                            </>
+                                                                                        )}
+                                                                                    </summary>
+                                                                                    {!order.approvedBy && (
+                                                                                        <div className="mt-2 p-2 bg-orange-50 border-l-4 border-orange-400 text-xs text-orange-800 italic">
+                                                                                            <FaInfoCircle className="inline mr-1" />
+                                                                                            {t('These results have been entered but not yet formally reviewed and approved by a Lab Scientist.')}
+                                                                                        </div>
+                                                                                    )}
+                                                                                    <div className="mt-2 p-3 bg-white rounded border text-sm">
+                                                                                        {(() => {
+                                                                                            try {
+                                                                                                const parsed = JSON.parse(order.result);
+                                                                                                if (parsed.format === 'table' && Array.isArray(parsed.parameters)) {
+                                                                                                    return (
+                                                                                                        <div className="overflow-x-auto">
+                                                                                                            <table className="w-full border-collapse">
+                                                                                                                <thead className="bg-gray-100 text-xs text-gray-700">
+                                                                                                                    <tr>
+                                                                                                                        <th className="text-left p-2 font-semibold border">{t('Parameter')}</th>
+                                                                                                                        <th className="text-left p-2 font-semibold border w-24">{t('Value')}</th>
+                                                                                                                        <th className="text-left p-2 font-semibold border w-16">{t('Unit')}</th>
+                                                                                                                        <th className="text-left p-2 font-semibold border w-32">{t('Normal')}</th>
+                                                                                                                        <th className="text-center p-2 font-semibold border w-20">{t('Status')}</th>
+                                                                                                                    </tr>
+                                                                                                                </thead>
+                                                                                                                <tbody className="text-xs">
+                                                                                                                    {parsed.parameters.map((param, index) => {
+                                                                                                                        const rangeStatus = checkRange(param.value, param.normalRange);
+                                                                                                                        const colorClass = getRangeColorClass(rangeStatus);
+
+                                                                                                                        return (
+                                                                                                                            <tr key={index} className={`${param.value ? colorClass : ''} border`}>
+                                                                                                                                <td className="p-2 font-medium border">{param.name}</td>
+                                                                                                                                <td className="p-2 font-semibold border">{param.value || '-'}</td>
+                                                                                                                                <td className="p-2 text-gray-600 border">{param.unit}</td>
+                                                                                                                                <td className="p-2 text-gray-600 border">{param.normalRange}</td>
+                                                                                                                                <td className="p-2 text-center border">
+                                                                                                                                    {param.value && (
+                                                                                                                                        <span className={`text-[10px] px-1 py-0.5 rounded font-bold ${rangeStatus === 'low' ? 'bg-orange-200 text-orange-900 border border-orange-300' :
+                                                                                                                                            rangeStatus === 'high' ? 'bg-red-200 text-red-900 border border-red-300' :
+                                                                                                                                                'bg-green-200 text-green-900 border border-green-300'
+                                                                                                                                            }`}>
+                                                                                                                                            {rangeStatus === 'low' ? t('LOW') : rangeStatus === 'high' ? t('HIGH') : t('NORMAL')}
+                                                                                                                                        </span>
+                                                                                                                                    )}
+                                                                                                                                </td>
+                                                                                                                            </tr>
+                                                                                                                        );
+                                                                                                                    })}
+                                                                                                                </tbody>
+                                                                                                            </table>
+                                                                                                        </div>
+                                                                                                    );
+                                                                                                }
+                                                                                            } catch (e) {
+                                                                                                // Fallback to text
+                                                                                            }
+                                                                                            return <pre className="whitespace-pre-wrap font-mono">{order.result}</pre>;
+                                                                                        })()}
+                                                                                    </div>
+                                                                                </details>
+                                                                            ) : null}
+                                                                        </div>
+                                                                        <div className="flex gap-2 ml-4">
+                                                                            <span className={`text-xs px-3 py-1 rounded ${order.charge?.status === 'paid' ? 'bg-green-200 text-green-800' : 'bg-yellow-200 text-yellow-800'}`}>
+                                                                                {order.charge?.status === 'paid' ? t('Paid') : t('Unpaid')}
+                                                                            </span>
+                                                                            <span className={`text-xs px-3 py-1 rounded font-bold uppercase tracking-wider ${order.status === 'completed'
+                                                                                ? (order.approvedBy ? 'bg-green-600 text-white' : 'bg-blue-200 text-blue-800')
+                                                                                : order.status === 'rejected' ? 'bg-red-100 text-red-800' : 'bg-gray-200 text-gray-600'}`}>
+                                                                                {order.status === 'completed' ? (order.approvedBy ? t('Approved') : t('Review Pending')) : translateStatus(order.status)}
+                                                                            </span>
+                                                                            {canEdit && (user.role === 'admin' || order.doctor === user._id || order.doctor?._id === user._id) && order.status !== 'completed' && order.charge?.status !== 'paid' && (
+                                                                                <button
+                                                                                    onClick={() => handleDeleteOrder('lab', order._id)}
+                                                                                    className="p-1.5 text-red-600 hover:bg-red-100 rounded-full transition-colors"
+                                                                                    title={t('Delete Order')}
+                                                                                >
+                                                                                    <FaTrash />
+                                                                                </button>
+                                                                            )}
+                                                                        </div>
+                                                                    </div>
+                                                                    {order.approvedBy && (
+                                                                        <div className="mt-2 pt-2 border-t flex justify-between items-end">
+                                                                            <div className="text-[10px] text-gray-500 italic">
+                                                                                <p>{t('Result by')}: {order.signedBy?.name}</p>
+                                                                                <p>{t('Approved by')}: {order.approvedBy.name}</p>
+                                                                            </div>
+                                                                            <button
+                                                                                type="button"
+                                                                                onClick={(e) => {
+                                                                                    e.stopPropagation();
+                                                                                    handleUniversalPrint(order);
+                                                                                }}
+                                                                                className="p-1 text-purple-600 hover:bg-purple-100 rounded"
+                                                                                title={t('Print Report')}
+                                                                            >
+                                                                                <FaFileAlt />
+                                                                            </button>
+                                                                        </div>
+                                                                    )}
+                                                                </div>
+                                                            ))}
+                                                        </div>
+                                                    ) : (
+                                                        <p className="text-gray-500">{t('No lab orders yet. Click "Send Investigation" to order tests.')}</p>
                                                     )}
                                                 </div>
-                                                {currentLabOrders.length > 0 ? (
-                                                    <div className="space-y-3">
-                                                        {currentLabOrders.map(order => (
-                                                            <div key={order._id} className="bg-purple-50 p-4 rounded border">
-                                                                <div className="flex justify-between items-start">
-                                                                    <div className="flex-1">
-                                                                        <p className="font-semibold text-lg">{order.testName}</p>
-                                                                        <p className="text-sm text-gray-600">{t('Ordered')}: {new Date(order.createdAt).toLocaleString(dateLocale)}</p>
-                                                                        {order.clinicalDetails && (
-                                                                            <div className="mt-2 p-2 bg-blue-50 border-l-4 border-blue-400 text-xs italic">
-                                                                                <span className="font-bold text-blue-800 not-italic">{t('Clinical Detail')}: </span>
-                                                                                {order.clinicalDetails}
-                                                                            </div>
-                                                                        )}
-                                                                        {order.result ? (
-                                                                            <details className="mt-2" open={!order.approvedBy}>
-                                                                                <summary className="cursor-pointer text-blue-600 hover:text-blue-800 text-sm font-semibold flex items-center gap-2">
-                                                                                    {order.approvedBy ? (
-                                                                                        <>{t('View Official Results')}</>
-                                                                                    ) : (
-                                                                                        <>
-                                                                                            <span className="bg-orange-100 text-orange-700 px-2 py-0.5 rounded-full text-[10px] font-bold border border-orange-200">
-                                                                                                {t('PRELIMINARY')}
-                                                                                            </span>
-                                                                                            {t('View Early Results')}
-                                                                                        </>
-                                                                                    )}
-                                                                                </summary>
-                                                                                {!order.approvedBy && (
-                                                                                    <div className="mt-2 p-2 bg-orange-50 border-l-4 border-orange-400 text-xs text-orange-800 italic">
-                                                                                        <FaInfoCircle className="inline mr-1" />
-                                                                                        {t('These results have been entered but not yet formally reviewed and approved by a Lab Scientist.')}
-                                                                                    </div>
-                                                                                )}
-                                                                                <div className="mt-2 p-3 bg-white rounded border text-sm">
-                                                                                    {(() => {
-                                                                                        try {
-                                                                                            const parsed = JSON.parse(order.result);
-                                                                                            if (parsed.format === 'table' && Array.isArray(parsed.parameters)) {
-                                                                                                return (
-                                                                                                    <div className="overflow-x-auto">
-                                                                                                        <table className="w-full border-collapse">
-                                                                                                            <thead className="bg-gray-100 text-xs text-gray-700">
-                                                                                                                <tr>
-                                                                                                                    <th className="text-left p-2 font-semibold border">{t('Parameter')}</th>
-                                                                                                                    <th className="text-left p-2 font-semibold border w-24">{t('Value')}</th>
-                                                                                                                    <th className="text-left p-2 font-semibold border w-16">{t('Unit')}</th>
-                                                                                                                    <th className="text-left p-2 font-semibold border w-32">{t('Normal')}</th>
-                                                                                                                    <th className="text-center p-2 font-semibold border w-20">{t('Status')}</th>
-                                                                                                                </tr>
-                                                                                                            </thead>
-                                                                                                            <tbody className="text-xs">
-                                                                                                                {parsed.parameters.map((param, index) => {
-                                                                                                                    const rangeStatus = checkRange(param.value, param.normalRange);
-                                                                                                                    const colorClass = getRangeColorClass(rangeStatus);
 
-                                                                                                                    return (
-                                                                                                                        <tr key={index} className={`${param.value ? colorClass : ''} border`}>
-                                                                                                                            <td className="p-2 font-medium border">{param.name}</td>
-                                                                                                                            <td className="p-2 font-semibold border">{param.value || '-'}</td>
-                                                                                                                            <td className="p-2 text-gray-600 border">{param.unit}</td>
-                                                                                                                            <td className="p-2 text-gray-600 border">{param.normalRange}</td>
-                                                                                                                            <td className="p-2 text-center border">
-                                                                                                                                {param.value && (
-                                                                                                                                    <span className={`text-[10px] px-1 py-0.5 rounded font-bold ${rangeStatus === 'low' ? 'bg-orange-200 text-orange-900 border border-orange-300' :
-                                                                                                                                        rangeStatus === 'high' ? 'bg-red-200 text-red-900 border border-red-300' :
-                                                                                                                                            'bg-green-200 text-green-900 border border-green-300'
-                                                                                                                                        }`}>
-                                                                                                                                        {rangeStatus === 'low' ? t('LOW') : rangeStatus === 'high' ? t('HIGH') : t('NORMAL')}
-                                                                                                                                    </span>
-                                                                                                                                )}
-                                                                                                                            </td>
-                                                                                                                        </tr>
-                                                                                                                    );
-                                                                                                                })}
-                                                                                                            </tbody>
-                                                                                                        </table>
-                                                                                                    </div>
-                                                                                                );
-                                                                                            }
-                                                                                        } catch (e) {
-                                                                                            // Fallback to text
-                                                                                        }
-                                                                                        return <pre className="whitespace-pre-wrap font-mono">{order.result}</pre>;
-                                                                                    })()}
-                                                                                </div>
-                                                                            </details>
-                                                                        ) : null}
-                                                                    </div>
-                                                                    <div className="flex gap-2 ml-4">
-                                                                        <span className={`text-xs px-3 py-1 rounded ${order.charge?.status === 'paid' ? 'bg-green-200 text-green-800' : 'bg-yellow-200 text-yellow-800'}`}>
-                                                                            {order.charge?.status === 'paid' ? t('Paid') : t('Unpaid')}
-                                                                        </span>
-                                                                        <span className={`text-xs px-3 py-1 rounded font-bold uppercase tracking-wider ${order.status === 'completed'
-                                                                            ? (order.approvedBy ? 'bg-green-600 text-white' : 'bg-blue-200 text-blue-800')
-                                                                            : order.status === 'rejected' ? 'bg-red-100 text-red-800' : 'bg-gray-200 text-gray-600'}`}>
-                                                                            {order.status === 'completed' ? (order.approvedBy ? t('Approved') : t('Review Pending')) : translateStatus(order.status)}
-                                                                        </span>
-                                                                        {canEdit && (user.role === 'admin' || order.doctor === user._id || order.doctor?._id === user._id) && order.status !== 'completed' && order.charge?.status !== 'paid' && (
-                                                                            <button
-                                                                                onClick={() => handleDeleteOrder('lab', order._id)}
-                                                                                className="p-1.5 text-red-600 hover:bg-red-100 rounded-full transition-colors"
-                                                                                title={t('Delete Order')}
-                                                                            >
-                                                                                <FaTrash />
-                                                                            </button>
-                                                                        )}
-                                                                    </div>
-                                                                </div>
-                                                                {order.approvedBy && (
-                                                                    <div className="mt-2 pt-2 border-t flex justify-between items-end">
-                                                                        <div className="text-[10px] text-gray-500 italic">
-                                                                            <p>{t('Result by')}: {order.signedBy?.name}</p>
-                                                                            <p>{t('Approved by')}: {order.approvedBy.name}</p>
-                                                                        </div>
-                                                                        <button
-                                                                            type="button"
-                                                                            onClick={(e) => {
-                                                                                e.stopPropagation();
-                                                                                handleUniversalPrint(order);
-                                                                            }}
-                                                                            className="p-1 text-purple-600 hover:bg-purple-100 rounded"
-                                                                            title={t('Print Report')}
-                                                                        >
-                                                                            <FaFileAlt />
-                                                                        </button>
-                                                                    </div>
-                                                                )}
-                                                            </div>
-                                                        ))}
+                                                {/* Ophthalmology Investigation Section */}
+                                                <div>
+                                                    <div className="flex justify-between items-center mb-4">
+                                                        <h3 className="text-xl font-bold">{t('Ophthalmology Investigation')}</h3>
                                                     </div>
-                                                ) : (
-                                                    <p className="text-gray-500">{t('No lab orders yet. Click "Add Lab Order" to order tests.')}</p>
-                                                )}
-                                            </div>
-                                        )}
-
-                                        {/* Radiology Orders Tab */}
-                                        {activeTab === 'radiology' && (
-                                            <div>
-                                                <div className="flex justify-between items-center mb-4">
-                                                    <h3 className="text-xl font-bold">{t('Radiology Orders')}</h3>
-                                                    <button
-                                                        onClick={() => setShowRadModal(true)}
-                                                        disabled={!canEdit}
-                                                        className={`px-4 py-2 rounded flex items-center gap-2 ${!canEdit ? 'bg-gray-300 cursor-not-allowed text-gray-500' : 'bg-indigo-600 text-white hover:bg-indigo-700'}`}
-                                                    >
-                                                        <FaPlus /> {t('Add Radiology Order')}
-                                                    </button>
-                                                </div>
-                                                {currentRadOrders.length > 0 ? (
-                                                    <div className="space-y-3">
-                                                        {currentRadOrders.map(order => (
-                                                            <div key={order._id} className="bg-indigo-50 p-4 rounded border">
-                                                                <div className="flex justify-between items-start">
-                                                                    <div className="flex-1">
-                                                                        <p className="font-semibold text-lg">{order.scanType}</p>
-                                                                        <p className="text-sm text-gray-600">{t('Ordered')}: {new Date(order.createdAt).toLocaleString(dateLocale)}</p>
-                                                                        {order.report && (
-                                                                            <details className="mt-2">
-                                                                                <summary className="cursor-pointer text-blue-600 hover:text-blue-800 text-sm font-semibold">
-                                                                                    {t('View Report')}
-                                                                                </summary>
-                                                                                <div className="mt-2 p-3 bg-white rounded border text-sm whitespace-pre-wrap font-mono">
-                                                                                    {order.report}
+                                                    {currentOphthOrders.length > 0 ? (
+                                                        <div className="space-y-3">
+                                                            {currentOphthOrders.map(order => (
+                                                                <div key={order._id} className="bg-teal-50 p-4 rounded border border-teal-200">
+                                                                    <div className="flex justify-between items-start">
+                                                                        <div className="flex-1">
+                                                                            <p className="font-semibold text-lg">{order.testName}</p>
+                                                                            <p className="text-sm text-gray-600">{t('Ordered')}: {new Date(order.createdAt).toLocaleString(dateLocale)}</p>
+                                                                            {order.clinicalDetails && (
+                                                                                <div className="mt-2 p-2 bg-blue-50 border-l-4 border-blue-400 text-xs italic">
+                                                                                    <span className="font-bold text-blue-800 not-italic">{t('Clinical Detail')}: </span>
+                                                                                    {order.clinicalDetails}
                                                                                 </div>
-
-                                                                                {/* Display uploaded images */}
-                                                                                {order.images && order.images.length > 0 && (
-                                                                                    <div className="mt-3">
-                                                                                        <p className="font-semibold text-sm mb-2 text-indigo-700">{t('Attached Images')}:</p>
-                                                                                        <div className="grid grid-cols-2 gap-3">
-                                                                                            {order.images.map((img, index) => (
-                                                                                                <div key={index} className="border rounded p-2 bg-gray-50">
-                                                                                                    <p className="font-semibold text-xs mb-1 text-blue-600">{img.name}</p>
-                                                                                                    <img
-                                                                                                        src={`${backendUrl}/${img.path}`}
-                                                                                                        alt={img.name}
-                                                                                                        className="w-full h-32 object-contain bg-white rounded cursor-pointer hover:opacity-80 border"
-                                                                                                        onClick={() => window.open(`${backendUrl}/${img.path}`, '_blank')}
-                                                                                                        title={t('Click to view full size')}
-                                                                                                    />
-                                                                                                    <p className="text-xs text-gray-500 mt-1">
-                                                                                                        {new Date(img.uploadedAt).toLocaleString(dateLocale)}
-                                                                                                    </p>
-                                                                                                </div>
-                                                                                            ))}
+                                                                            )}
+                                                                            {order.result ? (
+                                                                                <details className="mt-2" open={!order.approvedBy}>
+                                                                                    <summary className="cursor-pointer text-blue-600 hover:text-blue-800 text-sm font-semibold flex items-center gap-2">
+                                                                                        {order.approvedBy ? (
+                                                                                            <>{t('View Official Results')}</>
+                                                                                        ) : (
+                                                                                            <>
+                                                                                                <span className="bg-orange-100 text-orange-700 px-2 py-0.5 rounded-full text-[10px] font-bold border border-orange-200">
+                                                                                                    {t('PRELIMINARY')}
+                                                                                                </span>
+                                                                                                {t('View Early Results')}
+                                                                                            </>
+                                                                                        )}
+                                                                                    </summary>
+                                                                                    {!order.approvedBy && (
+                                                                                        <div className="mt-2 p-2 bg-orange-50 border-l-4 border-orange-400 text-xs text-orange-800 italic">
+                                                                                            <FaInfoCircle className="inline mr-1" />
+                                                                                            {t('These results have been entered but not yet formally reviewed and approved by an Ophthalmologist.')}
                                                                                         </div>
-                                                                                    </div>
-                                                                                )}
+                                                                                    )}
+                                                                                    <div className="mt-2 p-3 bg-white rounded border text-sm">
+                                                                                        {(() => {
+                                                                                            try {
+                                                                                                const parsed = JSON.parse(order.result);
+                                                                                                if (parsed.format === 'table' && Array.isArray(parsed.parameters)) {
+                                                                                                    return (
+                                                                                                        <div className="overflow-x-auto">
+                                                                                                            <table className="w-full border-collapse">
+                                                                                                                <thead className="bg-gray-100 text-xs text-gray-700">
+                                                                                                                    <tr>
+                                                                                                                        <th className="text-left p-2 font-semibold border">{t('Parameter')}</th>
+                                                                                                                        <th className="text-left p-2 font-semibold border w-24">{t('Value')}</th>
+                                                                                                                        <th className="text-left p-2 font-semibold border w-16">{t('Unit')}</th>
+                                                                                                                        <th className="text-left p-2 font-semibold border w-32">{t('Normal')}</th>
+                                                                                                                        <th className="text-center p-2 font-semibold border w-20">{t('Status')}</th>
+                                                                                                                    </tr>
+                                                                                                                </thead>
+                                                                                                                <tbody className="text-xs">
+                                                                                                                    {parsed.parameters.map((param, index) => {
+                                                                                                                        const rangeStatus = checkRange(param.value, param.normalRange);
+                                                                                                                        const colorClass = getRangeColorClass(rangeStatus);
 
-                                                                                {/* Legacy image URL support */}
-                                                                                {order.resultImage && (
-                                                                                    <div className="mt-2">
-                                                                                        <a href={order.resultImage} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline text-sm">
-                                                                                            {t('View Image (Legacy)')}
-                                                                                        </a>
+                                                                                                                        return (
+                                                                                                                            <tr key={index} className={`${param.value ? colorClass : ''} border`}>
+                                                                                                                                <td className="p-2 font-medium border">{param.name}</td>
+                                                                                                                                <td className="p-2 font-semibold border">{param.value || '-'}</td>
+                                                                                                                                <td className="p-2 text-gray-600 border">{param.unit}</td>
+                                                                                                                                <td className="p-2 text-gray-600 border">{param.normalRange}</td>
+                                                                                                                                <td className="p-2 text-center border">
+                                                                                                                                    {param.value && (
+                                                                                                                                        <span className={`text-[10px] px-1 py-0.5 rounded font-bold ${rangeStatus === 'low' ? 'bg-orange-200 text-orange-900 border border-orange-300' :
+                                                                                                                                            rangeStatus === 'high' ? 'bg-red-200 text-red-900 border border-red-300' :
+                                                                                                                                                'bg-green-200 text-green-900 border border-green-300'
+                                                                                                                                            }`}>
+                                                                                                                                            {rangeStatus === 'low' ? t('LOW') : rangeStatus === 'high' ? t('HIGH') : t('NORMAL')}
+                                                                                                                                        </span>
+                                                                                                                                    )}
+                                                                                                                                </td>
+                                                                                                                            </tr>
+                                                                                                                        );
+                                                                                                                    })}
+                                                                                                                </tbody>
+                                                                                                            </table>
+                                                                                                        </div>
+                                                                                                    );
+                                                                                                }
+                                                                                            } catch (e) {
+                                                                                                // Fallback to text
+                                                                                            }
+                                                                                            return <pre className="whitespace-pre-wrap font-mono">{order.result}</pre>;
+                                                                                        })()}
                                                                                     </div>
-                                                                                )}
-                                                                            </details>
-                                                                        )}
+                                                                                </details>
+                                                                            ) : null}
+                                                                        </div>
+                                                                        <div className="flex gap-2 ml-4">
+                                                                            <span className={`text-xs px-3 py-1 rounded ${order.charge?.status === 'paid' ? 'bg-green-200 text-green-800' : 'bg-yellow-200 text-yellow-800'}`}>
+                                                                                {order.charge?.status === 'paid' ? t('Paid') : t('Unpaid')}
+                                                                            </span>
+                                                                            <span className={`text-xs px-3 py-1 rounded font-bold uppercase tracking-wider ${order.status === 'completed'
+                                                                                ? (order.approvedBy ? 'bg-green-600 text-white' : 'bg-blue-200 text-blue-800')
+                                                                                : order.status === 'rejected' ? 'bg-red-100 text-red-800' : 'bg-gray-200 text-gray-600'}`}>
+                                                                                {order.status === 'completed' ? (order.approvedBy ? t('Approved') : t('Review Pending')) : translateStatus(order.status)}
+                                                                            </span>
+                                                                            {canEdit && (user.role === 'admin' || order.doctor === user._id || order.doctor?._id === user._id) && order.status !== 'completed' && order.charge?.status !== 'paid' && (
+                                                                                <button
+                                                                                    onClick={() => handleDeleteOrder('ophthalmology', order._id)}
+                                                                                    className="p-1.5 text-red-600 hover:bg-red-100 rounded-full transition-colors"
+                                                                                    title={t('Delete Order')}
+                                                                                >
+                                                                                    <FaTrash />
+                                                                                </button>
+                                                                            )}
+                                                                        </div>
                                                                     </div>
-                                                                    <div className="flex gap-2 ml-4">
-                                                                        <span className={`text-xs px-3 py-1 rounded ${order.charge?.status === 'paid' ? 'bg-green-200 text-green-800' : 'bg-yellow-200 text-yellow-800'}`}>
-                                                                            {order.charge?.status === 'paid' ? t('Paid') : t('Unpaid')}
-                                                                        </span>
-                                                                        <span className={`text-xs px-3 py-1 rounded ${order.status === 'completed' ? 'bg-blue-200 text-blue-800' : 'bg-gray-200 text-gray-600'}`}>
-                                                                            {translateStatus(order.status)}
-                                                                        </span>
-                                                                        {canEdit && (user.role === 'admin' || order.doctor === user._id || order.doctor?._id === user._id) && order.status !== 'completed' && order.charge?.status !== 'paid' && (
+                                                                    {order.approvedBy && (
+                                                                        <div className="mt-2 pt-2 border-t flex justify-between items-end">
+                                                                            <div className="text-[10px] text-gray-500 italic">
+                                                                                <p>{t('Result by')}: {order.signedBy?.name}</p>
+                                                                                <p>{t('Approved by')}: {order.approvedBy.name}</p>
+                                                                            </div>
                                                                             <button
-                                                                                onClick={() => handleDeleteOrder('radiology', order._id)}
-                                                                                className="p-1.5 text-red-600 hover:bg-red-100 rounded-full transition-colors"
-                                                                                title={t('Delete Order')}
+                                                                                type="button"
+                                                                                onClick={(e) => {
+                                                                                    e.stopPropagation();
+                                                                                    handleUniversalPrint(order);
+                                                                                }}
+                                                                                className="p-1 text-teal-600 hover:bg-teal-100 rounded"
+                                                                                title={t('Print Report')}
                                                                             >
-                                                                                <FaTrash />
+                                                                                <FaFileAlt />
                                                                             </button>
-                                                                        )}
-                                                                    </div>
+                                                                        </div>
+                                                                    )}
                                                                 </div>
-                                                                {order.signedBy && (
-                                                                    <p className="text-xs text-gray-500 mt-2 italic border-t pt-2">
-                                                                        {t('Report by')}: {order.signedBy.name}
-                                                                    </p>
-                                                                )}
-                                                            </div>
-                                                        ))}
+                                                            ))}
+                                                        </div>
+                                                    ) : (
+                                                        <p className="text-gray-500">{t('No ophthalmology investigations yet.')}</p>
+                                                    )}
+                                                </div>
+
+                                                {/* Radiology Investigation Section */}
+                                                <div>
+                                                    <div className="flex justify-between items-center mb-4">
+                                                        <h3 className="text-xl font-bold">{t('Radiology Investigation')}</h3>
                                                     </div>
-                                                ) : (
-                                                    <p className="text-gray-500">{t('No radiology orders yet. Click "Add Radiology Order" to order imaging studies.')}</p>
-                                                )}
+                                                    {currentRadOrders.length > 0 ? (
+                                                        <div className="space-y-3">
+                                                            {currentRadOrders.map(order => (
+                                                                <div key={order._id} className="bg-indigo-50 p-4 rounded border">
+                                                                    <div className="flex justify-between items-start">
+                                                                        <div className="flex-1">
+                                                                            <p className="font-semibold text-lg">{order.scanType}</p>
+                                                                            <p className="text-sm text-gray-600">{t('Ordered')}: {new Date(order.createdAt).toLocaleString(dateLocale)}</p>
+                                                                            {order.clinicalDetails && (
+                                                                                <div className="mt-2 p-2 bg-blue-50 border-l-4 border-blue-400 text-xs italic">
+                                                                                    <span className="font-bold text-blue-800 not-italic">{t('Clinical Detail')}: </span>
+                                                                                    {order.clinicalDetails}
+                                                                                </div>
+                                                                            )}
+                                                                            {order.report && (
+                                                                                <details className="mt-2">
+                                                                                    <summary className="cursor-pointer text-blue-600 hover:text-blue-800 text-sm font-semibold">
+                                                                                        {t('View Report')}
+                                                                                    </summary>
+                                                                                    <div className="mt-2 p-3 bg-white rounded border text-sm whitespace-pre-wrap font-mono">
+                                                                                        {order.report}
+                                                                                    </div>
+
+                                                                                    {/* Display uploaded images */}
+                                                                                    {order.images && order.images.length > 0 && (
+                                                                                        <div className="mt-3">
+                                                                                            <p className="font-semibold text-sm mb-2 text-indigo-700">{t('Attached Images')}:</p>
+                                                                                            <div className="grid grid-cols-2 gap-3">
+                                                                                                {order.images.map((img, index) => (
+                                                                                                    <div key={index} className="border rounded p-2 bg-gray-50">
+                                                                                                        <p className="font-semibold text-xs mb-1 text-blue-600">{img.name}</p>
+                                                                                                        <img
+                                                                                                            src={`${backendUrl}/${img.path}`}
+                                                                                                            alt={img.name}
+                                                                                                            className="w-full h-32 object-contain bg-white rounded cursor-pointer hover:opacity-80 border"
+                                                                                                            onClick={() => window.open(`${backendUrl}/${img.path}`, '_blank')}
+                                                                                                            title={t('Click to view full size')}
+                                                                                                        />
+                                                                                                        <p className="text-xs text-gray-500 mt-1">
+                                                                                                            {new Date(img.uploadedAt).toLocaleString(dateLocale)}
+                                                                                                        </p>
+                                                                                                    </div>
+                                                                                                ))}
+                                                                                            </div>
+                                                                                        </div>
+                                                                                    )}
+
+                                                                                    {/* Legacy image URL support */}
+                                                                                    {order.resultImage && (
+                                                                                        <div className="mt-2">
+                                                                                            <a href={order.resultImage} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline text-sm">
+                                                                                                {t('View Image (Legacy)')}
+                                                                                            </a>
+                                                                                        </div>
+                                                                                    )}
+                                                                                </details>
+                                                                            )}
+                                                                        </div>
+                                                                        <div className="flex gap-2 ml-4">
+                                                                            <span className={`text-xs px-3 py-1 rounded ${order.charge?.status === 'paid' ? 'bg-green-200 text-green-800' : 'bg-yellow-200 text-yellow-800'}`}>
+                                                                                {order.charge?.status === 'paid' ? t('Paid') : t('Unpaid')}
+                                                                            </span>
+                                                                            <span className={`text-xs px-3 py-1 rounded ${order.status === 'completed' ? 'bg-blue-200 text-blue-800' : 'bg-gray-200 text-gray-600'}`}>
+                                                                                {translateStatus(order.status)}
+                                                                            </span>
+                                                                            {canEdit && (user.role === 'admin' || order.doctor === user._id || order.doctor?._id === user._id) && order.status !== 'completed' && order.charge?.status !== 'paid' && (
+                                                                                <button
+                                                                                    onClick={() => handleDeleteOrder('radiology', order._id)}
+                                                                                    className="p-1.5 text-red-600 hover:bg-red-100 rounded-full transition-colors"
+                                                                                    title={t('Delete Order')}
+                                                                                >
+                                                                                    <FaTrash />
+                                                                                </button>
+                                                                            )}
+                                                                        </div>
+                                                                    </div>
+                                                                    {order.signedBy && (
+                                                                        <p className="text-xs text-gray-500 mt-2 italic border-t pt-2">
+                                                                            {t('Report by')}: {order.signedBy.name}
+                                                                        </p>
+                                                                    )}
+                                                                </div>
+                                                            ))}
+                                                        </div>
+                                                    ) : (
+                                                        <p className="text-gray-500">{t('No radiology orders yet. Click "Send Investigation" to order imaging studies.')}</p>
+                                                    )}
+                                                </div>
                                             </div>
                                         )}
 
@@ -7797,49 +7905,70 @@ const PatientDetails = () => {
                 })()
             }
 
-            {/* Lab Order Modal */}
+            {/* Send Investigation Modal (Unified Lab, Ophthalmology, Radiology) */}
             {
-                showLabModal && (
+                showInvestigationModal && (
                     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
                         <div className="bg-white rounded-lg p-6 w-full max-w-md">
                             <div className="flex justify-between items-center mb-4">
-                                <h3 className="text-xl font-bold">{t('Add Lab Order')}</h3>
-                                <button onClick={() => setShowLabModal(false)} className="text-gray-500 hover:text-gray-700">
+                                <h3 className="text-xl font-bold">{t('Send Investigation')}</h3>
+                                <button onClick={() => setShowInvestigationModal(false)} className="text-gray-500 hover:text-gray-700">
                                     <FaTimes size={24} />
                                 </button>
                             </div>
                             <div className="space-y-4">
+                                <div>
+                                    <label className="block text-gray-700 mb-2 font-semibold">
+                                        {t('Investigation Type')} <span className="text-red-500">*</span>
+                                    </label>
+                                    <select
+                                        className="w-full border p-2 rounded"
+                                        value={investigationType}
+                                        onChange={(e) => {
+                                            setInvestigationType(e.target.value);
+                                            setSelectedInvestigationTest('');
+                                            setInvestigationSearchTerm('');
+                                            setShowInvestigationDropdown(false);
+                                        }}
+                                    >
+                                        <option value="">{t('-- Select Investigation Type --')}</option>
+                                        <option value="lab">{t('Laboratory')}</option>
+                                        <option value="ophthalmology">{t('Ophthalmology')}</option>
+                                        <option value="radiology">{t('Radiology')}</option>
+                                    </select>
+                                </div>
 
                                 <div className="flex gap-2 items-end">
                                     <div className="flex-1 relative">
-                                        <label className="block text-gray-700 mb-2 font-semibold">{t('Search Test')}</label>
+                                        <label className="block text-gray-700 mb-2 font-semibold">{t('Search Investigation')}</label>
                                         <input
                                             type="text"
-                                            className="w-full border p-2 rounded"
-                                            placeholder={t('Type to search test...')}
-                                            value={labSearchTerm}
+                                            className="w-full border p-2 rounded disabled:bg-gray-100 disabled:text-gray-400"
+                                            placeholder={!investigationType ? t('Select investigation type first...') : t('Type to search investigation...')}
+                                            disabled={!investigationType}
+                                            value={investigationSearchTerm}
                                             onChange={(e) => {
-                                                setLabSearchTerm(e.target.value);
-                                                setShowLabDropdown(true);
-                                                setSelectedLabTest('');
+                                                setInvestigationSearchTerm(e.target.value);
+                                                setShowInvestigationDropdown(true);
+                                                setSelectedInvestigationTest('');
                                             }}
-                                            onFocus={() => setShowLabDropdown(true)}
+                                            onFocus={() => investigationType && setShowInvestigationDropdown(true)}
                                         />
-                                        {showLabDropdown && labSearchTerm && (
+                                        {showInvestigationDropdown && investigationType && investigationSearchTerm && (
                                             <div className="absolute z-10 w-full bg-white border rounded shadow-lg max-h-40 overflow-y-auto mt-1">
-                                                {labCharges.filter(c => c.name.toLowerCase().includes(labSearchTerm.toLowerCase())).length > 0 ? (
-                                                    labCharges.filter(c => c.name.toLowerCase().includes(labSearchTerm.toLowerCase())).map(charge => (
+                                                {getChargesByInvestigationType(investigationType).filter(c => c.name.toLowerCase().includes(investigationSearchTerm.toLowerCase())).length > 0 ? (
+                                                    getChargesByInvestigationType(investigationType).filter(c => c.name.toLowerCase().includes(investigationSearchTerm.toLowerCase())).map(charge => (
                                                         <div
                                                             key={charge._id}
                                                             className="p-2 hover:bg-purple-50 cursor-pointer text-sm"
                                                             onClick={() => {
-                                                                setSelectedLabTest(charge._id);
-                                                                setLabSearchTerm(charge.name);
-                                                                setShowLabDropdown(false);
+                                                                setSelectedInvestigationTest(charge._id);
+                                                                setInvestigationSearchTerm(charge.name);
+                                                                setShowInvestigationDropdown(false);
                                                             }}
                                                         >
                                                             <div className="font-semibold">{charge.name}</div>
-                                                            <div className="text-xs text-gray-500">â‚¦{charge.basePrice}</div>
+                                                            <div className="text-xs text-gray-500">₦{charge.basePrice}</div>
                                                         </div>
                                                     ))
                                                 ) : (
@@ -7849,33 +7978,35 @@ const PatientDetails = () => {
                                         )}
                                     </div>
                                     <button
-                                        onClick={handleAddLabToQueue}
-                                        disabled={!selectedLabTest}
+                                        onClick={handleAddInvestigationToQueue}
+                                        disabled={!selectedInvestigationTest}
                                         className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 disabled:bg-gray-300 h-[42px]"
                                     >
                                         {t('Add')}
                                     </button>
                                 </div>
 
-                                {/* List of selected tests */}
-                                {tempLabOrders.length > 0 && (
+                                {/* List of selected investigations */}
+                                {tempInvestigationOrders.length > 0 && (
                                     <div className="border rounded max-h-40 overflow-y-auto">
                                         <table className="w-full text-sm text-left">
                                             <thead className="bg-gray-100">
                                                 <tr>
-                                                    <th className="p-2">{t('Test Name')}</th>
+                                                    <th className="p-2">{t('Type')}</th>
+                                                    <th className="p-2">{t('Investigation')}</th>
                                                     <th className="p-2">{t('Price')}</th>
                                                     <th className="p-2">{t('Action')}</th>
                                                 </tr>
                                             </thead>
                                             <tbody>
-                                                {tempLabOrders.map(test => (
-                                                    <tr key={test._id} className="border-b">
-                                                        <td className="p-2">{test.name}</td>
-                                                        <td className="p-2">â‚¦{test.basePrice}</td>
+                                                {tempInvestigationOrders.map(item => (
+                                                    <tr key={`${item.investigationType}-${item._id}`} className="border-b">
+                                                        <td className="p-2 capitalize text-xs font-semibold text-purple-700">{t(item.investigationType === 'lab' ? 'Laboratory' : item.investigationType === 'ophthalmology' ? 'Ophthalmology' : 'Radiology')}</td>
+                                                        <td className="p-2">{item.name}</td>
+                                                        <td className="p-2">₦{item.basePrice}</td>
                                                         <td className="p-2">
                                                             <button
-                                                                onClick={() => handleRemoveLabFromQueue(test._id)}
+                                                                onClick={() => handleRemoveInvestigationFromQueue(item._id, item.investigationType)}
                                                                 className="text-red-600 hover:text-red-800"
                                                             >
                                                                 <FaTrash />
@@ -7894,134 +8025,22 @@ const PatientDetails = () => {
                                         className="w-full border p-2 rounded"
                                         rows="3"
                                         placeholder={t('Add clinical details for the lab scientist...')}
-                                        value={labClinicalDetails}
-                                        onChange={(e) => setLabClinicalDetails(e.target.value)}
+                                        value={investigationClinicalDetails}
+                                        onChange={(e) => setInvestigationClinicalDetails(e.target.value)}
                                     ></textarea>
                                 </div>
 
                                 <div className="flex gap-2 justify-end mt-4">
                                     <button
-                                        onClick={() => setShowLabModal(false)}
+                                        onClick={() => setShowInvestigationModal(false)}
                                         className="bg-gray-400 text-white px-6 py-2 rounded hover:bg-gray-500"
                                     >
                                         {t('Cancel')}
                                     </button>
                                     <button
-                                        onClick={handlePlaceLabOrder}
-                                        disabled={tempLabOrders.length === 0 && !selectedLabTest}
+                                        onClick={handlePlaceInvestigationOrder}
+                                        disabled={tempInvestigationOrders.length === 0 && !selectedInvestigationTest}
                                         className="bg-purple-600 text-white px-6 py-2 rounded hover:bg-purple-700 disabled:bg-gray-400 font-semibold"
-                                    >
-                                        {t('Place Order(s)')}
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                )
-            }
-
-            {/* Radiology Order Modal */}
-            {
-                showRadModal && (
-                    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-                        <div className="bg-white rounded-lg p-6 w-full max-w-md">
-                            <div className="flex justify-between items-center mb-4">
-                                <h3 className="text-xl font-bold">{t('Add Radiology Order')}</h3>
-                                <button onClick={() => setShowRadModal(false)} className="text-gray-500 hover:text-gray-700">
-                                    <FaTimes size={24} />
-                                </button>
-                            </div>
-                            <div className="space-y-4">
-
-                                <div className="flex gap-2 items-end">
-                                    <div className="flex-1 relative">
-                                        <label className="block text-gray-700 mb-2 font-semibold">{t('Search Study')}</label>
-                                        <input
-                                            type="text"
-                                            className="w-full border p-2 rounded"
-                                            placeholder={t('Type to search study...')}
-                                            value={radSearchTerm}
-                                            onChange={(e) => {
-                                                setRadSearchTerm(e.target.value);
-                                                setShowRadDropdown(true);
-                                                setSelectedRadTest('');
-                                            }}
-                                            onFocus={() => setShowRadDropdown(true)}
-                                        />
-                                        {showRadDropdown && radSearchTerm && (
-                                            <div className="absolute z-10 w-full bg-white border rounded shadow-lg max-h-40 overflow-y-auto mt-1">
-                                                {radiologyCharges.filter(c => c.name.toLowerCase().includes(radSearchTerm.toLowerCase())).length > 0 ? (
-                                                    radiologyCharges.filter(c => c.name.toLowerCase().includes(radSearchTerm.toLowerCase())).map(charge => (
-                                                        <div
-                                                            key={charge._id}
-                                                            className="p-2 hover:bg-indigo-50 cursor-pointer text-sm"
-                                                            onClick={() => {
-                                                                setSelectedRadTest(charge._id);
-                                                                setRadSearchTerm(charge.name);
-                                                                setShowRadDropdown(false);
-                                                            }}
-                                                        >
-                                                            <div className="font-semibold">{charge.name}</div>
-                                                            <div className="text-xs text-gray-500">â‚¦{charge.basePrice}</div>
-                                                        </div>
-                                                    ))
-                                                ) : (
-                                                    <div className="p-2 text-gray-500 text-sm">{t('No matches found')}</div>
-                                                )}
-                                            </div>
-                                        )}
-                                    </div>
-                                    <button
-                                        onClick={handleAddRadToQueue}
-                                        disabled={!selectedRadTest}
-                                        className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 disabled:bg-gray-300 h-[42px]"
-                                    >
-                                        {t('Add')}
-                                    </button>
-                                </div>
-
-                                {/* List of selected scans */}
-                                {tempRadOrders.length > 0 && (
-                                    <div className="border rounded max-h-40 overflow-y-auto">
-                                        <table className="w-full text-sm text-left">
-                                            <thead className="bg-gray-100">
-                                                <tr>
-                                                    <th className="p-2">{t('Scan Name')}</th>
-                                                    <th className="p-2">{t('Price')}</th>
-                                                    <th className="p-2">{t('Action')}</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody>
-                                                {tempRadOrders.map(scan => (
-                                                    <tr key={scan._id} className="border-b">
-                                                        <td className="p-2">{scan.name}</td>
-                                                        <td className="p-2">â‚¦{scan.basePrice}</td>
-                                                        <td className="p-2">
-                                                            <button
-                                                                onClick={() => handleRemoveRadFromQueue(scan._id)}
-                                                                className="text-red-600 hover:text-red-800"
-                                                            >
-                                                                <FaTrash />
-                                                            </button>
-                                                        </td>
-                                                    </tr>
-                                                ))}
-                                            </tbody>
-                                        </table>
-                                    </div>
-                                )}
-
-                                <div className="flex gap-2 justify-end mt-4">
-                                    <button
-                                        onClick={() => setShowRadModal(false)}
-                                        className="bg-gray-400 text-white px-6 py-2 rounded hover:bg-gray-500"
-                                    >
-                                        {t('Cancel')}
-                                    </button>
-                                    <button
-                                        onClick={handlePlaceRadiologyOrder}
-                                        disabled={tempRadOrders.length === 0 && !selectedRadTest}
-                                        className="bg-indigo-600 text-white px-6 py-2 rounded hover:bg-indigo-700 disabled:bg-gray-400 font-semibold"
                                     >
                                         {t('Place Order(s)')}
                                     </button>

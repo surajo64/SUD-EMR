@@ -5,25 +5,27 @@ const Patient = require('../models/patientModel');
 const Receipt = require('../models/receiptModel');
 const Charge = require('../models/chargeModel');
 const { isPatientAdmitted } = require('../utils/admissionUtils');
+const { hasRole } = require('../utils/roleUtils');
 
 // @desc    Create new radiology order
 // @route   POST /api/radiology
 // @access  Private (Doctor or Radiologist for External Investigation)
 const createRadiologyOrder = async (req, res) => {
-    const { patientId, visitId, chargeId, scanType } = req.body;
+    const { patientId, visitId, chargeId, scanType, clinicalDetails } = req.body;
 
     // Check permissions
-    if (req.user.role === 'radiologist') {
+    if (hasRole(req.user, 'doctor', 'admin', 'super_admin')) {
+        if (hasRole(req.user, 'doctor') && !hasRole(req.user, 'admin', 'super_admin')) {
+            const charges = await EncounterCharge.find({ encounter: visitId }).populate('charge');
+            const hasUnpaid = charges.some(c => c.charge && c.charge.type === 'consultation' && c.status === 'pending');
+            if (hasUnpaid) {
+                return res.status(402).json({ message: 'Access denied: Patient has unpaid consultation charges. Please direct them to the cashier.' });
+            }
+        }
+    } else if (hasRole(req.user, 'radiologist')) {
         const visit = await Visit.findById(visitId);
         if (!visit || visit.type !== 'External Investigation') {
             return res.status(403).json({ message: 'Radiologists can only order for External Investigations.' });
-        }
-    } else if (req.user.role === 'doctor') {
-        // Check for unpaid consultation charges
-        const charges = await EncounterCharge.find({ encounter: visitId }).populate('charge');
-        const hasUnpaid = charges.some(c => c.charge && c.charge.type === 'consultation' && c.status === 'pending');
-        if (hasUnpaid) {
-            return res.status(402).json({ message: 'Access denied: Patient has unpaid consultation charges. Please direct them to the cashier.' });
         }
     } else {
         return res.status(403).json({ message: 'Not authorized to order radiology.' });
@@ -35,6 +37,7 @@ const createRadiologyOrder = async (req, res) => {
         visit: visitId,
         charge: chargeId,
         scanType,
+        clinicalDetails,
     });
 
     res.status(201).json(order);

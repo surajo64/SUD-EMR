@@ -1,5 +1,6 @@
 const LabOrder = require('../models/labOrderModel');
 const RadiologyOrder = require('../models/radiologyOrderModel');
+const OphthalmologyOrder = require('../models/ophthalmologyOrderModel');
 const Prescription = require('../models/prescriptionModel');
 const EncounterCharge = require('../models/encounterChargeModel');
 const Visit = require('../models/visitModel');
@@ -1842,13 +1843,24 @@ const getUserDashboardStats = async (req, res) => {
             ]);
 
             stats = { dispensedToday, totalDispensed, revenueToday: revenueToday[0]?.total || 0, lifetimeRevenue: lifetimeRevenue[0]?.total || 0 };
-        } else if (role === 'lab_technician') {
+        } else if (role === 'lab_technician' || role === 'lab_scientist') {
             const testsToday = await LabOrder.countDocuments({
                 signedBy: userId,
                 status: 'completed',
                 updatedAt: { $gte: today }
             });
             const totalTestsSigned = await LabOrder.countDocuments({
+                signedBy: userId,
+                status: 'completed'
+            });
+            stats = { testsToday, totalTestsSigned };
+        } else if (role === 'ophthalmology_technician' || role === 'ophthalmologist') {
+            const testsToday = await OphthalmologyOrder.countDocuments({
+                signedBy: userId,
+                status: 'completed',
+                updatedAt: { $gte: today }
+            });
+            const totalTestsSigned = await OphthalmologyOrder.countDocuments({
                 signedBy: userId,
                 status: 'completed'
             });

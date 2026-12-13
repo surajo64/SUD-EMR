@@ -5,6 +5,7 @@ const Visit = require('../models/visitModel');
 const Receipt = require('../models/receiptModel');
 const Charge = require('../models/chargeModel');
 const { isPatientAdmitted } = require('../utils/admissionUtils');
+const { hasRole } = require('../utils/roleUtils');
 
 // @desc    Create new lab order
 // @route   POST /api/lab
@@ -15,17 +16,19 @@ const createLabOrder = async (req, res) => {
     console.log('Creating Lab Order - req.body:', { testName, clinicalDetails });
 
     // Check permissions
-    if (req.user.role === 'lab_technician' || req.user.role === 'lab_scientist') {
+    if (hasRole(req.user, 'doctor', 'admin', 'super_admin')) {
+        // Check for unpaid consultation charges (doctors only)
+        if (hasRole(req.user, 'doctor') && !hasRole(req.user, 'admin', 'super_admin')) {
+            const charges = await EncounterCharge.find({ encounter: visitId }).populate('charge');
+            const hasUnpaid = charges.some(c => c.charge && c.charge.type === 'consultation' && c.status === 'pending');
+            if (hasUnpaid) {
+                return res.status(402).json({ message: 'Access denied: Patient has unpaid consultation charges. Please direct them to the cashier.' });
+            }
+        }
+    } else if (hasRole(req.user, 'lab_technician', 'lab_scientist')) {
         const visit = await Visit.findById(visitId);
         if (!visit || (visit.type !== 'External Investigation' && visit.type !== 'External Lab/Radiology')) {
             return res.status(403).json({ message: 'Lab staff can only order for External Investigations.' });
-        }
-    } else if (req.user.role === 'doctor') {
-        // Check for unpaid consultation charges
-        const charges = await EncounterCharge.find({ encounter: visitId }).populate('charge');
-        const hasUnpaid = charges.some(c => c.charge && c.charge.type === 'consultation' && c.status === 'pending');
-        if (hasUnpaid) {
-            return res.status(402).json({ message: 'Access denied: Patient has unpaid consultation charges. Please direct them to the cashier.' });
         }
     } else {
         return res.status(403).json({ message: 'Not authorized to order labs.' });
@@ -73,7 +76,7 @@ const getLabOrders = async (req, res) => {
         .populate('rejectedBy', 'name');
 
     // Only lab staff (scientists, technicians) can view raw results prior to approval
-    const isLabStaff = req.user && (req.user.role === 'lab_technician' || req.user.role === 'lab_scientist');
+    const isLabStaff = hasRole(req.user, 'lab_technician', 'lab_scientist');
 
     const sanitizedOrders = orders.map(order => {
         const orderObj = order.toObject ? order.toObject() : { ...order };
@@ -92,8 +95,8 @@ const getLabOrders = async (req, res) => {
 const getLabOrdersByVisit = async (req, res) => {
     let query = { visit: req.params.id };
 
-    // Filter by specialization for lab technicians and scientists
-    if (req.user.role === 'lab_technician' || req.user.role === 'lab_scientist') {
+    // Filter by specialization for lab technicians and scientists (unless they also hold doctor/admin role)
+    if (hasRole(req.user, 'lab_technician', 'lab_scientist') && !hasRole(req.user, 'doctor', 'admin', 'super_admin')) {
         if (req.user.labSpecialization === 'All Lab Test') {
             query = { visit: req.params.id };
         } else {
@@ -125,7 +128,7 @@ const getLabOrdersByVisit = async (req, res) => {
         .sort({ createdAt: -1 });
 
     // Only lab staff can see results prior to official approval
-    const isLabStaff = req.user && (req.user.role === 'lab_technician' || req.user.role === 'lab_scientist');
+    const isLabStaff = hasRole(req.user, 'lab_technician', 'lab_scientist');
 
     const sanitizedOrders = orders.map(order => {
         const orderObj = order.toObject ? order.toObject() : { ...order };
@@ -163,7 +166,7 @@ const updateLabResult = async (req, res) => {
         }
 
         // Lab scientists can also approve upon saving
-        if (req.body.autoApprove && req.user.role === 'lab_scientist') {
+        if (req.body.autoApprove && hasRole(req.user, 'lab_scientist')) {
             order.approvedBy = req.user._id;
             order.approvedAt = new Date();
         }
@@ -191,7 +194,7 @@ const approveLabResult = async (req, res) => {
     const order = await LabOrder.findById(req.params.id);
 
     if (order) {
-        if (req.user.role !== 'lab_scientist') {
+        if (!hasRole(req.user, 'lab_scientist')) {
             return res.status(403).json({ message: 'Only Lab Scientists can approve results.' });
         }
 
@@ -225,7 +228,7 @@ const rejectLabResult = async (req, res) => {
     const order = await LabOrder.findById(req.params.id);
 
     if (order) {
-        if (req.user.role !== 'lab_scientist') {
+        if (!hasRole(req.user, 'lab_scientist')) {
             return res.status(403).json({ message: 'Only Lab Scientists can reject results.' });
         }
 
@@ -268,7 +271,7 @@ const deleteLabOrder = async (req, res) => {
     }
 
     // Verify permissions: Only Admin or the Doctor who created the order
-    if (req.user.role !== 'admin' && order.doctor.toString() !== req.user._id.toString()) {
+    if (!hasRole(req.user, 'admin', 'super_admin') && order.doctor.toString() !== req.user._id.toString()) {
         return res.status(403).json({ message: 'Not authorized to delete this order.' });
     }
 

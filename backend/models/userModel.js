@@ -1,6 +1,8 @@
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
 
+const VALID_ROLES = ['super_admin', 'admin', 'readonly_admin', 'doctor', 'nurse', 'pharmacist', 'lab_technician', 'lab_scientist', 'radiologist', 'ophthalmology_technician', 'ophthalmologist', 'receptionist', 'cashier', 'claim_officer'];
+
 const userSchema = mongoose.Schema({
     name: {
         type: String,
@@ -18,8 +20,12 @@ const userSchema = mongoose.Schema({
     role: {
         type: String,
         required: true,
-        enum: ['super_admin', 'admin', 'readonly_admin', 'doctor', 'nurse', 'pharmacist', 'lab_technician', 'lab_scientist', 'radiologist', 'receptionist', 'cashier', 'claim_officer'],
+        enum: VALID_ROLES,
     },
+    roles: [{
+        type: String,
+        enum: VALID_ROLES,
+    }],
     assignedPharmacy: {
         type: mongoose.Schema.Types.ObjectId,
         ref: 'Pharmacy'
@@ -37,6 +43,18 @@ const userSchema = mongoose.Schema({
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
 }, {
     timestamps: true,
+});
+
+userSchema.pre('validate', function (next) {
+    if (Array.isArray(this.roles) && this.roles.length > 0) {
+        this.roles = [...new Set(this.roles.filter(Boolean))];
+        if (!this.role || !this.roles.includes(this.role)) {
+            this.role = this.roles[0];
+        }
+    } else if (this.role) {
+        this.roles = [this.role];
+    }
+    next();
 });
 
 userSchema.methods.matchPassword = async function (enteredPassword) {
