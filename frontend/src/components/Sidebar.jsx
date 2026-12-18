@@ -127,7 +127,7 @@ const Sidebar = () => {
                             <FaUserInjured /> Patient Management
                         </Link>
                         <Link to="/front-desk/family-files" className={`flex items-center gap-3 p-3 rounded hover:bg-green-700 transition ${isActive('/front-desk/family-files')}`}>
-                            <FaUserFriends /> Family Files
+                            <FaUserFriends /> Family Files 
                         </Link>
                         <Link to="/front-desk/investigation-results" className={`flex items-center gap-3 p-3 rounded hover:bg-green-700 transition ${isActive('/front-desk/investigation-results')}`}>
                             <FaFileMedicalAlt /> Investigation Results
@@ -142,7 +142,7 @@ const Sidebar = () => {
                             <FaCalendarAlt /> Appointments
                         </Link>
                         <Link to="/nurse/wards" className={`flex items-center gap-3 p-3 rounded hover:bg-green-700 transition ${isActive('/nurse/wards')}`}>
-                            <FaHospital /> Ward Availability
+                            <FaHospital /> Wards Availability
                         </Link>
                     </>
                 )}

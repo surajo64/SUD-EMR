@@ -3,6 +3,7 @@ const Appointment = require('../models/appointmentModel');
 // @desc    Book an appointment
 // @route   POST /api/appointments
 // @access  Private
+//comment
 const createAppointment = async (req, res) => {
     const { patientId, doctorId, date, time, type, reason } = req.body;
 
